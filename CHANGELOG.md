@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.78.12] - 2026-11-28
+
+### Changed
+
+- Record the paused state of the Claude Code 2.1.332 permission work: what
+  was fixed and released, and the two uncaptured refusal shapes (F10 REPL
+  `footer`, F11 `box-top`) left for the next capture.
+
 ## [0.78.11] - 2026-11-28
 
 ### Changed

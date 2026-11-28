@@ -24,8 +24,22 @@ shell parser cannot analyze asks the person") after the read-block reason, and
 a bare `↑ N more lines` scroll hint written into the blank row above the
 footer, or below it, when the box is taller than the window. Both are now
 accepted exactly (fixtures `CLAUDE_APPROVAL_SCROLL_HINT_2_1_332` and the
-explanation tests); anything else still fails closed. The service keeps all
+explanation tests); anything else still fails closed. A third family, the
+plain no-rule-match reason "This command requires approval" on a tall box, was
+captured the same night (`CLAUDE_APPROVAL_NO_RULE_MATCH_2_1_332`). Released as
+v0.78.9 and v0.78.11 and deployed to the user service. The service keeps all
 all-time whip totals in `whip.json` (v0.78.x).
+
+Paused 2026-11-28 13:00 CET with two open items, both recorded as F10/F11 in
+[OPEN_ISSUES.md](OPEN_ISSUES.md): after the v0.78.11 restart about 1,800
+prompts were answered and six refused, the last at 03:43. Three read-only
+30-minute watches over every Claude tab (11:23-12:53) caught none of them.
+
+- [ ] F10: capture the `footer`-stage box seen five times in the hr-doccontrol
+  company tab while Claude's REPL tool ran, add its redacted fixture, then the
+  exact fix.
+- [ ] F11: decide on the one `box-top` refusal (a 35-line heredoc box whose top
+  rule lay beyond the 40-row bound) only after a capture.
 
 ### Codex 0.172.0 wraps its status line — 2026-11-24
 

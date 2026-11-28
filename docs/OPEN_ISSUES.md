@@ -13,7 +13,7 @@ with AWT/provider versions and a complete, privacy-redacted prompt;
 `logs --raw` supplies lifecycle identifiers without copying terminal contents.
 Do not buy capacity, switch models or weaken a gate to clear a warning.
 
-F8 and F9 await real evidence. Acceptance and
+F8, F9, F10 and F11 await real evidence. Acceptance and
 incident sections are completed evidence, not instructions to run old releases.
 Unsupported questions remain manual.
 
@@ -159,6 +159,8 @@ none weakens a safety gate.
 
 | ID | Sev | Where | Defect | Evidence |
 | --- | --- | --- | --- | --- |
+| F10 | LOW | `providers/claude.py` `_approval_frame` | A Claude Code 2.1.332 permission box refused at the `footer` stage, five times on 2026-11-28 in the hr-doccontrol company tab while the REPL tool ran (the operator answered them). Its binary can prefix the footer line with a warning-coloured notice, and "Run a dynamic workflow?" uses a framed terse footer; neither was observed, so nothing is accepted yet. Fails closed. | Service log `layout=footer`, REPL tool calls in the transcript at the same times; no screen captured. |
+| F11 | LOW | `providers/claude.py` `APPROVAL_BOX_ROWS` | One 35-line heredoc box refused at `box-top` on 2026-11-28 (top rule beyond the 40-row bound, no dashed separator); it cleared within a second. Raising the bound would trust a distant rule, so wait for a capture. Fails closed. | Service log `layout=box-top`; no screen captured. |
 | F8 | LOW | `providers/timeparse.py:77` | `_WEEKDAY_RE` matches the words "sat" and "sun"; fails safe (waits longer). Needs a real fixture before the recognizer changes. | Code reading; no live occurrence. |
 
 ## Possible future work
