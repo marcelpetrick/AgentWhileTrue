@@ -13,6 +13,13 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.78.14] - 2026-11-30
+
+### Changed
+
+- Prepare the public release with the paused-work notes and the updated
+  release action; align the tagged installation command with this release.
+
 ## [0.78.13] - 2026-11-30
 
 ### Changed
