@@ -13,6 +13,23 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.79.0] - 2026-12-04
+
+### Added
+
+- A `PROFILE` column shows the alias home each session was started from
+  (`claude`, `claude-dmo`, `codex`, `codex-dmo`), read from the
+  session process's `CLAUDE_CONFIG_DIR`/`CODEX_HOME`; `ACCOUNT` now holds
+  the e-mail alone.
+
+### Fixed
+
+- The dashboard showed every account as `unavailable`: it attaches to the
+  background service, which never looked accounts up, and the service's PATH
+  lacks `~/.local/bin`, where `claude` lives. The service now shows the
+  profile at once and looks accounts up once a dashboard has attached, once
+  per session; still display-only, never logged or persisted.
+
 ## [0.78.15] - 2026-12-04
 
 ### Fixed

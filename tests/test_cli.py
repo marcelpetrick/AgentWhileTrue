@@ -762,3 +762,34 @@ def test_doctor_and_logs_through_main(sandbox: Path, out: io.StringIO, monkeypat
     tail = io.StringIO()
     assert main(["logs", "--raw", "-n", "2"], stream=tail) == EXIT_OK
     assert tail.getvalue().split() == ["second", "third"]
+
+
+def test_all_mode_shows_the_profile_and_looks_accounts_up_once_shown(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The headless service binds the profile; an attached dashboard adds the account."""
+    from agent_while_true.identity import SessionAccount
+
+    kit = harness_module.build(tmp_path)
+    kit.inspector.add_claude(PID)
+    kit.terminal.add("/Sessions/1", shell_pid=100, foreground_pid=PID, title="claude")
+    lookups: list[int] = []
+
+    def account(provider: str, pid: int) -> SessionAccount:
+        lookups.append(pid)
+        return SessionAccount("claude-dmo", "me@work.example.com")
+
+    monkeypatch.setattr(cli, "session_profile", lambda provider, pid: "claude-dmo")
+    monkeypatch.setattr(cli, "session_account", account)
+
+    cli._sync_all_sessions(kit.supervisor)
+    session = next(iter(kit.supervisor.sessions.values()))
+    assert session.account_label == "claude-dmo"
+    assert not session.account_resolved
+    assert lookups == []
+
+    cli._sync_all_sessions(kit.supervisor, show_accounts=True)
+    cli._sync_all_sessions(kit.supervisor, show_accounts=True)
+    assert session.account_label == "claude-dmo · me@work.example.com"
+    assert session.account_resolved
+    assert lookups == [PID]

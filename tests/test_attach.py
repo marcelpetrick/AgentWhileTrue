@@ -458,3 +458,52 @@ def test_a_real_dashboard_attaches_to_a_real_service(tmp_path: Path) -> None:
         service.send_signal(signal.SIGTERM)
         assert service.wait(20) == cli.EXIT_INTERRUPTED
         shutil.rmtree(short, ignore_errors=True)
+
+
+def test_an_attached_dashboard_gets_the_account_labels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The headless service resolved no accounts, so every row read unavailable."""
+    from agent_while_true.identity import SessionAccount
+
+    monkeypatch.setattr(cli, "session_profile", lambda provider, pid: "claude-dmo")
+    monkeypatch.setattr(
+        cli,
+        "session_account",
+        lambda provider, pid: SessionAccount("claude-dmo", "me@work.example.com"),
+    )
+    replies: list[dict[str, object]] = []
+
+    def client(runtime: Path) -> None:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            reply = request_view(runtime, {"keys": [], "width": 168, "height": 40})
+            replies.append(reply)
+            if "me@work.example.com" in str(reply["frame"]):
+                return
+            time.sleep(0.05)
+
+    real_build = harness.build
+
+    def build(*args, **kwargs):
+        kit = real_build(*args, **kwargs)
+        kit.inspector.add_claude(4242)
+        kit.terminal.add("/Sessions/1", shell_pid=100, foreground_pid=4242, title="claude")
+        return kit
+
+    monkeypatch.setattr(harness, "build", build)
+    _service(tmp_path, monkeypatch, client)
+
+    assert "me@work.example.com" in str(replies[-1]["frame"])
+    assert "me@work.example.com" not in (tmp_path / "agent-while-true.log").read_text()
+
+
+def test_the_real_dashboard_shows_profile_and_account(tmp_path: Path) -> None:
+    dashboard = Dashboard(tmp_path, "--no-color", driver=Path(__file__).with_name("pty_profile.py"))
+    try:
+        text = dashboard.read_until(lambda text: "me@work.example.com" in text)
+    finally:
+        dashboard.quit()
+
+    assert "PROFILE" in text
+    assert "claude-dmo" in text

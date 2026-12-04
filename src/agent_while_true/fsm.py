@@ -160,6 +160,9 @@ class SupervisedSession:
     provider_name: str
     title: str = ""
     account_label: str = "unavailable"
+    #: Whether the account e-mail was looked up (display only, memory only);
+    #: until then ``account_label`` holds the cheap profile name alone.
+    account_resolved: bool = False
     state: SessionState = SessionState.DISCOVERED
     reset_at: datetime | None = None
     next_check_at: datetime | None = None
@@ -274,6 +277,8 @@ class Supervisor:
         provider: str,
         title: str,
         account_label: str = "unavailable",
+        *,
+        account_resolved: bool = False,
     ) -> None:
         """Bind a user selection to a concrete identity.
 
@@ -287,6 +292,7 @@ class Supervisor:
             provider_name=provider,
             title=title,
             account_label=account_label,
+            account_resolved=account_resolved,
         )
         self.log.info(
             "session_selected",

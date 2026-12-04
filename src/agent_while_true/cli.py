@@ -61,7 +61,7 @@ from agent_while_true.fsm import (
     Supervisor,
     SystemInspector,
 )
-from agent_while_true.identity import session_account
+from agent_while_true.identity import session_account, session_profile
 from agent_while_true.lock import LockHeldError, SingleInstanceLock
 from agent_while_true.logging_setup import read_history, setup
 from agent_while_true.metrics import ObservationMetrics
@@ -358,11 +358,8 @@ def command_run(
             candidate.info.identity,
             candidate.provider,
             candidate.session.title,
-            (
-                session_account(candidate.provider, candidate.info.pid).label()
-                if display_accounts
-                else "unavailable"
-            ),
+            _display_identity(candidate.provider, candidate.info.pid, display_accounts),
+            account_resolved=display_accounts,
         )
     if not supervisor.sessions and not args.all:
         stream.write("Nothing selected.\n")
@@ -918,6 +915,8 @@ def _loop(
     history_read_at = -math.inf
     #: When an attached dashboard last asked; health polling stops when idle.
     viewed_at: float | None = None
+    #: Once a dashboard has attached, the service looks accounts up for it too.
+    accounts_shown = interactive
     #: True while a scan serves attached dashboards between its per-session
     #: steps; their keys then wait in ``deferred_keys`` until the scan ends,
     #: so no key changes policy, mode or selection in the middle of a scan.
@@ -1046,7 +1045,7 @@ def _loop(
         exactly as it would at this watcher's own keyboard, through the same
         gates. The frame is drawn from cached observations, like a redraw.
         """
-        nonlocal history_read_at, event_history, viewed_at
+        nonlocal history_read_at, event_history, viewed_at, accounts_shown
         if op != OP_VIEW:
             return {"ok": False, "reason": "unknown-op"}
         keys_pressed = request.get("keys", [])
@@ -1064,6 +1063,11 @@ def _loop(
         # Provider-health workers run only while someone looks at them.
         health.start()
         viewed_at = time.monotonic()
+        if not accounts_shown:
+            # The first attached dashboard gets account labels at the next
+            # rediscovery, which this brings forward; the view never waits.
+            accounts_shown = True
+            dashboard.rescan_requested = True
         if time.monotonic() - history_read_at >= 1.0:
             event_history = read_activity_history(
                 config.resolved_log_file(), limit=MAX_HISTORY_ENTRIES
@@ -1135,7 +1139,7 @@ def _loop(
                 if dashboard.rescan_requested or monotonic_now >= next_rediscovery:
                     supervisor.prune_and_rebind()
                     if args.all:
-                        _sync_all_sessions(supervisor, show_accounts=interactive)
+                        _sync_all_sessions(supervisor, show_accounts=accounts_shown)
                     next_rediscovery = monotonic_now + REDISCOVERY_INTERVAL_SECONDS
                     dashboard.rescan_requested = False
                 decisions = supervisor.tick()
@@ -1254,12 +1258,30 @@ def _sync_all_sessions(supervisor: Supervisor, *, show_accounts: bool = False) -
             candidate.info.identity,
             candidate.provider,
             candidate.session.title,
-            (
-                session_account(candidate.provider, candidate.info.pid).label()
-                if show_accounts
-                else "unavailable"
-            ),
+            _display_identity(candidate.provider, candidate.info.pid, show_accounts),
+            account_resolved=show_accounts,
         )
+    if show_accounts:
+        # Sessions bound while nobody looked carry only their profile. Look
+        # each account up once, now that a dashboard shows it.
+        for session in supervisor.sessions.values():
+            if not session.account_resolved:
+                session.account_label = _display_identity(
+                    session.provider_name, session.identity.pid, True
+                )
+                session.account_resolved = True
+
+
+def _display_identity(provider: str, pid: int, with_account: bool) -> str:
+    """The display label for one process: profile, and its account when shown.
+
+    The profile costs one ``/proc`` read; the account may spawn the provider
+    CLI, so it waits until a dashboard displays it. Display only: never logged
+    or persisted.
+    """
+    if with_account:
+        return session_account(provider, pid).label()
+    return session_profile(provider, pid)
 
 
 def _summarise(sessions: Iterable[SupervisedSession], decisions: Sequence[Decision]) -> str:

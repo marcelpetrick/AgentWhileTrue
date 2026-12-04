@@ -9,6 +9,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from agent_while_true import identity
 
 
@@ -175,3 +177,45 @@ def test_a_failed_claude_lookup_is_retried_rather_than_cached(tmp_path, monkeypa
     # The resolved answer is cached; only the failure was retried.
     assert identity.session_account("claude", 3).email == "me@example.com"
     assert calls == [str(home), str(home)]
+
+
+def test_session_profile_names_the_alias_home_without_reading_an_account(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The headless service shows the profile; it needs no CLI or auth file."""
+    homes = {
+        ("claude", 1): None,
+        ("claude", 2): str(tmp_path / ".claude-dmo"),
+        ("codex", 3): None,
+        ("codex", 4): str(tmp_path / ".codex-dmo"),
+        ("claude", 5): str(tmp_path / "elsewhere"),
+    }
+    monkeypatch.setattr(identity.Path, "home", staticmethod(lambda: tmp_path))
+    monkeypatch.setattr(
+        identity,
+        "_process_environment_value",
+        lambda pid, key: homes[("codex" if key == "CODEX_HOME" else "claude", pid)],
+    )
+    monkeypatch.setattr(identity, "claude_email", lambda **_: pytest.fail("no account read"))
+    monkeypatch.setattr(identity, "codex_email", lambda **_: pytest.fail("no account read"))
+
+    assert identity.session_profile("claude", 1) == "claude"
+    assert identity.session_profile("claude", 2) == "claude-dmo"
+    assert identity.session_profile("codex", 3) == "codex"
+    assert identity.session_profile("codex", 4) == "codex-dmo"
+    assert identity.session_profile("claude", 5) == "claude-profile"
+    assert identity.session_profile("gemini", 6) == "gemini"
+
+
+def test_claude_is_found_in_local_bin_when_path_lacks_it(tmp_path: Path, monkeypatch) -> None:
+    """A systemd user service runs without ~/.local/bin on its PATH."""
+    monkeypatch.setattr(identity.shutil, "which", lambda name: None)
+    monkeypatch.setattr(identity.Path, "home", staticmethod(lambda: tmp_path))
+    assert identity._claude_executable() is None
+    installed = tmp_path / ".local" / "bin" / "claude"
+    installed.parent.mkdir(parents=True)
+    installed.write_text("")
+    installed.chmod(0o644)
+    assert identity._claude_executable() is None
+    installed.chmod(0o755)
+    assert identity._claude_executable() == str(installed)

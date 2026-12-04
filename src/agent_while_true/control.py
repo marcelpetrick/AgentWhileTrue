@@ -25,8 +25,9 @@ background service instead of starting a second watcher. The service holds it
 for as long as it runs, whatever its mode, and answers ``view`` requests with
 the dashboard frame it would draw for the requester's terminal size, after
 applying the keys the requester pressed. A frame shows exactly what that
-user's own dashboard shows - session titles, states and metadata events, never
-screen contents - and it never reaches a log. Both sockets live in the
+user's own dashboard shows - session titles, profiles and account e-mails
+(unless redacted with ``x``), states and metadata events, never screen
+contents - and it never reaches a log. Both sockets live in the
 user-private runtime directory with mode 0600.
 """
 

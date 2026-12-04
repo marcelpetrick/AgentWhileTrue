@@ -168,7 +168,9 @@ def test_dashboard_shows_per_session_account_and_usage_meters() -> None:
 
     text = render_status([session], now=NOW, config=Config())
 
-    assert "codex-dmo · work@example.com" in text
+    assert "PROFILE" in text
+    row = next(line for line in text.splitlines() if "work@example.com" in line)
+    assert row.index("codex-dmo") < row.index("work@example.com")
     assert "84%" in text
     assert "77%" in text
     assert "/16" not in text
@@ -192,8 +194,34 @@ def test_dashboard_redacts_account_email_everywhere(width: int) -> None:
     )
 
     assert "work@example.com" not in text
-    assert "codex-dmo · w…@e….com" in text
+    assert "Profile: codex-dmo" in text
+    assert "Account: w…@e….com" in text
     assert "accounts=redacted" in text
+
+
+@pytest.mark.parametrize(
+    ("label", "profile", "account"),
+    [
+        ("claude-dmo · me@work.example.com", "claude-dmo", "me@work.example.com"),
+        ("claude-dmo", "claude-dmo", "-"),
+        ("unavailable", "-", "unavailable"),
+    ],
+    ids=["resolved", "profile-only", "unknown"],
+)
+def test_account_labels_split_into_profile_and_account_cells(
+    label: str, profile: str, account: str
+) -> None:
+    from agent_while_true.ui import account_columns
+
+    assert account_columns(label) == (profile, account)
+
+
+def test_the_profile_is_shown_before_any_account_lookup() -> None:
+    """The headless service knows the profile from /proc before anyone attaches."""
+    text = render_status([_session(account_label="claude-dmo")], now=NOW, config=Config())
+
+    row = next(line for line in text.splitlines() if "claude-dmo" in line)
+    assert "unavailable" not in row
 
 
 def test_account_redaction_leaves_non_email_labels_unchanged() -> None:

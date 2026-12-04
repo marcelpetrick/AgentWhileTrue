@@ -85,6 +85,7 @@ _RESET = "\x1b[0m"
 _HEADERS = (
     "ID",
     "TYPE",
+    "PROFILE",
     "ACCOUNT",
     "STATE",
     "PROMPT RESET",
@@ -95,7 +96,7 @@ _HEADERS = (
     "PID",
     "SESSION",
 )
-_WIDTHS = (3, 7, 31, 18, 12, 16, 16, 10, 12, 7, 0)
+_WIDTHS = (3, 7, 10, 20, 18, 12, 16, 16, 10, 12, 7, 0)
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _ESCAPE_RE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]")
 
@@ -383,6 +384,18 @@ def redact_account_label(label: str) -> str:
     return f"{profile}{separator}{masked}" if separator else masked
 
 
+def account_columns(label: str, *, redact: bool = False) -> tuple[str, str]:
+    """Split a display label into its ``PROFILE`` and ``ACCOUNT`` cells.
+
+    A label is ``<profile> · <e-mail>`` once the account was looked up, the
+    bare profile (``claude-dmo``) before, and ``unavailable`` when unknown.
+    """
+    profile, separator, account = label.rpartition(" · ")
+    if not separator:
+        profile, account = ("-", label) if label == "unavailable" else (label, "-")
+    return profile, redact_account_label(account) if redact else account
+
+
 def session_details(
     session: SupervisedSession,
     now: datetime,
@@ -408,9 +421,7 @@ def session_details(
         if scheduled
         else f"next scan (every {interval:g}s)"
     )
-    account = (
-        redact_account_label(session.account_label) if redact_accounts else session.account_label
-    )
+    profile, account = account_columns(session.account_label, redact=redact_accounts)
     approval_detail = (
         (
             "exact permission menu; auto-yes pressed Enter once and it stayed -"
@@ -427,6 +438,7 @@ def session_details(
     return [
         f"Session: {session.provider_name} {session.identity.tty} PID {session.identity.pid}",
         f"Title: {session.display_title()}",
+        f"Profile: {profile}",
         f"Account: {account}",
         f"Last decision: {explain_reason(session.last_reason) or 'not evaluated'} "
         f"({age(session.decision_at)})",
@@ -468,11 +480,10 @@ def _session_card(
     fields = (
         ("ID", str(index)),
         ("TYPE", session.provider_name.title()),
-        (
-            "ACCOUNT",
-            redact_account_label(session.account_label)
-            if redact_accounts
-            else session.account_label,
+        *zip(
+            ("PROFILE", "ACCOUNT"),
+            account_columns(session.account_label, redact=redact_accounts),
+            strict=True,
         ),
         ("STATE", session.state.value),
         ("PROMPT RESET", format_reset(session.reset_at, now)),
@@ -690,9 +701,7 @@ def render_status(
         values = (
             str(index),
             session.provider_name.title(),
-            redact_account_label(session.account_label)
-            if redact_accounts
-            else session.account_label,
+            *account_columns(session.account_label, redact=redact_accounts),
             session.state.value,
             format_reset(session.reset_at, now),
             quota_meter_with_reset(session.quota, "session", now),
@@ -705,6 +714,7 @@ def render_status(
         roles = (
             "accent",
             session.provider_name if session.provider_name in {"codex", "claude"} else "text",
+            "text",
             "text",
             _state_role(session.state.value),
             "warning" if session.reset_at else "dim",

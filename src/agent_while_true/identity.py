@@ -4,10 +4,12 @@
 
 """Display-only provider account identity discovery.
 
-Account emails are sensitive presentation data. They are read once when an
-interactive dashboard starts, kept only in memory, and never passed to the
-event logger or state store. Failure to identify an account is rendered as
-unavailable; identity is never inferred from quota or process state.
+Account emails are sensitive presentation data. They are read once per
+session when a dashboard shows them (an interactive watcher, or the service
+once a dashboard has attached), kept only in memory, and never passed to the
+event logger or state store. The profile alone is cheap and always shown.
+Failure to identify an account is rendered as unavailable; identity is never
+inferred from quota or process state.
 """
 
 import base64
@@ -122,16 +124,41 @@ def codex_session_account(pid: int) -> SessionAccount:
     unavailable afterward. A profile-selecting ``CODEX_HOME`` does survive and
     is the reliable distinction between the default and ``codex-dmo`` logins.
     """
-    configured = _process_environment_value(pid, "CODEX_HOME")
-    home = Path(configured).expanduser() if configured else Path.home() / ".codex"
+    home = _profile_home(pid, "CODEX_HOME", ".codex")
+    return SessionAccount(
+        _profile_name(home, "codex"), codex_email(auth_file=home / "auth.json") or "unavailable"
+    )
+
+
+def _profile_home(pid: int, variable: str, default: str) -> Path:
+    """The provider home a process uses: its own variable, else the default."""
+    configured = _process_environment_value(pid, variable)
+    return Path(configured).expanduser() if configured else Path.home() / default
+
+
+def _profile_name(home: Path, provider: str) -> str:
+    """``<provider>`` for the default home, ``<provider>-<suffix>`` for
+    ``~/.<provider>-<suffix>``, otherwise ``<provider>-profile``."""
     name = home.name
-    if name == ".codex":
-        profile = "codex"
-    elif name.startswith(".codex-") and _PROFILE.fullmatch(name):
-        profile = f"codex-{name.removeprefix('.codex-')}"
-    else:
-        profile = "codex-profile"
-    return SessionAccount(profile, codex_email(auth_file=home / "auth.json") or "unavailable")
+    if name == f".{provider}":
+        return provider
+    if name.startswith(f".{provider}-") and _PROFILE.fullmatch(name):
+        return f"{provider}-{name.removeprefix(f'.{provider}-')}"
+    return f"{provider}-profile"
+
+
+def session_profile(provider: str, pid: int) -> str:
+    """The profile a provider process was started with, without any account read.
+
+    It costs one ``/proc/<pid>/environ`` read, so even the headless service can
+    show it. A shell alias such as ``claude-dmo`` is gone once Zsh expands it;
+    the ``CLAUDE_CONFIG_DIR``/``CODEX_HOME`` it sets is what remains.
+    """
+    if provider == "codex":
+        return _profile_name(_profile_home(pid, "CODEX_HOME", ".codex"), "codex")
+    if provider == "claude":
+        return _profile_name(_profile_home(pid, "CLAUDE_CONFIG_DIR", ".claude"), "claude")
+    return provider
 
 
 #: Resolved Claude accounts, keyed by config home. Memory only, for the life of
@@ -148,18 +175,11 @@ def claude_session_account(pid: int) -> SessionAccount:
     account it uses answers a different question and labels every session with
     whichever profile the watcher happened to inherit.
     """
-    configured = _process_environment_value(pid, "CLAUDE_CONFIG_DIR")
-    home = Path(configured).expanduser() if configured else Path.home() / ".claude"
+    home = _profile_home(pid, "CLAUDE_CONFIG_DIR", ".claude")
     cached = _CLAUDE_ACCOUNTS.get(str(home))
     if cached is not None:
         return cached
-    name = home.name
-    if name == ".claude":
-        profile = "claude"
-    elif name.startswith(".claude-") and _PROFILE.fullmatch(name):
-        profile = f"claude-{name.removeprefix('.claude-')}"
-    else:
-        profile = "claude-profile"
+    profile = _profile_name(home, "claude")
     email = claude_email(config_dir=home)
     # Only a resolved account is remembered. The CLI reaches the network, so a
     # timeout is a transient answer, and caching it would pin the profile to
@@ -181,13 +201,25 @@ def session_account(provider: str, pid: int) -> SessionAccount:
     return SessionAccount(provider, "unavailable")
 
 
+def _claude_executable() -> str | None:
+    """``claude`` on PATH, else the native installer's ``~/.local/bin/claude``.
+
+    A systemd user service usually runs without ``~/.local/bin`` on its PATH.
+    """
+    found = shutil.which("claude")
+    if found is not None:
+        return found
+    installed = Path.home() / ".local" / "bin" / "claude"
+    return str(installed) if installed.is_file() and os.access(installed, os.X_OK) else None
+
+
 def claude_email(*, config_dir: Path | None = None) -> str | None:
     """Ask Claude Code for one profile's authenticated email via its public CLI.
 
     ``config_dir`` selects the profile to ask about; omitting it asks about
     whichever profile this process would itself use.
     """
-    executable = shutil.which("claude")
+    executable = _claude_executable()
     if executable is None:
         return None
     environment = dict(os.environ)

@@ -19,9 +19,9 @@ Maintainer requests of 2026-12-04, in priority order; checked off as each lands.
 
 - [x] 1. Approvals in the MPT company tab: Claude Code 2.1.336 report hint
   (below), fixed in 0.78.15.
-- [ ] 1b. Deploy: push, tag, release workflow, pipx reinstall, service restart,
-  confirm the MPT tab's boxes are answered live.
-- [ ] 2. Missing account information. Cause: since v0.76.0 an interactive
+- [x] 1b. Deployed 0.78.15 (tag, pipx reinstall, service restart): the queued
+  MPT boxes were answered within seconds of the restart.
+- [x] 2. Missing account information (0.79.0). Cause: since v0.76.0 an interactive
   `run` attaches to the background service's view, but the service (headless
   `run --auto --all`) never resolves accounts, so every row reads
   `unavailable`; its systemd PATH also lacks `~/.local/bin`, so the `claude`
@@ -30,11 +30,13 @@ Maintainer requests of 2026-12-04, in priority order; checked off as each lands.
   when interactive), backfilling sessions bound earlier; locate `claude` in
   `~/.local/bin` when PATH lacks it. Still display-only, never logged or
   persisted.
-- [ ] 3. New dashboard column `PROFILE`: the alias/profile a session was started
+- [x] 3. New dashboard column `PROFILE` (0.79.0): the alias/profile a session was started
   from (`claude`, `claude-dmo`, `codex`, `codex-dmo`), read from the session
   process's `CLAUDE_CONFIG_DIR`/`CODEX_HOME` (shell alias names themselves are
   gone after Zsh expands them). Always shown, also without an attached
   dashboard; `ACCOUNT` then holds the e-mail alone.
+- [x] 4. Released and deployed 0.79.0; the open dashboard must be reattached
+  (`q`, then `agent-while-true run`) only to see the new column.
 
 ### Claude Code 2.1.336 report hint — 2026-12-04
 

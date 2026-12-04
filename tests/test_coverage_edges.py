@@ -93,8 +93,11 @@ def test_process_environment_and_session_account_fallbacks(tmp_path: Path, monke
     assert claude.label() == "claude-profile · person@example.com"
 
 
-def test_claude_identity_handles_missing_cli_and_transport_failures(monkeypatch) -> None:
+def test_claude_identity_handles_missing_cli_and_transport_failures(
+    tmp_path: Path, monkeypatch
+) -> None:
     monkeypatch.setattr(identity.shutil, "which", lambda _: None)
+    monkeypatch.setattr(identity.Path, "home", lambda: tmp_path)
     assert identity.claude_email() is None
     monkeypatch.setattr(identity.shutil, "which", lambda _: "/bin/claude")
     monkeypatch.setattr(

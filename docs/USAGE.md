@@ -254,15 +254,19 @@ Upstream classifies this exact error separately from usage limits in its
 Every session shows independently recognized terminal state and provider quota.
 Red or unknown data does not authorize input; the supervisor fails closed.
 
-- **Account.** A Codex profile home such as `~/.codex-dmo` renders as
-  `codex-dmo · business@example.com`, the default as `codex · private@example.com`.
-  Claude Code is read the same way from `CLAUDE_CONFIG_DIR`, so `~/.claude-dmo`
-  renders as `claude-dmo · business@example.com`. The profile is read from the
-  session's own process, never from the watcher's environment, and each profile
-  is resolved once per run. Shell aliases cannot be recovered after Zsh expands
-  them, but an alias that selects a distinct `CODEX_HOME` or `CLAUDE_CONFIG_DIR`
-  leaves that identity on the child process. This display-only identity is
-  never written to the log or persistent state.
+- **Profile and account.** `PROFILE` names the alias home a session was
+  started from: `codex` for `~/.codex`, `codex-dmo` for a `CODEX_HOME` of
+  `~/.codex-dmo`, and likewise `claude`/`claude-dmo` from `CLAUDE_CONFIG_DIR`.
+  It is read from the session's own process, never from the watcher's
+  environment, and is shown at once, even by the headless service. Shell alias
+  names cannot be recovered after Zsh expands them; the home an alias selects
+  is what remains on the child process. `ACCOUNT` is that profile's e-mail
+  (`-` until looked up, `unavailable` when it cannot be identified; the detail
+  panel `d` shows a long one in full). The background service looks accounts
+  up once a dashboard has attached to it, once per session (Claude through
+  `claude auth status`, found in `~/.local/bin` when the service's PATH lacks
+  it), then keeps them in memory. This display-only identity is never written
+  to the log or persistent state.
 - **Meters.** Five-hour and weekly used-percentage meters plus time to each
   reset: `[████░] 84% 3h` means 84% used and a reset within three hours.
   Countdowns below two days use `h`, from two days `d`.
@@ -301,8 +305,8 @@ help wrap to fit; `j` / `k` scroll while the navigation footer stays visible,
 `g` / `G` jump to the ends, and opening details or help brings that panel into
 view. Resizing clamps the scroll position.
 
-Press `x` before taking a screenshot: `codex-dmo · work@example.com` renders as
-`codex-dmo · w…@e….com` in every account field, provider data and supervision
+Press `x` before taking a screenshot: an account such as `work@example.com`
+renders as `w…@e….com` in every account field (the profile stays visible), provider data and supervision
 identity are untouched, and the toggle resets when the process exits.
 
 ### The whip
