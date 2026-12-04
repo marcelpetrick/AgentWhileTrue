@@ -13,6 +13,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.79.1] - 2026-12-04
+
+### Fixed
+
+- The default `claude` profile still showed no account: the lookup set
+  `CLAUDE_CONFIG_DIR=~/.claude` explicitly, and Claude Code then reads
+  `~/.claude/.claude.json` instead of its default `~/.claude.json`. A session
+  without the variable is now asked about without it.
+
 ## [0.79.0] - 2026-12-04
 
 ### Added

@@ -174,13 +174,20 @@ def claude_session_account(pid: int) -> SessionAccount:
     read from the target process: asking the supervisor's own ``claude`` which
     account it uses answers a different question and labels every session with
     whichever profile the watcher happened to inherit.
+
+    A session without the variable is asked about without it too: Claude Code
+    keeps its default login in ``~/.claude.json`` and, given an explicit
+    ``CLAUDE_CONFIG_DIR=~/.claude``, reads ``~/.claude/.claude.json`` instead
+    and reports no account (observed live with Claude Code 2.1.336).
     """
-    home = _profile_home(pid, "CLAUDE_CONFIG_DIR", ".claude")
-    cached = _CLAUDE_ACCOUNTS.get(str(home))
+    configured = _process_environment_value(pid, "CLAUDE_CONFIG_DIR")
+    home = Path(configured).expanduser() if configured else Path.home() / ".claude"
+    key = str(home) if configured else ""
+    cached = _CLAUDE_ACCOUNTS.get(key)
     if cached is not None:
         return cached
     profile = _profile_name(home, "claude")
-    email = claude_email(config_dir=home)
+    email = claude_email(config_dir=home if configured else None, default=not configured)
     # Only a resolved account is remembered. The CLI reaches the network, so a
     # timeout is a transient answer, and caching it would pin the profile to
     # "unavailable" for the rest of the run instead of retrying on the next
@@ -188,7 +195,7 @@ def claude_session_account(pid: int) -> SessionAccount:
     if email is None:
         return SessionAccount(profile, "unavailable")
     account = SessionAccount(profile, email)
-    _CLAUDE_ACCOUNTS[str(home)] = account
+    _CLAUDE_ACCOUNTS[key] = account
     return account
 
 
@@ -213,11 +220,12 @@ def _claude_executable() -> str | None:
     return str(installed) if installed.is_file() and os.access(installed, os.X_OK) else None
 
 
-def claude_email(*, config_dir: Path | None = None) -> str | None:
+def claude_email(*, config_dir: Path | None = None, default: bool = False) -> str | None:
     """Ask Claude Code for one profile's authenticated email via its public CLI.
 
-    ``config_dir`` selects the profile to ask about; omitting it asks about
-    whichever profile this process would itself use.
+    ``config_dir`` selects the profile to ask about; ``default`` asks about the
+    login Claude uses with no ``CLAUDE_CONFIG_DIR`` at all; omitting both asks
+    about whichever profile this process would itself use.
     """
     executable = _claude_executable()
     if executable is None:
@@ -225,6 +233,8 @@ def claude_email(*, config_dir: Path | None = None) -> str | None:
     environment = dict(os.environ)
     if config_dir is not None:
         environment["CLAUDE_CONFIG_DIR"] = str(config_dir)
+    elif default:
+        environment.pop("CLAUDE_CONFIG_DIR", None)
     try:
         completed = subprocess.run(
             [executable, "auth", "status", "--json"],

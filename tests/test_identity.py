@@ -92,7 +92,7 @@ def _claude_cli(monkeypatch, emails: dict[str, str]) -> list[str]:
     calls: list[str] = []
 
     def run(command, **kwargs):
-        config_dir = kwargs["env"]["CLAUDE_CONFIG_DIR"]
+        config_dir = kwargs["env"].get("CLAUDE_CONFIG_DIR", "<unset>")
         calls.append(config_dir)
         email = emails.get(config_dir)
         payload = json.dumps({"loggedIn": email is not None, "email": email or ""})
@@ -123,12 +123,18 @@ def test_claude_session_account_distinguishes_profile_home(tmp_path: Path, monke
 
 
 def test_claude_session_account_falls_back_to_the_default_home(tmp_path: Path, monkeypatch) -> None:
-    default = tmp_path / ".claude"
-    _claude_cli(monkeypatch, {str(default): "me@example.com"})
+    """Asked as the session runs: without CLAUDE_CONFIG_DIR, not with ~/.claude.
+
+    Claude Code 2.1.336 keeps the default login in ~/.claude.json; an explicit
+    CLAUDE_CONFIG_DIR=~/.claude made it report no account (observed live).
+    """
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / ".claude-watcher"))
+    calls = _claude_cli(monkeypatch, {"<unset>": "me@example.com"})
     monkeypatch.setattr(identity.Path, "home", staticmethod(lambda: tmp_path))
     monkeypatch.setattr(identity, "_process_environment_value", lambda pid, key: None)
 
     assert identity.session_account("claude", 7).label() == "claude · me@example.com"
+    assert calls == ["<unset>"]
 
 
 def test_claude_session_account_is_resolved_once_per_profile(tmp_path: Path, monkeypatch) -> None:
@@ -165,7 +171,7 @@ def test_a_failed_claude_lookup_is_retried_rather_than_cached(tmp_path, monkeypa
     answers = [None, "me@example.com"]
     calls: list[str] = []
 
-    def claude_email(*, config_dir=None):
+    def claude_email(*, config_dir=None, default=False):
         calls.append(str(config_dir))
         return answers.pop(0)
 
