@@ -44,6 +44,7 @@ TALKATIVE = {
     "claude-approval-capture-boundary": [(simulate.SESSION, "\r")],
     "claude-unanalyzable-command-approval": [(simulate.SESSION, "\r")],
     "claude-scroll-hint-approval": [(simulate.SESSION, "\r")],
+    "claude-report-hint-approval": [(simulate.SESSION, "\r")],
     "run-activity": [(simulate.SESSION, "\r")] * 3,
     "reset-and-resume": [(simulate.SESSION, "\r")],
     "budget-renewal": [(simulate.SESSION, "\r")],

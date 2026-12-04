@@ -39,10 +39,10 @@ from agent_while_true.providers.base import (
 from agent_while_true.states import SessionState
 
 NAME: Final = "claude"
-PATTERNS_VERSION: Final = "claude-2.1.x/13"
+PATTERNS_VERSION: Final = "claude-2.1.x/14"
 #: The latest release whose screens and strings were read. Only the newest
 #: Claude Code release is supported; older ones are not tracked.
-VERIFIED_VERSIONS: Final = ("2.1.332",)
+VERIFIED_VERSIONS: Final = ("2.1.336",)
 VERIFIED_AGAINST: Final = f"Claude Code {VERIFIED_VERSIONS[-1]}"
 
 
@@ -637,11 +637,18 @@ APPROVAL_BOX_ROWS: Final = 40
 #: "again". The key chord is the user's binding and both exact states were
 #: observed live.
 _KEY_CHORD = r"(?:[a-z]+\+)+[a-z0-9]+"
+#: Claude Code 2.1.336 can close the footer with its hint for reporting an
+#: unwanted permission prompt, " · ctrl+x r to report unwanted
+#: prompt" (the chord again the user's binding), after the stop-agents hint
+#: when both are shown. Once pressed the hint becomes a "reported" notice,
+#: which is not accepted: the operator has already acted on the box.
 _FOOTER_DOT = r"\s*\N{MIDDLE DOT}\s*"
 _APPROVAL_FOOTER = re.compile(
     r"^\s*Esc to cancel(?:" + _FOOTER_DOT + r"Tab to amend)?"
     r"(?:" + _FOOTER_DOT + _KEY_CHORD + r"(?: " + _KEY_CHORD + r"){0,2}"
-    r" (?:twice|again) to stop background agents)?\s*$",
+    r" (?:twice|again) to stop background agents)?"
+    r"(?:" + _FOOTER_DOT + _KEY_CHORD + r"(?: (?:" + _KEY_CHORD + r"|[a-z0-9]))?"
+    r" to report unwanted prompt)?\s*$",
     re.IGNORECASE,
 )
 #: A permission box taller than the window gets Claude's warning-coloured

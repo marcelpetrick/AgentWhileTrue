@@ -751,7 +751,7 @@ the prompt is an exact tested permission menu, at the bottom of the screen:
    3. Yes, and <another session or mode choice>     (optional)
    2|3|4. No[, and tell Claude what to do differently]
 [ ↑ N more lines ]                                  (or below the footer)
- Esc to cancel · Tab to amend[ · <keys> twice|again to stop background agents]
+ Esc to cancel · Tab to amend[ · <keys> twice|again to stop background agents][ · <keys> to report unwanted prompt]
 ```
 
 A box taller than the window carries Claude's bare scroll hint once, in place
@@ -772,7 +772,10 @@ matched), "Contains <shell construct>", "... requires confirmation
 for this command." or "Rule ... overrides auto mode.". The bracketed footer hint is the one Claude
 Code adds while background agents run, with the user's own key binding
 (`ctrl+x ctrl+k` by default); `twice` is shown initially and `again` after the
-first stop chord. Any other footer wording fails closed. A cursor anywhere but
+first stop chord. The last bracketed hint is Claude Code 2.1.336's offer to
+report an unwanted prompt (`ctrl+x r` by default); once pressed, Claude replaces
+it with a "reported" notice, which leaves the box to the operator. Any other
+footer wording fails closed. A cursor anywhere but
 item 1, a fifth item, a reworded item, or text below the footer is an untested
 shape to answer in the tab itself. A permission prompt is never a resume
 prompt: no mode answers it on its own, and the command text is never logged.

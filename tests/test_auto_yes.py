@@ -57,6 +57,14 @@ def test_the_exact_prompt_is_answered_with_one_enter(tmp_path: Path) -> None:
     assert "head -30" not in log
 
 
+def test_the_2_1_336_report_hint_box_is_answered_with_one_enter(tmp_path: Path) -> None:
+    kit, key = _kit(tmp_path, screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336)
+
+    assert _scan(kit) == {key: "approved"}
+    assert kit.sent == [(CLAUDE, "\r")]
+    assert "unsupported-permission-layout" not in _log(tmp_path)
+
+
 def test_ask_mode_never_answers_without_its_confirmation(tmp_path: Path) -> None:
     kit, key = _kit(tmp_path, screens.CLAUDE_APPROVAL_YES_NO, mode=Mode.ASK)
 

@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.78.15] - 2026-12-04
+
+### Fixed
+
+- Answer Claude Code 2.1.336 permission boxes again: the footer may now end
+  with Claude's "· ctrl+x r to report unwanted prompt" hint, which made every
+  box fail closed at the `footer` stage. Only that exact hint is accepted;
+  its "reported" notice and any other wording stay manual. Claude Code
+  2.1.336 is now the verified release.
+
 ## [0.78.14] - 2026-11-30
 
 ### Changed

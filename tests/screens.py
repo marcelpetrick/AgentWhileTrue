@@ -951,6 +951,32 @@ CLAUDE_APPROVAL_SCROLL_HINT_BELOW_FOOTER_2_1_332 = [
     " ↑ 1 more line ",
 ]
 
+#: A subagent's Bash permission box read live from Claude Code 2.1.336 in the
+#: MPT company profile on 2026-12-04, the second of six queued requests. The
+#: footer gains Claude's new hint for reporting an unwanted prompt after the
+#: stop-agents hint. The command and its description are replaced; the queue
+#: header, separators, bordered explanation, menu and footer are verbatim.
+CLAUDE_APPROVAL_REPORT_HINT_2_1_336 = [
+    "✻ Waiting for 7 background agents to finish",
+    "",
+    "─" * 156,
+    " Bash command · from the general-purpose agent" + " " * 101 + "2 of 6",
+    " Read project sources",
+    "╌" * 156,
+    " │ cd /home/user/project/src && sed -n 240,275p app/session.cpp; echo ===; grep -n",
+    ' │ "Window::~Window" -A40 gui/window.cpp | head -60',
+    "╌" * 156,
+    " │ sed names a path that is computed at run time, which cannot be checked against the"
+    " read block (permissions.blockReadsOutsideWorkingDirectories)",
+    "",
+    " Do you want to proceed?",
+    " ❯ 1. Yes",
+    "   2. No",
+    "",
+    " Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop background agents"
+    " · ctrl+x r to report unwanted prompt",
+]
+
 #: Claude Code 2.1.296 can offer two persistent choices between one-time Yes
 #: and No. Enter on item 1 remains the only permitted answer.
 CLAUDE_APPROVAL_FOUR_OPTIONS_2_1_296 = [

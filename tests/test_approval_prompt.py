@@ -51,6 +51,7 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
         screens.CLAUDE_APPROVAL_SCROLL_HINT_2_1_332,
         screens.CLAUDE_APPROVAL_SCROLL_HINT_BELOW_FOOTER_2_1_332,
         screens.CLAUDE_APPROVAL_NO_RULE_MATCH_2_1_332,
+        screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336,
     ],
     ids=[
         "dont-ask-again",
@@ -64,6 +65,7 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
         "scroll-hint-above-footer-2.1.332",
         "scroll-hint-below-footer-2.1.332",
         "no-rule-match-2.1.332",
+        "report-unwanted-prompt-hint-2.1.336",
     ],
 )
 def test_current_permission_menus_with_the_cursor_on_yes_are_exact(screen: list[str]) -> None:
@@ -187,6 +189,14 @@ def test_the_unanalyzable_clause_never_carries_extra_prose(explanation: str) -> 
     [
         (screens.CLAUDE_APPROVAL_YES_NO, "exact"),
         (screens.CLAUDE_APPROVAL_TALL_BOX_2_1_329, "exact"),
+        (screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336, "exact"),
+        (
+            [
+                *screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336[:-1],
+                " Esc to cancel · Tab to amend · ctrl+x r to report this prompt",
+            ],
+            "footer",
+        ),
         (screens.CLAUDE_APPROVAL_YES_NO[:-1], "footer"),
         (screens.CLAUDE_APPROVAL_CURSOR_ON_TWO, "middle-item"),
         (screens.CLAUDE_APPROVAL_CURSOR_ON_THREE, "last-item"),
@@ -359,11 +369,47 @@ def test_the_background_agent_again_footer_keeps_the_exact_shape() -> None:
         " Esc to cancel · Tab to amend · twice to stop background agents",
         " Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop background agents now",
         " Esc to cancel · ctrl+x ctrl+k twice to stop background agents · Tab to amend",
+        " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt"
+        " · ctrl+x ctrl+k twice to stop background agents",
+        " Esc to cancel · Tab to amend · ctrl+x r to report this prompt",
+        " Esc to cancel · Tab to amend · r to report unwanted prompt",
+        " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt now",
+        " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt"
+        " · ctrl+x r to report unwanted prompt",
     ],
-    ids=["reworded", "no-keys", "trailing-text", "reordered"],
+    ids=[
+        "reworded",
+        "no-keys",
+        "trailing-text",
+        "reordered",
+        "report-before-stop",
+        "report-reworded",
+        "report-no-chord",
+        "report-trailing-text",
+        "report-twice",
+    ],
 )
 def test_an_unseen_background_agent_footer_fails_closed(footer: str) -> None:
     screen = [*screens.CLAUDE_APPROVAL_BACKGROUND_AGENTS_2_1_292[:-1], footer]
+
+    assert not _recognise(screen).approval_prompt
+
+
+def test_the_report_hint_alone_closes_an_ordinary_footer() -> None:
+    """Without background agents the 2.1.336 hint follows "Tab to amend"."""
+    screen = [
+        *screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336[:-1],
+        " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt",
+    ]
+
+    assert _recognise(screen).approval_prompt
+
+
+def test_a_reported_prompt_notice_fails_closed() -> None:
+    screen = [
+        *screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336[:-1],
+        " Esc to cancel · Tab to amend · [reported as unwanted, still waiting for your answer]",
+    ]
 
     assert not _recognise(screen).approval_prompt
 

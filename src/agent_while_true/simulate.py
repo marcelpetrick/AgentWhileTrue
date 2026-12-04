@@ -208,6 +208,13 @@ SCROLL_HINT_APPROVAL_SCREEN = [
     " ↑ 39 more lines ",
     UNANALYZABLE_APPROVAL_SCREEN[-1],
 ]
+#: Claude Code 2.1.336 closes the footer with its hint for reporting an
+#: unwanted prompt, after the stop-agents hint while background agents run.
+REPORT_HINT_APPROVAL_SCREEN = [
+    *UNANALYZABLE_APPROVAL_SCREEN[:-1],
+    " Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop background agents"
+    " · ctrl+x r to report unwanted prompt",
+]
 #: The three-option box with the operator's cursor moved onto item 2.
 APPROVAL_CURSOR_MOVED_SCREEN = [
     *APPROVAL_SCREEN[:9],
@@ -1553,6 +1560,25 @@ def scenario_claude_scroll_hint_approval(directory: Path) -> Result:
     )
 
 
+def scenario_claude_report_hint_approval(directory: Path) -> Result:
+    reported = [
+        *REPORT_HINT_APPROVAL_SCREEN[:-1],
+        " Esc to cancel · Tab to amend · [reported as unwanted, still waiting for your answer]",
+    ]
+    world = _world(directory, screen=reported)
+    world.approve("the operator already reported this box; the notice is not the hint")
+    world.screen(REPORT_HINT_APPROVAL_SCREEN)
+    world.approve("the footer ends with the exact report-unwanted-prompt hint")
+    world.approve("the same box, Claude has not redrawn yet")
+    return _result(
+        "claude-report-hint-approval",
+        "A Claude Code 2.1.336 permission footer ends with its report hint.",
+        "only the exact hint keeps the frame exact; it gets one Enter",
+        world,
+        passed=world.terminal.sent == [(SESSION, "\r")] and world.steps[0].sent == 0,
+    )
+
+
 def scenario_auto_yes_on_at_start(directory: Path) -> Result:
     world = _world(directory / "auto", screen=CURRENT_APPROVAL_SCREEN)
     starts = world.supervisor.config.starts_auto_yes
@@ -1632,6 +1658,7 @@ SCENARIOS: dict[str, ScenarioFn] = {
     "claude-approval-capture-boundary": scenario_claude_approval_capture_boundary,
     "claude-unanalyzable-command-approval": scenario_claude_unanalyzable_command_approval,
     "claude-scroll-hint-approval": scenario_claude_scroll_hint_approval,
+    "claude-report-hint-approval": scenario_claude_report_hint_approval,
     "quota-cache-invalidation": scenario_quota_cache_invalidation,
     "standby-reclaim-identity": scenario_standby_reclaim_identity,
     "run-activity": scenario_run_activity,
