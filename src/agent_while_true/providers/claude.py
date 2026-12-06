@@ -39,10 +39,10 @@ from agent_while_true.providers.base import (
 from agent_while_true.states import SessionState
 
 NAME: Final = "claude"
-PATTERNS_VERSION: Final = "claude-2.1.x/14"
+PATTERNS_VERSION: Final = "claude-2.1.x/15"
 #: The latest release whose screens and strings were read. Only the newest
 #: Claude Code release is supported; older ones are not tracked.
-VERIFIED_VERSIONS: Final = ("2.1.336",)
+VERIFIED_VERSIONS: Final = ("2.1.337",)
 VERIFIED_AGAINST: Final = f"Claude Code {VERIFIED_VERSIONS[-1]}"
 
 
@@ -686,6 +686,11 @@ _EXPLANATION_SENTENCE = (
     r" a command the shell parser cannot analyze asks the person"
     # The fixed reason for a command no allow rule matches.
     r"|This command requires approval"
+    # The read-block refusal with its fixed advice (Claude Code 2.1.337). Its
+    # write-block and file-tool siblings were not observed and stay unknown.
+    r"|Reads outside the working directories are blocked"
+    r" \(permissions\.blockReadsOutsideWorkingDirectories\)\."
+    r" Add the directory with /add-dir, or remove that setting\."
     # Shell constructs the safety parser refuses to reason about.
     r"|Contains (?:[a-z]+(?:_[a-z]+)+|brace with quote character \(expansion obfuscation\)"
     r"|zsh (?:~\[ dynamic directory syntax|=cmd equals expansion|<N-M> numeric-range glob)"

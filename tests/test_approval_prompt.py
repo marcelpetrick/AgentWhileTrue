@@ -52,6 +52,7 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
         screens.CLAUDE_APPROVAL_SCROLL_HINT_BELOW_FOOTER_2_1_332,
         screens.CLAUDE_APPROVAL_NO_RULE_MATCH_2_1_332,
         screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336,
+        screens.CLAUDE_APPROVAL_ADD_DIR_2_1_337,
     ],
     ids=[
         "dont-ask-again",
@@ -66,6 +67,7 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
         "scroll-hint-below-footer-2.1.332",
         "no-rule-match-2.1.332",
         "report-unwanted-prompt-hint-2.1.336",
+        "read-block-add-dir-2.1.337",
     ],
 )
 def test_current_permission_menus_with_the_cursor_on_yes_are_exact(screen: list[str]) -> None:
@@ -502,3 +504,20 @@ def test_every_variation_of_a_three_option_menu_fails_closed(mutate) -> None:
     ]
 
     assert not _recognise(lines).approval_prompt
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        " │ Writes outside the working directories are blocked"
+        " (permissions.blockWritesOutsideWorkingDirectories). Add the directory",
+        " │ Reads outside the working directories are blocked"
+        " (permissions.blockReadsOutsideWorkingDirectories). Add any directory",
+    ],
+    ids=["unobserved-writes-variant", "reworded-advice"],
+)
+def test_only_the_observed_add_dir_explanation_is_accepted(explanation: str) -> None:
+    screen = list(screens.CLAUDE_APPROVAL_ADD_DIR_2_1_337)
+    screen[37] = explanation
+
+    assert not _recognise(screen).approval_prompt

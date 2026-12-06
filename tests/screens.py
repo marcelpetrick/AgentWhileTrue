@@ -977,6 +977,27 @@ CLAUDE_APPROVAL_REPORT_HINT_2_1_336 = [
     " · ctrl+x r to report unwanted prompt",
 ]
 
+#: A queued Bash permission box read live from Claude Code 2.1.337 in the
+#: company profile on 2026-12-06 ("13 of 18"). Its explanation is Claude's
+#: fixed read-block template with its /add-dir advice, wrapped over two
+#: bordered rows. The live box still showed its solid top rule; this fixture
+#: drops it, as a taller command preview would, so the explanation must carry
+#: the frame. The command is replaced; separators, explanation, menu and
+#: footer are verbatim.
+CLAUDE_APPROVAL_ADD_DIR_2_1_337 = [
+    *[f" │ command preview row {number}" for number in range(36)],
+    "╌" * 122,
+    " │ Reads outside the working directories are blocked"
+    " (permissions.blockReadsOutsideWorkingDirectories). Add the directory",
+    " │ with /add-dir, or remove that setting.",
+    "",
+    " Do you want to proceed?",
+    " ❯ 1. Yes",
+    "   2. No",
+    "",
+    " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt",
+]
+
 #: Claude Code 2.1.296 can offer two persistent choices between one-time Yes
 #: and No. Enter on item 1 remains the only permitted answer.
 CLAUDE_APPROVAL_FOUR_OPTIONS_2_1_296 = [

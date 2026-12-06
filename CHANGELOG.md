@@ -13,6 +13,18 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.79.2] - 2026-12-06
+
+### Fixed
+
+- Answer a tall Claude Code 2.1.337 permission box whose explanation is the
+  read-block refusal with its fixed advice ("... Add the directory with
+  /add-dir, or remove that setting."); before, it passed only while the box's
+  top rule was visible. Its unobserved siblings stay manual. Claude Code
+  2.1.337 is now the verified release.
+- Record that Codex CLI 0.173.0 rewrote its permission menu items (F12):
+  Codex permission menus stay manual until a live menu is captured.
+
 ## [0.79.1] - 2026-12-04
 
 ### Fixed

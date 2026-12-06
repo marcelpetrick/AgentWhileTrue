@@ -37,6 +37,33 @@ Maintainer requests of 2026-12-04, in priority order; checked off as each lands.
   dashboard; `ACCOUNT` then holds the e-mail alone.
 - [x] 4. Released and deployed 0.79.0; the open dashboard must be reattached
   (`q`, then `agent-while-true run`) only to see the new column.
+- [x] 5. 0.79.1: the default `claude` profile still showed no account, because
+  the lookup set `CLAUDE_CONFIG_DIR=~/.claude` explicitly; it is now asked
+  without the variable, as the session runs. Every tab showed its account.
+
+### Sweep of every tab and profile — 2026-12-06
+
+Requested check over all projects and the `claude`, `claude-dmo`, `codex`
+and `codex-dmo` profiles (no `codex` tab was open). Since the 0.79.1 restart
+the service answered 278 Claude permission boxes and refused three, each
+cleared on a later scan.
+
+- [x] Claude Code 2.1.337 installed: permission strings unchanged from
+  2.1.336 and its live queue box read exact; now the verified release.
+- [x] New explanation template on a 2.1.337 box, "Reads outside the working
+  directories are blocked (...). Add the directory with /add-dir, or remove
+  that setting." It passed only because its top rule was visible; a taller box
+  would have failed at `explanation`. Accepted exactly
+  (`CLAUDE_APPROVAL_ADD_DIR_2_1_337`); its unobserved write-block and
+  file-tool siblings stay manual.
+- [x] Two one-off `yes-cursor`/`last-item` refusals inside an 18-box queue
+  (2026-12-06 23:23-23:24, t2kctrl); the next scans answered the same boxes,
+  so they were redraw frames. No change.
+- [ ] F12 (OPEN_ISSUES): Codex CLI 0.173.0 rewrote its permission items
+  ("Yes, just this once"); capture a live menu before accepting it. Codex
+  permission menus stay manual until then.
+- [ ] F11 recurred once (2026-12-04); still waiting for a capture.
+- [x] Release and deploy 0.79.2.
 
 ### Claude Code 2.1.336 report hint — 2026-12-04
 
