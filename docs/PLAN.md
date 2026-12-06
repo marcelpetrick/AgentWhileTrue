@@ -70,7 +70,8 @@ cleared on a later scan.
   catch by watching. 0.80.0 logs each refused box's text-free row structure
   (`shape=`), so its next appearance (and F10's) can be transcribed from
   the log alone. The recognizer itself stays unchanged until then.
-- [ ] Raise the enforced test coverage from 98% to 99%.
+- [x] Raise the enforced test coverage from 98% to 99% (85 behaviour tests
+  in three new files; 0.80.1).
 - [x] Release and deploy 0.79.2.
 
 ### Claude Code 2.1.336 report hint — 2026-12-04

@@ -54,7 +54,7 @@ Actions runs on Python 3.14. It checks, in order:
    provisioned if anything is missing or differs.
 2. `scripts/quality.sh`: REUSE SPDX licensing, Ruff lint and format, strict
    mypy checking of the complete runtime package, ShellCheck on every tracked
-   shell script, the worktree whitespace check, pytest with a 98% combined
+   shell script, the worktree whitespace check, pytest with a 99% combined
    statement/branch coverage floor, and version/changelog consistency.
 3. Every built-in safety simulation (`simulate --all`).
 4. A synthetic application profile, retained under `artifacts/`.
@@ -114,7 +114,7 @@ image are pinned to immutable hashes.
 
 ### Coverage
 
-The floor is 98% of statements and branches combined, measured over
+The floor is 99% of statements and branches combined, measured over
 `src/agent_while_true` by `scripts/quality.sh`. Read the current pipeline artifact
 for its measured percentage; a past release's number is not a current result. It is a
 floor for behaviour, not for lines:

@@ -13,6 +13,17 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.80.1] - 2026-12-07
+
+### Changed
+
+- Raise the enforced combined statement and branch coverage from 98% to 99%
+  with 85 behaviour tests: the supervisor's refusal paths (identity drift,
+  tmux, unsafe sessions, actions in flight, unsettled continuations), the
+  dashboard loop's key and view handling, and fail-closed recognizer
+  variations. Three statements no test can reach are documented, not
+  excluded.
+
 ## [0.80.0] - 2026-12-07
 
 ### Added

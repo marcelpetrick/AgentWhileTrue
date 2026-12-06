@@ -301,7 +301,7 @@ Before every commit and push, run the canonical pipeline:
 
 It must include licensing, linting, formatting, shell checks, dedicated static
 type checking, unit/integration/pseudo-terminal end-to-end tests, at least 95%
-combined coverage (this repository enforces 98%), all safety simulations,
+combined coverage (this repository enforces 99%), all safety simulations,
 source and wheel builds, isolated installation smoke tests, SBOM validation and,
 once Docker support exists, a container build and smoke test. GitHub Actions
 must call the same pipeline instead of maintaining a weaker duplicate.

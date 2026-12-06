@@ -13,7 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPLv3%20or%20later-blue.svg)](LICENSE)
 [![Python 3.14 only](https://img.shields.io/badge/Python-3.14%20only-3776ab.svg)](https://www.python.org/)
 [![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-2ea043.svg)](pyproject.toml)
-[![Coverage >= 98%](https://img.shields.io/badge/coverage-%E2%89%A598%25-brightgreen.svg)](scripts/quality.sh)
+[![Coverage >= 99%](https://img.shields.io/badge/coverage-%E2%89%A599%25-brightgreen.svg)](scripts/quality.sh)
 [![Lint and format: ruff](https://img.shields.io/badge/lint%20%26%20format-ruff-261230.svg)](https://docs.astral.sh/ruff/)
 [![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-green.svg)](https://reuse.software/)
 [![SBOM: SPDX and CycloneDX](https://img.shields.io/badge/SBOM-SPDX%20%2B%20CycloneDX-4a4a4a.svg)](https://github.com/marcelpetrick/AgentWhileTrue/releases/latest)
@@ -232,7 +232,7 @@ in [docs/USAGE.md](docs/USAGE.md#the-whip).
 ## Install
 
 ```bash
-pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.79.2'
+pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.80.1'
 agent-while-true --version
 agent-while-true doctor
 ```
@@ -321,7 +321,7 @@ cd AgentWhileTrue
 ```
 
 It runs REUSE licensing checks, Ruff, strict mypy, ShellCheck, unit and
-integration tests, pseudo-terminal end-to-end tests, the 98% coverage floor,
+integration tests, pseudo-terminal end-to-end tests, the 99% coverage floor,
 all deterministic safety simulations, source and wheel builds, SBOM validation,
 isolated installed-package checks, and a hardened container build/smoke test.
 Useful focused commands are:
