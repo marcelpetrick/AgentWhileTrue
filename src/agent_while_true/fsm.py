@@ -197,6 +197,8 @@ class SupervisedSession:
     approval_fingerprint: str = ""
     #: Which frame check an unsupported permission layout failed; metadata only.
     approval_layout: str = ""
+    #: That box's text-free row structure, logged with the layout; metadata only.
+    approval_shape: str = ""
     #: The last permission box auto-yes answered. The same box is answered
     #: once until a scan sees it gone: a second Enter while Claude redraws
     #: would land in whatever comes next. Only when the identical box is still
@@ -926,6 +928,7 @@ class Supervisor:
         session.approval_exact = bool(recognition and recognition.approval_prompt)
         session.approval_fingerprint = recognition.approval_fingerprint if recognition else ""
         session.approval_layout = recognition.approval_layout if recognition else ""
+        session.approval_shape = recognition.approval_shape if recognition else ""
         # The answered box is forgotten only once a real read shows no
         # permission prompt; a failed read or a redraw in progress is not that.
         if (
@@ -1389,7 +1392,10 @@ class Supervisor:
                 input_control=input_control,
                 reason=reason,
                 **(
-                    {"layout": session.approval_layout or "unknown"}
+                    {
+                        "layout": session.approval_layout or "unknown",
+                        "shape": session.approval_shape or "-",
+                    }
                     if reason == "unsupported-permission-layout"
                     else {}
                 ),

@@ -66,7 +66,11 @@ cleared on a later scan.
   from a new "Environment: local" row, which the existing recognizer already
   accepts: the text is assembled at runtime. Locked in with live fixtures
   (0.79.3); Codex 0.173.0 is now the verified release.
-- [ ] F11 recurred once (2026-12-04); still waiting for a capture.
+- [x] F11 recurred once (2026-12-04) and lasts under a second, too short to
+  catch by watching. 0.80.0 logs each refused box's text-free row structure
+  (`shape=`), so its next appearance (and F10's) can be transcribed from
+  the log alone. The recognizer itself stays unchanged until then.
+- [ ] Raise the enforced test coverage from 98% to 99%.
 - [x] Release and deploy 0.79.2.
 
 ### Claude Code 2.1.336 report hint — 2026-12-04

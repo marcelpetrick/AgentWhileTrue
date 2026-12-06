@@ -106,6 +106,8 @@ def test_unsupported_layout_logs_which_frame_check_failed(tmp_path: Path) -> Non
     written = (tmp_path / "agent-while-true.log").read_text()
     assert session.approval_layout == "middle-item"
     assert "reason=unsupported-permission-layout layout=middle-item" in written
+    assert f"shape={session.approval_shape} " in written
+    assert "Q1" in session.approval_shape
     assert "Do you want" not in written
 
 

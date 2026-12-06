@@ -190,6 +190,8 @@ class Recognition:
     #: ``yes-cursor``, ``box-top``, ...), or empty. A stage name, never screen
     #: text: it only tells the operator which part of a missed layout to capture.
     approval_layout: str = ""
+    #: The refused box's text-free row structure (``approval_shape``), or empty.
+    approval_shape: str = ""
     #: Fingerprint of an exact tested model-switch dialog whose cursor sits on
     #: the switch, with "Keep current model" as its next item. Only that item
     #: may be chosen; empty for every other screen.

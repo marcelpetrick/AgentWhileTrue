@@ -521,3 +521,47 @@ def test_only_the_observed_add_dir_explanation_is_accepted(explanation: str) -> 
     screen[37] = explanation
 
     assert not _recognise(screen).approval_prompt
+
+
+def test_a_refused_box_carries_a_text_free_shape() -> None:
+    """F10/F11 vanish within a second; the log must say which rows they had."""
+    from agent_while_true.providers.claude import approval_shape
+
+    screen = list(screens.CLAUDE_APPROVAL_YES_NO[:-1])
+    shape = _recognise(screen).approval_shape
+
+    assert shape == approval_shape(screen)
+    assert shape.endswith("Q1Y1N1")
+    assert set(shape) <= set("RDBQYANIHFT_0123456789")
+    for line in screen:
+        for word in line.split():
+            if len(word) > 3:
+                assert word not in shape
+
+
+def test_the_shape_names_each_row_kind_bottom_up_bounded() -> None:
+    from agent_while_true.providers.claude import approval_shape
+
+    screen = [
+        "transcript text",
+        "─" * 40,
+        " Bash command",
+        "╌" * 40,
+        *[f" │ preview {number}" for number in range(70)],
+        "╌" * 40,
+        " │ explanation",
+        "",
+        " Do you want to proceed?",
+        " \u276f 1. Yes",
+        "   2. Yes, and don't ask again",
+        "   3. No",
+        " ↑ 3 more lines ",
+        " Esc to cancel · Tab to amend",
+        "",
+    ]
+
+    assert approval_shape(screen) == "B51D1B1_1Q1Y1A1N1H1F1"
+
+
+def test_an_exact_box_has_no_shape() -> None:
+    assert _recognise(screens.CLAUDE_APPROVAL_YES_NO).approval_shape == ""

@@ -22,6 +22,7 @@ moved to the background, will *not* resume on its own.
 import re
 from dataclasses import replace
 from datetime import datetime
+from itertools import groupby
 from typing import Final
 
 from agent_while_true.logging_setup import fingerprint
@@ -403,6 +404,11 @@ class ClaudeAdapter(ProviderAdapter):
             approval_prompt=block is not None,
             approval_fingerprint=fingerprint(block) if block is not None else "",
             approval_layout="" if block is not None else layout,
+            approval_shape=(
+                approval_shape(lines)
+                if block is None and result.state is SessionState.APPROVAL_PENDING
+                else ""
+            ),
         )
 
     def _recognise_turn(self, lines: list[str], *, now: datetime, live_lines: int) -> Recognition:
@@ -811,3 +817,45 @@ def approval_layout(lines: list[str]) -> str:
     it may be logged to show which part of an unsupported layout to capture.
     """
     return _approval_frame(lines)[1]
+
+
+#: How many rows above the bottom a refused box's shape describes: a tall
+#: preview, its separators, the explanation, menu and footer.
+APPROVAL_SHAPE_ROWS: Final = 60
+
+
+def _row_kind(line: str) -> str:
+    """One letter for what a row is, never what it says."""
+    text = normalise_typography(line)
+    if not line.strip():
+        return "_"
+    checks = (
+        ("F", _APPROVAL_FOOTER.match(text)),
+        ("H", _SCROLL_HINT.match(line)),
+        ("Y", _APPROVAL_YES.match(line)),
+        ("A", _APPROVAL_YES_AND.match(line)),
+        ("N", _APPROVAL_NO.match(line)),
+        ("I", _APPROVAL_ITEM.match(line)),
+        ("Q", _APPROVAL_QUESTION.match(text)),
+        ("R", _RULE_ROW.match(line)),
+        ("D", _DASHED_ROW.match(line)),
+        ("B", _BOX_BORDER.match(line)),
+    )
+    return next((kind for kind, matched in checks if matched), "T")
+
+
+def approval_shape(lines: list[str]) -> str:
+    """A refused permission box's row structure, top to bottom, without text.
+
+    Each row of the bottom ``APPROVAL_SHAPE_ROWS`` becomes one letter - ``F``
+    footer, ``H`` scroll hint, ``Y`` cursor on "1. Yes", ``A`` "Yes, and",
+    ``N`` "No", ``I`` other item, ``Q`` question, ``R`` solid rule, ``D``
+    dashed rule, ``B`` bordered row, ``T`` other text, ``_`` blank - and runs
+    are counted (``B51D1Q1``). Unlike screen text it may be logged, so a box
+    that vanishes within a second still says which rows it had.
+    """
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    kinds = [_row_kind(line) for line in lines[max(0, end - APPROVAL_SHAPE_ROWS) : end]]
+    return "".join(f"{kind}{len(list(run))}" for kind, run in groupby(kinds))

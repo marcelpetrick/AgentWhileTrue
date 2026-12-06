@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.80.0] - 2026-12-07
+
+### Added
+
+- An `unsupported-permission-layout` event now carries `shape=`, the refused
+  Claude box's text-free row structure (footer, menu, question, rules,
+  bordered rows, blanks, with run counts). Boxes such as F10/F11 vanish within
+  a second; their next appearance can now be transcribed into a fixture from
+  the log alone. Screen text is still never logged.
+
 ## [0.79.3] - 2026-12-07
 
 ### Fixed

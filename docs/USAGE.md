@@ -566,7 +566,14 @@ flags, `auto_yes`, mode, pause state, input ownership and a reason. An
 check the screen failed (`footer`, `last-item`, `middle-item`, `yes-cursor`,
 `question`, `box-top` or `explanation`; `unknown` for other providers): a stage
 name only, never screen text, telling you which part of the missed prompt to
-capture for a fixture. One clearing
+capture for a fixture. It also adds `shape=`, the refused Claude box's row
+structure over its bottom 60 rows, top to bottom, one letter per row with run
+counts: `F` footer, `H` scroll hint, `Y` cursor on "1. Yes", `A` "Yes, and",
+`N` "No", `I` other item, `Q` question, `R` solid rule, `D` dashed rule, `B`
+bordered row, `T` other text, `_` blank (`-` for other providers). For
+example `B51D1B2_1Q1Y1N1_1F1` is a tall bordered preview, a dashed separator,
+a two-row explanation and the usual menu. It holds no text, so a box that
+vanishes within a second can still be transcribed into a fixture. One clearing
 event follows a pending prompt; unchanged scans do not spam the log. This is
 diagnostic evidence only and never grants permission.
 
