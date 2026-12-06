@@ -13,6 +13,18 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.79.3] - 2026-12-07
+
+### Fixed
+
+- Verify Codex CLI 0.173.0 permission menus from a live capture instead of
+  binary strings alone: the command and file-edit menus are unchanged apart
+  from a new "Environment: local" row and are answered as before (live
+  fixtures added). The terminal-input, network and permission menus keep
+  their titles in the 0.173.0 binary. Closes F12, which wrongly reported the
+  menus as rewritten: Codex assembles the item text at runtime. Codex CLI
+  0.173.0 is now the verified release.
+
 ## [0.79.2] - 2026-12-06
 
 ### Fixed

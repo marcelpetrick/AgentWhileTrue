@@ -59,9 +59,13 @@ cleared on a later scan.
 - [x] Two one-off `yes-cursor`/`last-item` refusals inside an 18-box queue
   (2026-12-06 23:23-23:24, t2kctrl); the next scans answered the same boxes,
   so they were redraw frames. No change.
-- [ ] F12 (OPEN_ISSUES): Codex CLI 0.173.0 rewrote its permission items
-  ("Yes, just this once"); capture a live menu before accepting it. Codex
-  permission menus stay manual until then.
+- [x] F12, Codex CLI 0.173.0 permission menus: the binary lacked
+  "Yes, proceed", but a live capture on 2026-12-07 (throwaway Codex in a
+  scratch directory, on-request approval, read-only sandbox, both menus
+  declined with Esc) showed the command and file-edit menus unchanged apart
+  from a new "Environment: local" row, which the existing recognizer already
+  accepts: the text is assembled at runtime. Locked in with live fixtures
+  (0.79.3); Codex 0.173.0 is now the verified release.
 - [ ] F11 recurred once (2026-12-04); still waiting for a capture.
 - [x] Release and deploy 0.79.2.
 

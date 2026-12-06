@@ -421,6 +421,49 @@ CODEX_APPROVAL_EXEC_0_162_1 = [
     "  Press enter to confirm or esc to cancel",
 ]
 
+#: Read live from Codex CLI 0.173.0 on 2026-12-07: a throwaway Codex in a
+#: scratch directory, started with on-request approval and a read-only sandbox,
+#: asked to run one harmless command; the menu was declined with Esc. 0.173.0
+#: adds an "Environment: local" row above the reason. The command and paths are
+#: anonymised; title, rows, spacing, items and footer are verbatim.
+CODEX_APPROVAL_EXEC_0_173_0 = [
+    "• Running touch probe.txt",
+    "",
+    "  Would you like to run the following command?",
+    "",
+    "  Environment: local",
+    "",
+    "  Reason: Allow creating probe.txt in the workspace?",
+    "",
+    "  $ touch probe.txt",
+    "",
+    "",
+    "› 1. Yes, proceed (y)",
+    "  2. Yes, and don't ask again for commands that start with `touch probe.txt` (p)",
+    "  3. No, and tell Codex what to do differently (esc)",
+    "",
+    "  Press enter to confirm or esc to cancel",
+]
+
+#: The file-edit menu from the same live Codex CLI 0.173.0 probe, also declined.
+CODEX_APPROVAL_PATCH_0_173_0 = [
+    "• Added notes.md (+1 -0)",
+    "    1 +hello",
+    "    + Show details",
+    "",
+    "  Would you like to make the following edits?",
+    "",
+    "  Description: Apply proposed file edits",
+    "  Destination: /tmp/project/notes.md",
+    "",
+    "",
+    "› 1. Yes, proceed (y)",
+    "  2. Yes, and don't ask again for these files (a)",
+    "  3. No, and tell Codex what to do differently (esc)",
+    "",
+    "  Press enter to confirm or esc to cancel",
+]
+
 CODEX_APPROVAL_PATCH_0_162_1 = [
     "  Would you like to make the following edits?",
     "",

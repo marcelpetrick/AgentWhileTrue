@@ -115,7 +115,7 @@ when recognizer behavior changes.
   an explanation built only from Claude's observed explanation templates
   (border glyphs stripped) and fingerprint the visible preview
   too. Never select a "Yes, and ..." item: those change provider settings or
-  session modes. For Codex, require one of the complete 0.162.1 command,
+  session modes. For Codex, require one of the complete 0.173.0 command,
   patch, terminal-input, one-time-network or turn-permission menus, its exact
   title and footer, the cursor on the exact one-turn item 1, every consecutive
   persistent middle choice and its final denial. Codex gets no resend: an

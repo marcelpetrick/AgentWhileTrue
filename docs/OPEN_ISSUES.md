@@ -13,7 +13,7 @@ with AWT/provider versions and a complete, privacy-redacted prompt;
 `logs --raw` supplies lifecycle identifiers without copying terminal contents.
 Do not buy capacity, switch models or weaken a gate to clear a warning.
 
-F8, F9, F10, F11 and F12 await real evidence. Acceptance and
+F8, F9, F10 and F11 await real evidence. Acceptance and
 incident sections are completed evidence, not instructions to run old releases.
 Unsupported questions remain manual.
 
@@ -160,7 +160,6 @@ none weakens a safety gate.
 | ID | Sev | Where | Defect | Evidence |
 | --- | --- | --- | --- | --- |
 | F10 | LOW | `providers/claude.py` `_approval_frame` | A Claude Code 2.1.332 permission box refused at the `footer` stage, five times on 2026-11-28 in the hr-doccontrol company tab while the REPL tool ran (the operator answered them). Its binary can prefix the footer line with a warning-coloured notice, and "Run a dynamic workflow?" uses a framed terse footer; neither was observed, so nothing is accepted yet. Fails closed. | Service log `layout=footer`, REPL tool calls in the transcript at the same times; no screen captured. |
-| F12 | MED | `providers/codex.py` approval menus | Codex CLI 0.173.0 is installed, but every tested permission menu (0.162.1) starts with `1. Yes, proceed (y)`, a string no longer in the 0.173 binary: item 1 now reads "Yes, just this once" and a new "No, continue without running it" choice exists. Until a live 0.173 menu is transcribed, every Codex permission menu stays manual. The log holds no Codex permission prompt at all, so none was missed yet. Fails closed. | `strings` of the 0.173.0 binary, 2026-12-06; no screen captured. |
 | F11 | LOW | `providers/claude.py` `APPROVAL_BOX_ROWS` | A tall heredoc box refused at `box-top` on 2026-11-28 and once more on 2026-12-04 (Claude Code 2.1.336), each time clearing within a second (top rule beyond the 40-row bound, no dashed separator). Raising the bound would trust a distant rule, so wait for a capture. Fails closed. | Service log `layout=box-top`; no screen captured. |
 | F8 | LOW | `providers/timeparse.py:77` | `_WEEKDAY_RE` matches the words "sat" and "sun"; fails safe (waits longer). Needs a real fixture before the recognizer changes. | Code reading; no live occurrence. |
 

@@ -29,6 +29,8 @@ def _recognise(lines: list[str]):
         screens.CODEX_APPROVAL_WRITE_STDIN_0_162_1,
         screens.CODEX_APPROVAL_EXEC_NARROW_0_162_1,
         screens.CODEX_APPROVAL_EXEC_CROSS_THREAD_0_162_1,
+        screens.CODEX_APPROVAL_EXEC_0_173_0,
+        screens.CODEX_APPROVAL_PATCH_0_173_0,
     ],
     ids=[
         "command",
@@ -38,6 +40,8 @@ def _recognise(lines: list[str]):
         "terminal-input",
         "narrow-command",
         "cross-thread-command",
+        "command-0.173.0-live",
+        "patch-0.173.0-live",
     ],
 )
 def test_current_one_turn_tool_menus_are_exact(screen: list[str]) -> None:

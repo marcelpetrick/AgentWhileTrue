@@ -97,7 +97,7 @@ is reproducible with `scripts/record_demo.py --still`.*
   four-choice permission menu, once per prompt (plus a single re-sent Enter if
   that exact box is still there 3 s later), after the same revalidation as
   every other input. Full-window command previews and both background-agent
-  footer states are covered. The same switch covers Codex 0.162.1's exact
+  footer states are covered. The same switch covers Codex 0.173.0's exact
   one-turn command, edit, terminal-input, network and permission overlays.
   It approves whatever tool use is asked; it starts on in full-auto (the
   background service included) unless `AUTO_YES_AT_START=false`, `y` turns it

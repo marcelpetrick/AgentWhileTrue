@@ -213,6 +213,21 @@ def test_an_unsafe_session_is_refused(tmp_path: Path) -> None:
     assert kit.sent == []
 
 
+@pytest.mark.parametrize(
+    "screen",
+    [screens.CODEX_APPROVAL_EXEC_0_173_0, screens.CODEX_APPROVAL_PATCH_0_173_0],
+    ids=["command", "patch"],
+)
+def test_live_codex_0_173_menus_get_one_enter(tmp_path: Path, screen: list[str]) -> None:
+    kit, _ = _kit(tmp_path, screens.CLAUDE_IDLE_COMPOSER)
+    info = kit.inspector.add_codex(4202)
+    ref = kit.terminal.add(CODEX, shell_pid=200, foreground_pid=4202, screen=list(screen))
+    kit.supervisor.select(ref, info.identity, "codex", "web : codex")
+
+    assert _scan(kit) == {ref.key(): "approved"}
+    assert kit.sent == [(CODEX, "\r")]
+
+
 def test_an_exact_codex_one_turn_prompt_is_answered(tmp_path: Path) -> None:
     kit, _ = _kit(tmp_path, screens.CLAUDE_IDLE_COMPOSER)
     info = kit.inspector.add_codex(4202)

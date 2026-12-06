@@ -36,7 +36,7 @@ NAME: Final = "codex"
 PATTERNS_VERSION: Final = "codex-0.167-keep-model/14"
 #: The latest release whose screens and strings were read. Only the newest
 #: Codex CLI release is supported; older ones are not tracked.
-VERIFIED_VERSIONS: Final = ("0.162.1",)
+VERIFIED_VERSIONS: Final = ("0.173.0",)
 VERIFIED_AGAINST: Final = f"Codex CLI {VERIFIED_VERSIONS[-1]}"
 
 # Codex's compact blocking composer fits inside eight rows, including the
@@ -702,7 +702,7 @@ def _joined_rows(lines: list[str]) -> str:
 
 
 def _approval_block(lines: list[str]) -> list[str] | None:
-    """Return one exact Codex 0.162.1 one-turn approval overlay.
+    """Return one exact Codex 0.173.0 one-turn approval overlay.
 
     The visible cursor must already select item 1. Every remaining choice is
     matched as part of a title-specific complete menu, so Enter cannot select a

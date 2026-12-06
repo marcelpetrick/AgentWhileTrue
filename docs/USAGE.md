@@ -621,7 +621,7 @@ of its placeholders - "Ask Codex to do anything" or "Ask a follow-up
 question" - with only the status line (`Context 93% left`, `7% used`) and
 exact status chrome below it. That chrome includes the key hints
 (`? for shortcuts`, `tab to queue message`), the warning counter
-(`⚠ 1 warning · f2 to view`), the Plan-mode cycle hint, and Codex CLI 0.162.1's
+(`⚠ 1 warning · f2 to view`), the Plan-mode cycle hint, and Codex CLI's
 anchored `model reasoning · directory` row when it omits the context percentage.
 An extra thread/status label is ambiguous with a draft and is left alone, as
 is any other unrecognised row. Braille-pattern particles anywhere in the
@@ -796,7 +796,7 @@ auto-mode-classifier and read-block explanations under a full-window command
 preview, tall subagent boxes with a bordered explanation and the scroll hint
 of a box taller than the window.
 
-Codex CLI 0.162.1 uses a different complete overlay. Auto-yes recognizes only
+Codex CLI 0.173.0 uses a different complete overlay. Auto-yes recognizes only
 its exact command, patch, terminal-input, one-time-network and turn-permission
 titles, the exact footer, consecutive complete choices and the cursor already
 on item 1 (`Yes, proceed`, `Yes, just this once`, or the one-turn permission
