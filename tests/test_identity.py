@@ -177,11 +177,17 @@ def test_a_failed_claude_lookup_is_retried_rather_than_cached(tmp_path, monkeypa
 
     monkeypatch.setattr(identity, "claude_email", claude_email)
     monkeypatch.setattr(identity, "_process_environment_value", lambda pid, key: str(home))
+    clock = [1000.0]
+    monkeypatch.setattr(identity.time, "monotonic", lambda: clock[0])
 
     assert identity.session_account("claude", 1).email == "unavailable"
-    assert identity.session_account("claude", 2).email == "me@example.com"
-    # The resolved answer is cached; only the failure was retried.
+    # Another tab of the same profile in the same scan does not wait again.
+    assert identity.session_account("claude", 2).email == "unavailable"
+    assert calls == [str(home)]
+    clock[0] += identity._CLAUDE_FAILURE_BACKOFF_SECONDS
     assert identity.session_account("claude", 3).email == "me@example.com"
+    # The resolved answer is cached; only the failure was retried.
+    assert identity.session_account("claude", 4).email == "me@example.com"
     assert calls == [str(home), str(home)]
 
 

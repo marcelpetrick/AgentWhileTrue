@@ -115,5 +115,7 @@ def _forget_resolved_accounts():
     from agent_while_true import identity
 
     identity._CLAUDE_ACCOUNTS.clear()
+    identity._CLAUDE_FAILURES.clear()
     yield
     identity._CLAUDE_ACCOUNTS.clear()
+    identity._CLAUDE_FAILURES.clear()

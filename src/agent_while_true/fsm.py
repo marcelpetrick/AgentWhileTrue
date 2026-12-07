@@ -869,7 +869,8 @@ class Supervisor:
             ),
             marked_unsafe=session.marked_unsafe,
             timed_retry=timed,
-            retry_state_valid=self.store.retry_state_valid and (not timed or episode is not None),
+            retry_state_valid=self.store.retry_state_valid,
+            reset_anchored=not timed or episode is not None,
             limit_seen=session.limit_seen,
         )
 

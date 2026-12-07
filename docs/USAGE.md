@@ -688,7 +688,9 @@ sample still veto the trial.
 Attempts are reserved persistently before sending and belong to the session,
 process identity and reset episode, not the changing screen fingerprint. An
 unsettled `PLANNED` attempt after a crash stays blocked rather than being
-replayed; corrupt retry state disables timed trials. After the budget is
+replayed; corrupt retry state disables timed trials (`retry-state-unreadable`).
+A banner whose printed reset cannot be anchored to an episode reports
+`reset-not-anchored` and is left for the operator. After the budget is
 exhausted the detail view reports `retry-budget-exhausted`. Manual recovery or
 a changed, later reset ends or replaces the episode; waiting sessions remain
 observed. Logs include session, process, episode, attempt and next deadline;

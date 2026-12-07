@@ -60,6 +60,7 @@ _REASONS = {
     "process-gone": "Agent exited; no input can be sent",
     "reset-grace-period": "Waiting for the safety grace period after reset",
     "retry-not-due": "Waiting for the next bounded attempt",
+    "reset-not-anchored": "Limit reset time could not be read; continue in its tab",
     "reset-not-reached": "The provider's reset time has not arrived",
     "ready-without-preceding-limit": "No limit was witnessed in this watch; inspect the agent tab",
     "verifying": "Checking whether the continuation worked",

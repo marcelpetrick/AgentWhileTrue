@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -164,6 +165,10 @@ def session_profile(provider: str, pid: int) -> str:
 #: Resolved Claude accounts, keyed by config home. Memory only, for the life of
 #: one run: the CLI is spawned once per profile rather than once per session.
 _CLAUDE_ACCOUNTS: dict[str, SessionAccount] = {}
+#: When a profile's lookup last failed (monotonic). A failure is transient, so
+#: it is retried, but not by every tab of that profile in the same scan.
+_CLAUDE_FAILURES: dict[str, float] = {}
+_CLAUDE_FAILURE_BACKOFF_SECONDS = 60.0
 
 
 def claude_session_account(pid: int) -> SessionAccount:
@@ -187,13 +192,21 @@ def claude_session_account(pid: int) -> SessionAccount:
     if cached is not None:
         return cached
     profile = _profile_name(home, "claude")
+    failed_at = _CLAUDE_FAILURES.get(key)
+    if failed_at is not None and time.monotonic() - failed_at < _CLAUDE_FAILURE_BACKOFF_SECONDS:
+        # Several tabs of one profile ask together when a dashboard attaches;
+        # one failed CLI call answers for all of them, so a scan stalls at
+        # most one timeout per profile instead of one per tab.
+        return SessionAccount(profile, "unavailable")
     email = claude_email(config_dir=home if configured else None, default=not configured)
     # Only a resolved account is remembered. The CLI reaches the network, so a
     # timeout is a transient answer, and caching it would pin the profile to
     # "unavailable" for the rest of the run instead of retrying on the next
     # selection or rediscovery.
     if email is None:
+        _CLAUDE_FAILURES[key] = time.monotonic()
         return SessionAccount(profile, "unavailable")
+    _CLAUDE_FAILURES.pop(key, None)
     account = SessionAccount(profile, email)
     _CLAUDE_ACCOUNTS[key] = account
     return account

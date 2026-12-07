@@ -113,6 +113,12 @@ Presentation preferences live in a separate, versioned owner-only file and
 can restore only theme, history length and panel visibility. The detail panel
 reads cached decision/observation metadata; it never evaluates authorization.
 Responsive rendering and viewport navigation operate solely on presentation.
+The PROFILE column comes from the provider process's own `CLAUDE_CONFIG_DIR`
+or `CODEX_HOME` (one `/proc` read, so the headless service always has it). The
+ACCOUNT e-mail costs a provider CLI call or auth-file read, so `identity.py`
+looks it up only once a dashboard displays it - an interactive watcher, or the
+service after the first attach - caches it per profile in memory, backs off a
+failed Claude lookup for a minute per profile, and never logs or persists it.
 The screenshot-redaction toggle masks account e-mails at every rendering site,
 never changes supervision identity, and is deliberately excluded from saved
 preferences so a later run cannot silently inherit its privacy display state.

@@ -75,6 +75,10 @@ class ResumeRequest:
     #: exact Codex or Claude limit composer.
     timed_retry: bool = False
     retry_state_valid: bool = True
+    #: The timed retry has a persisted episode anchored at its printed reset.
+    #: False when the reset text could not be anchored (an unreadable hint),
+    #: which is distinct from a corrupted state file.
+    reset_anchored: bool = True
     #: This process was observed blocked by a limit since its last verified
     #: resume. Only the supervisor's own observations can set it.
     limit_seen: bool = False
@@ -345,6 +349,8 @@ def _check_attempts(request: ResumeRequest) -> str | None:
         return "invalid-timed-retry-prompt"
     if request.timed_retry and not request.retry_state_valid:
         return "retry-state-unreadable"
+    if request.timed_retry and not request.reset_anchored:
+        return "reset-not-anchored"
     budget = (
         len(request.config.retry_schedule)
         if request.timed_retry

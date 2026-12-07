@@ -521,3 +521,15 @@ def test_every_mode_refuses_a_shell(mode: Mode) -> None:
     shell = Classification(ProcessClass.SHELL, Confidence.HIGH, ("comm=zsh",), blocker="idle-shell")
     decision = evaluate(make_request(config=Config(mode=mode), classification=shell))
     assert not decision.allowed
+
+
+def test_unanchored_timed_retry_names_the_missing_anchor_not_the_state_file() -> None:
+    recognition = providers.CODEX.recognise(screens.CODEX_USAGE_LIMIT, now=NOW - timedelta(days=1))
+    request = _codex_request(recognition=recognition, quota=QUOTA_UNKNOWN)
+    decision = evaluate(replace(request, timed_retry=True, reset_anchored=False))
+    assert not decision.allowed
+    assert decision.reason == "reset-not-anchored"
+    corrupted = evaluate(
+        replace(request, timed_retry=True, reset_anchored=False, retry_state_valid=False)
+    )
+    assert corrupted.reason == "retry-state-unreadable"

@@ -13,6 +13,21 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.80.3] - 2026-12-07
+
+### Fixed
+
+- Report a limit whose printed reset could not be anchored as
+  `reset-not-anchored` instead of `retry-state-unreadable`, which now means
+  only a corrupted retry state file. The 2026-12-07 soft-wrapped Codex banner
+  was logged under the wrong name, which pointed the investigation at the
+  state file first.
+- Back off a failed Claude account lookup for a minute per profile, so the
+  service's first scan after a dashboard attaches waits at most one
+  `claude auth status` timeout per profile rather than one per tab.
+- Document the PROFILE and ACCOUNT lookup in ARCHITECTURE and the new reason
+  in USAGE.
+
 ## [0.80.2] - 2026-12-07
 
 ### Fixed
