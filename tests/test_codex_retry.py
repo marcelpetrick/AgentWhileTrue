@@ -513,3 +513,39 @@ def test_codex_0_162_unconditional_vetoes_block_timed_retry(tmp_path, banner: st
 
     assert kit.sent == []
     assert session.last_reason.startswith(("model-downgrade-offer", "paid-action-required"))
+
+
+def test_soft_wrapped_try_again_at_keeps_its_reset_text() -> None:
+    """2026-12-07: "or try" / "again at 3:37 AM." left the reset hint without text."""
+    now = datetime(2026, 12, 7, 3, 37, 37, tzinfo=ZoneInfo("Europe/Berlin"))
+    result = providers.CODEX.recognise(screens.CODEX_USAGE_LIMIT_WRAPPED_0_173_0, now=now)
+    hint = next(match for match in result.matches if match.id == "codex/try-again-at")
+    assert "again at 3:37 AM" in hint.line
+    assert "again at 3:37 AM" in hint.context
+
+
+def test_soft_wrapped_limit_first_seen_after_its_reset_is_retried(tmp_path):
+    """The live banner appeared in its own reset minute; it must still get `continue`."""
+    start = datetime(2026, 12, 7, 3, 37, 37, tzinfo=ZoneInfo("Europe/Berlin"))
+    kit = build(
+        tmp_path,
+        now=start,
+        config=Config(mode=Mode.AUTO, policy=Policy(allow_codex_auto_resume=True)),
+    )
+    info = kit.inspector.add_codex(423301)
+    ref = kit.terminal.add(
+        "/Sessions/1",
+        shell_pid=100,
+        foreground_pid=info.pid,
+        screen=screens.CODEX_USAGE_LIMIT_WRAPPED_0_173_0,
+    )
+    kit.supervisor.select(ref, info.identity, "codex", "synthetic")
+    session = kit.supervisor.sessions[ref.key()]
+    first = kit.supervisor.tick()[0]
+    assert first.reason != "retry-state-unreadable"
+    assert session.retry_episode_key
+    assert session.reset_at == start.replace(minute=37, second=0)
+    kit.clock.advance(FIRST)
+    kit.supervisor.tick()
+    assert len(kit.sent) == 1
+    assert "continue" in kit.sent[0][1]

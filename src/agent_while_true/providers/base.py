@@ -248,6 +248,13 @@ def _matched_text(lines: list[str], pattern: PromptPattern) -> tuple[str, str]:
         if any(candidate.search(normalise_typography(line)) for candidate in pattern.all_of):
             successor = lines[index + 1] if index + 1 < len(lines) else ""
             return line, f"{line.rstrip()} {successor.strip()}".strip()
+    # A phrase soft-wrapped across two rows (Codex 0.173 wraps "... or try" /
+    # "again at 3:37 AM.") matched only the joined window; report the joined
+    # pair so the evidence still carries its text.
+    for index in range(len(lines) - 2, -1, -1):
+        joined = f"{lines[index].rstrip()} {lines[index + 1].strip()}".strip()
+        if any(candidate.search(normalise_typography(joined)) for candidate in pattern.all_of):
+            return joined, joined
     return "", ""
 
 

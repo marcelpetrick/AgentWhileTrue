@@ -296,6 +296,18 @@ CODEX_COMPLETED_TURN_BELOW_OLD_LIMIT = [
     "› Ask Codex to do anything",
 ]
 
+# Transcribed from a live Codex CLI 0.173.0 tab (2026-12-07 03:37): at this
+# width the banner soft-wraps between "or try" and "again at", so no single row
+# carries "try again at". The composer below already holds the operator's
+# manual `continue` in the capture; it is shown empty here, as it was at 03:37.
+CODEX_USAGE_LIMIT_WRAPPED_0_173_0 = [
+    "■ You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), "
+    "visit https://chatgpt.com/settings/usage to purchase more credits or try",
+    "again at 3:37 AM.",
+    "",
+    "› Ask Codex to do anything",
+]
+
 CODEX_ACTIVE = [
     "• Ran cargo test",
     "",

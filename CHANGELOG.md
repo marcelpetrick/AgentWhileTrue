@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.80.2] - 2026-12-07
+
+### Fixed
+
+- Continue a Codex tab after its usage-limit reset when the banner wraps
+  "... or try" / "again at 3:37 AM." across two rows. The reset hint matched
+  only the joined screen and then carried no text, so no retry episode was
+  anchored and every check refused with `retry-state-unreadable` until the
+  operator typed `continue` by hand (seen live on Codex CLI 0.173.0,
+  2026-12-07). A pattern that matches only across a soft wrap now reports the
+  joined pair of rows as its evidence. Regression fixture transcribed from the
+  live tab.
+
 ## [0.80.1] - 2026-12-07
 
 ### Changed

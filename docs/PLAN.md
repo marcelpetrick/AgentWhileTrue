@@ -13,6 +13,15 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 
 ## Current status
 
+### Work plan — 2026-12-07
+
+- [x] Codex tab not continued after its 03:37 reset: the banner soft-wrapped
+  "or try" / "again at", the reset hint carried no text and the retry was
+  refused as `retry-state-unreadable`. Fixed in 0.80.2 with a live fixture.
+- [x] Claude tabs "needing continue" the same night: no Claude rate limit was
+  recorded in any transcript; both tabs had finished their turns (00:02 and
+  00:33) and were waiting for the operator. Nothing to resume.
+
 ### Work plan — 2026-12-04
 
 Maintainer requests of 2026-12-04, in priority order; checked off as each lands.
