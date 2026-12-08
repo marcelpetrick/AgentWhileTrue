@@ -18,8 +18,8 @@ from tests.harness import build
     [
         (list("j" * 20 + "q"), 0.01, 1),
         (list("jrjq"), 0.01, 2),
-        (list("jppjq"), 0.01, 2),
-        (list("jprpjq"), 0.01, 2),
+        (list("j  jq"), 0.01, 2),
+        (list("j r jq"), 0.01, 2),
         (list("j-jq"), 0.01, 2),
         (list("jAjq"), 0.01, 2),
         (["", "", "q"], 2.1, 3),

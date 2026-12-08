@@ -13,6 +13,23 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.81.0] - 2026-12-08
+
+### Added
+
+- `p` in the dashboard types "stop the work, stop the background worker, i
+  must hibernate. do this now!" into every Claude and Codex tab, watched or
+  not, so the agents stop before the laptop hibernates. It reaches drafts,
+  working agents and tabs at a limit, and works while paused. It still
+  requires input control outside observe mode and a revalidated agent process,
+  and skips a permission box or any numbered menu, where Enter would pick an
+  item. A `simulate` scenario (`hibernate-skips-menus`), unit, dashboard-loop
+  and pseudo-terminal tests cover it.
+
+### Changed
+
+- Pause and resume moved from `p` to Space.
+
 ## [0.80.6] - 2026-12-08
 
 ### Changed

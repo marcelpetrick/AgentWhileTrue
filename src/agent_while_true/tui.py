@@ -38,6 +38,8 @@ class DashboardState:
     scroll_offset: int = 0
     redact_accounts: bool = False
     whip_requested: bool = False
+    #: The operator pressed p: tell every agent tab to stop before hibernation.
+    hibernate_requested: bool = False
     #: Answer exact provider permission prompts with the selected one-turn item.
     #: Starts on in full auto unless AUTO_YES_AT_START is false; the key's
     #: runtime choice is never saved, so a restart returns to that default.
@@ -69,8 +71,10 @@ class DashboardState:
             return True
         if lowered in {"h", "?"}:
             self.help_visible = not self.help_visible
-        elif lowered == "p":
+        elif key == " ":
             self.paused = not self.paused
+        elif lowered == "p":
+            self.hibernate_requested = True
         elif lowered == "r":
             self.rescan_requested = True
         elif key in {"+", "="}:
@@ -121,6 +125,11 @@ class DashboardState:
         toggled = self.auto_yes_toggled
         self.auto_yes_toggled = False
         return toggled
+
+    def consume_hibernate(self) -> bool:
+        requested = self.hibernate_requested
+        self.hibernate_requested = False
+        return requested
 
     def consume_whip(self) -> bool:
         requested = self.whip_requested

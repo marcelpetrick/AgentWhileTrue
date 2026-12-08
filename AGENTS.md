@@ -87,8 +87,15 @@ when recognizer behavior changes.
   attempt budget across recovery, redraw and restart. Never change models or
   select paid alternatives. Verify recovery with two working observations at
   least three seconds apart; credit only this watcher's verified actions.
-- The dashboard whip (`w`) is the only operator-initiated free-text input. It
-  never types in observe mode, while paused or without input control; only
+- The dashboard whip (`w`) and the hibernate key (`p`) are the only
+  operator-initiated free-text inputs. `p` (maintainer request 2026-12-08)
+  types one fixed message, "stop the work, stop the background worker, i must
+  hibernate. do this now!", into every Claude/Codex tab, watched or not, once
+  per keypress, also into drafts, busy or limited tabs and while paused; it
+  never types in observe mode or without input control, only into a
+  revalidated identity-bound automatable agent process (re-read directly before
+  `sendText`), and never into a permission box or any screen with a numbered
+  menu cursor row, where Enter would pick an item. The whip never types in observe mode, while paused or without input control; only
   into a revalidated Claude/Codex tab (selected, or an unwatched agent tab
   bound to its identity at the crack) with a plain working screen, a visibly
   empty provider composer and quota that is not exhausted. A tab that is only

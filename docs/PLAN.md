@@ -13,6 +13,15 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 
 ## Current status
 
+### Work plan — 2026-12-08
+
+- [x] dmo21997 permission boxes refused: Claude Code 2.1.339 reordered the
+  footer to end in "Esc to cancel". Fixed in 0.80.5 with a live fixture.
+- [x] Confirmation within a second: default scan interval 0.5 s (0.80.6).
+- [x] Hibernate key (0.81.0): `p` types "stop the work, stop the background
+  worker, i must hibernate. do this now!" into every Claude/Codex tab,
+  skipping only numbered menus and permission boxes; pause moved to Space.
+
 ### Work plan — 2026-12-07
 
 - [x] Codex tab not continued after its 03:37 reset: the banner soft-wrapped

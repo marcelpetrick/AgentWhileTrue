@@ -631,7 +631,7 @@ def _crack_whip(
     if paused:
         # Pause promises no terminal or quota polling, so nothing is read or typed.
         supervisor.log.info("whip_cracked", delivered=0, reason="paused")
-        return "whip cracked in the air: the dashboard is paused (p resumes)"
+        return "whip cracked in the air: the dashboard is paused (Space resumes)"
     if not lock.held:
         # Observe mode, or another watcher holds input control: this one types nothing.
         supervisor.log.info("whip_cracked", delivered=0, reason="observe-mode")
@@ -683,6 +683,34 @@ def _crack_whip(
         summary += (
             f"; {different} different reminder{'s' if different != 1 else ''}, "
             f'e.g. "{whip.PHRASES[used[0]]}"'
+        )
+    return summary
+
+
+def _broadcast_hibernate(supervisor: Supervisor, lock: SingleInstanceLock, config: Config) -> str:
+    """The ``p`` key: tell every Claude/Codex tab to stop before hibernation.
+
+    Runs even while paused - it is one explicit keypress, not polling - but
+    only in the watcher that holds input control and never in observe mode.
+    Each tab is bound to the identity discovery sees now and revalidated by
+    :meth:`Supervisor.hibernate` directly before typing.
+    """
+    if not lock.held or not config.mode.may_send_input:
+        supervisor.log.info("hibernate_requested", delivered=0, reason="observe-mode")
+        return "hibernate message not sent: observe mode sends nothing (Shift+A arms input)"
+    others = [
+        (candidate.session.ref, candidate.info.identity, candidate.provider)
+        for candidate in discover(supervisor.terminal, supervisor.inspector, include_titles=False)
+        if candidate.eligible and candidate.info is not None and candidate.provider is not None
+    ]
+    outcomes = supervisor.hibernate(others=others)
+    delivered = sum(reason == "delivered" for reason in outcomes.values())
+    supervisor.log.info("hibernate_requested", delivered=delivered, sessions=len(outcomes))
+    summary = f"hibernate message sent to {delivered}/{len(outcomes)} agent tabs"
+    skipped = collections.Counter(reason for reason in outcomes.values() if reason != "delivered")
+    if skipped:
+        summary += "; skipped " + ", ".join(
+            f"{count}x {reason}" for reason, count in sorted(skipped.items())
         )
     return summary
 
@@ -977,9 +1005,9 @@ def _loop(
             focus_section = "KEYS" if dashboard.help_visible else ""
         elif key.lower() == "e":
             focus_section = "HISTORY " if dashboard.show_events else ""
-        if key.lower() == "p":
+        if key == " ":
             metrics.reset()
-        if key.lower() == "p" or key in {"+", "=", "-", "_"}:
+        if key == " " or key in {"+", "=", "-", "_"}:
             next_scan = 0.0
         preference_fields = PREFERENCE_FIELDS_BY_KEY.get(key.lower(), frozenset())
         if preference_fields:
@@ -996,6 +1024,9 @@ def _loop(
                 if saved
                 else "Display preferences could not be saved; current choices remain active"
             )
+        if dashboard.consume_hibernate():
+            last_event = _broadcast_hibernate(supervisor, lock, config)
+            next_scan = 0.0
         if dashboard.consume_whip():
             last_event = _crack_whip(
                 supervisor,

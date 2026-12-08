@@ -349,6 +349,17 @@ flowchart LR
     reread -->|yes| send["sendText: bracketed paste + Enter"]
 ```
 
+## Hibernate key
+
+The dashboard's `p` key (`Supervisor.hibernate`) types the fixed
+`HIBERNATE_MESSAGE` once into every Claude/Codex tab, selected or bound at the
+keypress like the whip's unwatched tabs. It skips the whip's busy checks
+(draft, quota, action in flight, unsafe mark, pause) by design, but keeps the
+process gate: input control, not observe mode, same identity, automatable
+classification, the final foreground re-read, and no permission box or
+numbered menu cursor row (`MENU_CURSOR`) on screen. Nothing is queued,
+persisted or retried.
+
 "Composer visibly empty" is provider-specific: Codex's composer row holds
 nothing but its placeholder and only exact footer chrome follows, including
 the anchored current `model reasoning · directory` status row when no context
@@ -489,9 +500,10 @@ presentation activity feed. Automation policy and pre-send checks are unchanged.
   bounded, conditional reads of public status endpoints.
 - Persist the action intent before sending so crashes cannot silently duplicate
   an action.
-- Route every operator-initiated input, such as the dashboard's whip crack,
-  through the supervisor's revalidation; it types only into a plain working
-  screen whose own composer is visibly empty, and is never persisted or retried.
+- Route every operator-initiated input, such as the dashboard's whip crack or
+  hibernate key, through the supervisor's revalidation. The whip types only into
+  a plain working screen whose own composer is visibly empty; the hibernate key
+  never into a menu. Neither is persisted or retried.
   Only its counts are durable: the input controller adds cracks and deliveries
   to `whip.json` (two integers, re-read before each addition).
 - Answer a Claude Code or Codex CLI permission prompt only while the operator's

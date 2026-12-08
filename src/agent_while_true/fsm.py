@@ -29,6 +29,7 @@ revalidated from scratch (DANGER 9 and 10).
 
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
@@ -1151,15 +1152,7 @@ class Supervisor:
 
         Returns the outcome for every tab key.
         """
-        targets = list(self.sessions.items())
-        for ref, identity, provider in others:
-            if ref.key() not in self.sessions:
-                targets.append(
-                    (
-                        ref.key(),
-                        SupervisedSession(ref=ref, identity=identity, provider_name=provider),
-                    )
-                )
+        targets = self._broadcast_targets(others)
         results: dict[str, WhipOutcome] = {}
         for key, session in targets:
             reason, background = self._whip_check(session)
@@ -1286,6 +1279,75 @@ class Supervisor:
         # turn submitted into spent quota only earns a fresh limit prompt.
         if observation.quota.availability is Availability.EXHAUSTED:
             return "quota-exhausted"
+        return ""
+
+    # -- hibernate -----------------------------------------------------------
+
+    def hibernate(
+        self, *, others: Iterable[tuple[SessionRef, ProcessIdentity, str]] = ()
+    ) -> dict[str, str]:
+        """Tell every Claude/Codex tab, watched or not, to stop work now.
+
+        The operator's ``p`` key, pressed before the laptop hibernates. Unlike
+        the whip it ignores quota, drafts, work in flight, pause and unsafe
+        marks: a working agent gets the message queued, a draft gets it
+        appended. It still types only into a revalidated Claude/Codex process
+        bound to the identity seen now, never in observe mode, and never into a
+        screen showing a numbered menu or permission box, where Enter would
+        pick an item instead of sending text (such an agent is already waiting).
+        The foreground process is re-read last, directly before ``sendText``.
+
+        Returns the outcome per tab key: ``delivered`` or the refusal reason.
+        """
+        results: dict[str, str] = {}
+        for key, session in self._broadcast_targets(others):
+            reason = self._hibernate_refusal(session)
+            if not reason:
+                reason = self._whip_send(session, HIBERNATE_MESSAGE)
+            results[key] = reason
+            self.log.info(
+                "hibernate_sent" if reason == "delivered" else "hibernate_skipped",
+                provider=session.provider_name,
+                session=key,
+                process=session.describe_process(),
+                reason=reason,
+            )
+        return results
+
+    def _broadcast_targets(
+        self, others: Iterable[tuple[SessionRef, ProcessIdentity, str]]
+    ) -> list[tuple[str, SupervisedSession]]:
+        targets = list(self.sessions.items())
+        for ref, identity, provider in others:
+            if ref.key() not in self.sessions:
+                targets.append(
+                    (
+                        ref.key(),
+                        SupervisedSession(ref=ref, identity=identity, provider_name=provider),
+                    )
+                )
+        return targets
+
+    def _hibernate_refusal(self, session: SupervisedSession) -> str:
+        """Everything but the final process re-read, which ``_whip_send`` does last."""
+        if not self.config.mode.may_send_input:
+            return "observe-mode"
+        observation = self.observe(session.ref)
+        if observation.identity is None or observation.identity != session.identity:
+            return "process-identity-changed"
+        classification = observation.classification
+        recognition = observation.recognition
+        if not classification.automatable or recognition is None:
+            return f"not-automatable:{classification.blocker or 'unknown'}"
+        if recognition.approval_prompt or recognition.state is SessionState.APPROVAL_PENDING:
+            return "menu-on-screen"
+        try:
+            # In memory only, never logged: a numbered menu row with its cursor.
+            lines = self.terminal.read_visible_text(session.ref, self.config.visible_lines)
+        except TerminalError:
+            return "screen-unreadable"
+        if any(MENU_CURSOR.search(line) for line in lines):
+            return "menu-on-screen"
         return ""
 
     # -- auto-yes ------------------------------------------------------------
@@ -1834,6 +1896,14 @@ WHIP_QUEUE_SECONDS: Final = 15 * 60
 WHIP_DEFERRABLE: Final = frozenset(
     {"composer-not-empty", "prompt-on-screen", "quota-exhausted", "action-in-flight"}
 )
+#: What the operator's ``p`` key types into every agent tab, verbatim
+#: (maintainer request 2026-12-08), before the laptop hibernates.
+HIBERNATE_MESSAGE: Final = (
+    "stop the work, stop the background worker, i must hibernate. do this now!"
+)
+#: A selection menu's cursor row, as Claude (U+276F) and Codex (U+203A) draw
+#: it before ``1.``, optionally inside a box border. Enter there picks an item.
+MENU_CURSOR: Final = re.compile("^\\s*[\u2502\u2503|]?\\s*[\u276f\u203a\u25b6>]\\s*\\d+[.)]\\s")
 #: Appended when Claude visibly runs background agents beside its main thread.
 WHIP_BACKGROUND_SUFFIX: Final = " Pass this on to your background agents as well."
 

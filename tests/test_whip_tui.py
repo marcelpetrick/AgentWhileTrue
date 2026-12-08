@@ -211,5 +211,5 @@ def test_a_wide_paused_dashboard_keeps_its_resume_hint_next_to_the_whip() -> Non
     title = render_status(
         [], now=now, config=Config(), paused=True, width=168, whip_badge=badge
     ).splitlines()[0]
-    assert "PAUSED: press p to resume" in title
+    assert "PAUSED: press Space to resume" in title
     assert badge in title

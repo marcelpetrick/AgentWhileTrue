@@ -73,8 +73,12 @@ def test_refresh_keys_follow_btop_interval_direction() -> None:
 
 def test_dashboard_keys_toggle_state_and_quit() -> None:
     state = DashboardState.from_interval(1)
-    assert not state.handle("p")
+    assert not state.handle(" ")
     assert state.paused
+    assert not state.handle("p")
+    assert state.paused  # p no longer pauses: it asks every agent to stop
+    assert state.consume_hibernate()
+    assert not state.consume_hibernate()
     state.handle("h")
     assert state.help_visible
     state.handle("r")

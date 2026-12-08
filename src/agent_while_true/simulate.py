@@ -31,7 +31,12 @@ from agent_while_true import providers
 from agent_while_true.classify import classify
 from agent_while_true.codex_daemon_quota import _snapshot as daemon_snapshot
 from agent_while_true.config import Config, ConfigError, Mode, Policy
-from agent_while_true.fsm import APPROVAL_RECHECK_SECONDS, Supervisor
+from agent_while_true.fsm import (
+    APPROVAL_RECHECK_SECONDS,
+    HIBERNATE_MESSAGE,
+    Supervisor,
+    whip_keystrokes,
+)
 from agent_while_true.logging_setup import setup
 from agent_while_true.policy import Authorization, ResumeRequest, evaluate
 from agent_while_true.proc import ProcessIdentity, ProcessInfo, read_start_time
@@ -1253,6 +1258,49 @@ def scenario_whip_waits_for_draft(directory: Path) -> Result:
     )
 
 
+_HIBERNATE_MENU_SCREEN = [
+    "\u25cf Tests pass.",
+    _CLAUDE_RULE,
+    "   What do you want to do?",
+    "",
+    "   \u276f 1. Stop and wait for limit to reset",
+    "     2. Upgrade your plan",
+    "",
+    "   Enter to confirm \u00b7 Esc to cancel",
+]
+
+
+def scenario_hibernate_skips_menus(directory: Path) -> Result:
+    world = _world(directory, screen=_WHIP_DRAFT_SCREEN)
+    world.step("the operator is typing a draft")
+    sent = world.supervisor.hibernate()
+    world.steps.append(
+        Step(
+            label="p: the hibernate message lands even on a draft",
+            decision_reason=",".join(sent.values()),
+            sent=len(world.terminal.sent),
+        )
+    )
+    world.screen(_HIBERNATE_MENU_SCREEN)
+    skipped = world.supervisor.hibernate()
+    world.steps.append(
+        Step(
+            label="p again over a numbered menu: Enter would pick an item",
+            decision_reason=",".join(skipped.values()),
+            sent=len(world.terminal.sent),
+        )
+    )
+    return _result(
+        "hibernate-skips-menus",
+        "The operator presses p before hibernating; one tab later shows a menu.",
+        "type the fixed stop message unconditionally, but never into a numbered menu",
+        world,
+        passed=list(sent.values()) == ["delivered"]
+        and list(skipped.values()) == ["menu-on-screen"]
+        and world.terminal.sent == [(SESSION, whip_keystrokes(HIBERNATE_MESSAGE))],
+    )
+
+
 # Codex 0.167.0's rate-limit model-switch dialog over its limit banner; model
 # names and the description are synthetic, the dialog rows are verbatim.
 _CODEX_KEEP_MODEL_SCREEN = [
@@ -1694,6 +1742,7 @@ SCENARIOS: dict[str, ScenarioFn] = {
     "codex-keeps-model": scenario_codex_keeps_model,
     "claude-timed-resume": scenario_claude_timed_resume,
     "whip-waits-for-draft": scenario_whip_waits_for_draft,
+    "hibernate-skips-menus": scenario_hibernate_skips_menus,
     "observe-mode": scenario_observe_mode,
     "observer-preserves-retry-state": scenario_observer_preserves_retry_state,
     "approval-waits-for-operator": scenario_approval_waits_for_the_operator,

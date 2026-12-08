@@ -178,7 +178,8 @@ observe mode.
 | --- | --- |
 | `-` / `+` | Refresh faster / slower across `0.25 0.5 1 2 3 5 10 30 60` seconds |
 | `A` | Toggle auto-resume on limit: full-auto and back to observe/ask; uppercase activation is an explicit Codex resume opt-in |
-| `p` | Pause/resume; pause performs no terminal or quota polling |
+| Space | Pause/resume; pause performs no terminal or quota polling |
+| `p` | Hibernate: type "stop the work, stop the background worker, i must hibernate. do this now!" into every Claude/Codex tab ([details](#the-hibernate-key)) |
 | `r` | Rediscover Konsole sessions immediately |
 | `t` | Cycle dark, vivid, CGA, amber, and plain themes |
 | `x` | Toggle screenshot-safe redaction of account e-mail addresses |
@@ -377,6 +378,30 @@ revalidated per session immediately before `sendText`:
   background-agent panel listed under the status lines while subagents run
   does not hide the composer; a row that panel does not draw still skips the
   session.
+
+### The hibernate key
+
+Before closing the laptop, press `p`. It types one fixed message into every
+Claude and Codex tab, watched or not, and presses Enter:
+
+> stop the work, stop the background worker, i must hibernate. do this now!
+
+A working agent receives it as a queued message; a draft gets it appended and
+submitted with it; a tab at a limit or with spent quota gets it too, and it
+works while the dashboard is paused. The last-event row reports
+`hibernate message sent to N/M agent tabs` and the reasons for any skipped
+tab. It is still an input action:
+
+- Observe mode, or another watcher holding input control, sends nothing.
+- Only the bound, automatable Claude/Codex process is typed into, re-read
+  directly before sending; shells, SSH, multiplexers and containers never are.
+- A permission box or any screen with a numbered menu cursor row (`❯ 1.`,
+  `› 1.`) is skipped as `menu-on-screen`: Enter would pick a menu item there,
+  and such an agent is already waiting for you.
+
+Each press sends once; nothing is queued, retried or saved, and the log
+records only `hibernate_sent`/`hibernate_skipped` with the tab and reason,
+never the text. The supervisor does not hibernate the laptop itself.
 
 The dashboard's last-event line names how many sessions received a terminal
 write, how many wait for a free input box and why the others were skipped,

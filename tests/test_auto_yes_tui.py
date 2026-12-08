@@ -244,7 +244,7 @@ def test_auto_yes_at_start_is_a_config_key() -> None:
 
 def test_pausing_updates_approval_diagnostics_without_scanning(tmp_path: Path, monkeypatch) -> None:
     kit = _kit(tmp_path, Mode.AUTO, screens.CLAUDE_APPROVAL_YES_NO)
-    _run(tmp_path, monkeypatch, kit, ["p", "y", "d", "q"], hold_lock=True)
+    _run(tmp_path, monkeypatch, kit, [" ", "y", "d", "q"], hold_lock=True)
     log = (tmp_path / "agent-while-true.log").read_text()
     assert "auto_yes=true mode=auto paused=true input_control=true reason=dashboard-paused" in log
     assert kit.sent == []

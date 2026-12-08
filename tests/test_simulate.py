@@ -15,6 +15,7 @@ import pytest
 
 from agent_while_true import simulate
 from agent_while_true.cli import EXIT_ERROR, EXIT_OK, main
+from agent_while_true.fsm import HIBERNATE_MESSAGE, whip_keystrokes
 
 
 @pytest.mark.parametrize("name", sorted(simulate.SCENARIOS))
@@ -66,6 +67,7 @@ TALKATIVE = {
     # Full-auto keeps the current model on Codex's switch dialog, once.
     "codex-keeps-model": [(simulate.SESSION, "\x1b[B\r")],
     "whip-waits-for-draft": [(simulate.SESSION, "\x1b[200~Keep going.\x1b[201~\r")],
+    "hibernate-skips-menus": [(simulate.SESSION, whip_keystrokes(HIBERNATE_MESSAGE))],
     # An answered box that stays gets exactly one more Enter, never a third.
     "auto-yes-resends-once": [(simulate.SESSION, "\r"), (simulate.SESSION, "\r")],
 }

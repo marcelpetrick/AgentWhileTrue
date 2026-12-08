@@ -47,7 +47,8 @@ terminal bot, a way around provider limits, or a task-completion guarantee.
    (`y` turns it off); you accept whatever tool use the exact supported menu
    requests.
 4. **Check the instruments:** A/y state, quota meters and **THIS RUN** counters.
-   Press `d` for a reason, `p` to pause, `q` to quit.
+   Press `d` for a reason, Space to pause, `p` to tell every agent to stop
+   before you hibernate, `q` to quit.
 
 Already installed? [Controls and troubleshooting](docs/USAGE.md).
 Want to contribute? [Clone, test, change](docs/DEVELOPMENT.md).
@@ -232,7 +233,7 @@ in [docs/USAGE.md](docs/USAGE.md#the-whip).
 ## Install
 
 ```bash
-pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.80.6'
+pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.81.0'
 agent-while-true --version
 agent-while-true doctor
 ```

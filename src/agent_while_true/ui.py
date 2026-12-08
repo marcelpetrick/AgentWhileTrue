@@ -568,7 +568,7 @@ def render_status(
     title = f"Agent While True {__version__}"
     panel_width = max(1, width)
     interval = refresh_interval if refresh_interval is not None else config.scan_interval
-    pause_badge = " — PAUSED: press p to resume" if paused else ""
+    pause_badge = " — PAUSED: press Space to resume" if paused else ""
     whip_suffix = f" — {whip_badge}" if whip_badge else ""
     # "┌─ " before the title and at least " ─┐" after it.
     if paused and _cell_width(title + pause_badge + whip_suffix) + 6 > panel_width:
@@ -628,7 +628,7 @@ def render_status(
     for part in _wrap(
         f"{now.astimezone().strftime('%Y-%m-%d %H:%M:%S')}  "
         "+ slower  - faster  A auto-resume  e events  l history  r rescan  "
-        "p pause  t theme  x redact  d details  w whip  y auto-yes",
+        "Space pause  p hibernate  t theme  x redact  d details  w whip  y auto-yes",
         max(1, panel_width - 4),
     ):
         lines.append(_panel_line(part, panel_width, "surface", color=color, theme=theme))
@@ -786,7 +786,9 @@ def render_status(
                         "- / +   refresh faster / slower (0.25, 0.5, 1, 2, 3, 5, 10, 30, 60s)",
                         "A       toggle auto-resume on limit: observe <-> full-auto; "
                         "full-auto opts in Codex continuation",
-                        "p       pause/resume; paused means no terminal or quota polling",
+                        "Space   pause/resume; paused means no terminal or quota polling",
+                        "p       hibernate: tell every Claude/Codex tab to stop now; "
+                        "skips only tabs showing a menu",
                         "r       rediscover Konsole sessions now",
                         "t       cycle dark, vivid, CGA, amber and plain themes",
                         "x       redact account e-mails for screenshot-safe display",

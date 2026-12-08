@@ -33,6 +33,9 @@ _MESSAGES = {
     "whip_delivered": "Operator reminder delivered",
     "whip_skipped": "Operator reminder skipped safely",
     "whip_cracked": "Operator reminder requested",
+    "hibernate_sent": "Hibernate message delivered",
+    "hibernate_skipped": "Hibernate message skipped safely",
+    "hibernate_requested": "Hibernate message requested",
     "model_kept": "Model switch declined; current model kept",
     "model_keep_refused": "Model-switch dialog left for you",
 }

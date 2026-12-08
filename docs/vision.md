@@ -1526,7 +1526,8 @@ Watching 3 sessions
  [r] rescan
  [s] sessions
  [l] log
- [p] pause
+ [Space] pause
+ [p] hibernate: tell every agent to stop
  [q] quit
 ```
 
