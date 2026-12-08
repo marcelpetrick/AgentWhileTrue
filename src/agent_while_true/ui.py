@@ -576,12 +576,12 @@ def render_status(
     title = f"Agent While True {__version__}"
     panel_width = max(1, width)
     interval = refresh_interval if refresh_interval is not None else config.scan_interval
-    pause_badge = " — PAUSED: press Space to resume" if paused else ""
+    pause_badge = " — PAUSED: press s to resume" if paused else ""
     whip_suffix = f" — {whip_badge}" if whip_badge else ""
     # "┌─ " before the title and at least " ─┐" after it.
     if paused and _cell_width(title + pause_badge + whip_suffix) + 6 > panel_width:
         # Too narrow for both: keep the whip counter whole and the word PAUSED;
-        # the help lists p for resuming.
+        # the help lists s for resuming.
         pause_badge = " — PAUSED"
     mode_label = (
         "full-auto"
@@ -635,8 +635,8 @@ def render_status(
     ]
     for part in _wrap(
         f"{now.astimezone().strftime('%Y-%m-%d %H:%M:%S')}  "
-        "+ slower  - faster  A auto-resume  e events  l history  r rescan  "
-        "Space pause  p hibernate  t theme  x redact  d details  w whip  y auto-yes",
+        "p hibernate  s suspend  w whip  y auto-yes  A auto-resume  + slower  - faster  "
+        "e events  l history  r rescan  t theme  x redact  d details",
         max(1, panel_width - 4),
     ):
         lines.append(_panel_line(part, panel_width, "surface", color=color, theme=theme))
@@ -794,9 +794,10 @@ def render_status(
                         "- / +   refresh faster / slower (0.25, 0.5, 1, 2, 3, 5, 10, 30, 60s)",
                         "A       toggle auto-resume on limit: observe <-> full-auto; "
                         "full-auto opts in Codex continuation",
-                        "Space   pause/resume; paused means no terminal or quota polling",
                         "p       hibernate: tell every Claude/Codex tab to stop now; "
                         "skips only tabs showing a menu",
+                        "s       suspend/resume watching; suspended means no terminal or "
+                        "quota polling",
                         "r       rediscover Konsole sessions now",
                         "t       cycle dark, vivid, CGA, amber and plain themes",
                         "x       redact account e-mails and profile suffixes "
@@ -816,9 +817,11 @@ def render_status(
                 ),
             )
         )
-    hint = "j/k scroll  g/G top/end  x redact  h help  q quit"
-    if panel_width < 44:
-        hint = "j/k g/G h q"
+    hint = "p hibernate  s suspend  j/k scroll  g/G top/end  x redact  h help  q quit"
+    if panel_width < 78:
+        hint = "p hibernate  s suspend  j/k scroll  h help  q quit"
+    if panel_width < 54:
+        hint = "p s j/k g/G h q"
     bottom = "└ " + _fit(hint, max(0, panel_width - 4)) + " ┘"
     lines.append(_paint(_fit(bottom, panel_width), "structure", color=color, theme=theme))
     return _viewport(lines, height, scroll_offset)

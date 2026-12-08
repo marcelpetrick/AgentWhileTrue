@@ -24,6 +24,9 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 - [x] Redact (`x`) shows `claude-dmo`/`codex-dmo` as `claude`/`codex` (0.81.1).
 - [x] Coverage raised to 100% statements and branches and enforced (0.81.2):
   tests for the remaining edge paths, three unreachable branches removed.
+- [x] Pause moved off Space to `s` (suspend); `p hibernate` and `s suspend`
+  lead the key line and the bottom bar at every width so neither is missed.
+- [x] Docs cross-checked against the dashboard keys; coverage stays at 100%.
 
 ### Work plan — 2026-12-07
 

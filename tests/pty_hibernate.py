@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Offline PTY fixture: Space pauses, then p tells every agent tab to stop.
+"""Offline PTY fixture: s suspends, then p tells every agent tab to stop.
 
 Dashboard(driver=...) supplies an isolated temporary-home argument. The real
 interactive loop runs in full-auto against fake Konsole tabs: a selected

@@ -71,7 +71,7 @@ class DashboardState:
             return True
         if lowered in {"h", "?"}:
             self.help_visible = not self.help_visible
-        elif key == " ":
+        elif lowered == "s":
             self.paused = not self.paused
         elif lowered == "p":
             self.hibernate_requested = True

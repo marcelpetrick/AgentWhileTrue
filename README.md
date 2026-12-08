@@ -47,8 +47,8 @@ terminal bot, a way around provider limits, or a task-completion guarantee.
    (`y` turns it off); you accept whatever tool use the exact supported menu
    requests.
 4. **Check the instruments:** A/y state, quota meters and **THIS RUN** counters.
-   Press `d` for a reason, Space to pause, `p` to tell every agent to stop
-   before you hibernate, `q` to quit.
+   Press `d` for a reason, `s` to suspend watching, `p` to tell every agent
+   to stop before you hibernate, `q` to quit.
 
 Already installed? [Controls and troubleshooting](docs/USAGE.md).
 Want to contribute? [Clone, test, change](docs/DEVELOPMENT.md).
@@ -218,7 +218,7 @@ It is gentle where it counts. A crack is an input action like any other, so ever
 session is re-checked immediately before anything is typed:
 
 - Observe mode, a paused dashboard, or another watcher holding input control
-  only cracks the whip in the air; press `p` to resume or `Shift+A` to take
+  only cracks the whip in the air; press `s` to resume or `Shift+A` to take
   input control and let it land.
 - Only the bound agent process is typed into, and only when there is no limit,
   menu or paid prompt on screen and the quota is not exhausted.
@@ -233,7 +233,7 @@ in [docs/USAGE.md](docs/USAGE.md#the-whip).
 ## Install
 
 ```bash
-pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.81.4'
+pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.81.5'
 agent-while-true --version
 agent-while-true doctor
 ```

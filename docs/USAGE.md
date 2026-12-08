@@ -17,7 +17,8 @@ sections as a reference rather than reading the whole manual in order.
 | Ready for continuation | Press `A` | Full-auto, input control and intended sessions. |
 | Want tool requests answered | Press `y` separately | Exact one-time permissions only; you accept the requested tool use. |
 | Something is waiting | Press `d`; read `logs -n 20` | Reason and freshness, not just a reset countdown. |
-| Need to stop input | Press `p`, or return to observe with `A` | Paused/observe indicator. |
+| Need to stop input | Press `s` to suspend, or return to observe with `A` | Paused/observe indicator. |
+| About to hibernate | Press `p` | Every agent tab is told to stop; menus are skipped. |
 | Just upgraded | Restart service and dashboard | Loaded version matches release; deliberately re-enable A/y. |
 
 Unknown questions, paid choices and model switches remain manual.
@@ -178,11 +179,11 @@ observe mode.
 | --- | --- |
 | `-` / `+` | Refresh faster / slower across `0.25 0.5 1 2 3 5 10 30 60` seconds |
 | `A` | Toggle auto-resume on limit: full-auto and back to observe/ask; uppercase activation is an explicit Codex resume opt-in |
-| Space | Pause/resume; pause performs no terminal or quota polling |
 | `p` | Hibernate: type "stop the work, stop the background worker, i must hibernate. do this now!" into every Claude/Codex tab ([details](#the-hibernate-key)) |
+| `s` | Suspend/resume watching; suspended means no terminal or quota polling |
 | `r` | Rediscover Konsole sessions immediately |
 | `t` | Cycle dark, vivid, CGA, amber, and plain themes |
-| `x` | Toggle screenshot-safe redaction of account e-mail addresses |
+| `x` | Toggle screenshot-safe redaction of account e-mail addresses and profile suffixes (`claude-dmo` shows as `claude`) |
 | `e` | Show or hide persisted action/state history |
 | `l` | Cycle displayed history through 5, 10, 20, and 50 retained rows |
 | `h` or `?` | Toggle the in-dashboard help |
@@ -1001,7 +1002,7 @@ service instead of starting a second watcher. The service keeps a second
 user-private socket, `agent-while-true.view`, beside its lock for as long as it
 runs, in any mode. The attached dashboard draws the service's own frame, with a
 top row naming the service PID and version, and sends its keys there: `A`, `y`,
-`w`, `p`, `r`, the display keys and scrolling act on the service through the
+`w`, `p`, `s`, `r`, the display keys and scrolling act on the service through the
 service's own gates, exactly as at its keyboard. `q` or `Ctrl+C` closes the view
 only; the service keeps watching. The attached process reads no terminal
 session, quota or log and never types anywhere. Display preferences (`t`, `e`,

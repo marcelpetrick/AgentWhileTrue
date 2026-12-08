@@ -13,6 +13,17 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.81.5] - 2026-12-08
+
+### Changed
+
+- Pause moved from Space to `s` (suspend): press `s` to stop and resume
+  watching. Space is no longer bound.
+- `p hibernate` and `s suspend` now lead the dashboard's key line and its
+  bottom bar at every width, so the hibernate key is visible without the help.
+- Docs cross-checked: README, USAGE (key table, redaction of profile
+  suffixes, keys forwarded by an attached viewer), vision and plan.
+
 ## [0.81.4] - 2026-12-08
 
 ### Fixed

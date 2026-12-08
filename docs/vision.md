@@ -1524,10 +1524,9 @@ Watching 3 sessions
  22:17:31 Claude pts/3 limit detected
 
  [r] rescan
- [s] sessions
  [l] log
- [Space] pause
  [p] hibernate: tell every agent to stop
+ [s] suspend
  [q] quit
 ```
 

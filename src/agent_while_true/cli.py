@@ -631,7 +631,7 @@ def _crack_whip(
     if paused:
         # Pause promises no terminal or quota polling, so nothing is read or typed.
         supervisor.log.info("whip_cracked", delivered=0, reason="paused")
-        return "whip cracked in the air: the dashboard is paused (Space resumes)"
+        return "whip cracked in the air: the dashboard is paused (s resumes)"
     if not lock.held:
         # Observe mode, or another watcher holds input control: this one types nothing.
         supervisor.log.info("whip_cracked", delivered=0, reason="observe-mode")
@@ -1010,9 +1010,9 @@ def _loop(
             focus_section = "KEYS" if dashboard.help_visible else ""
         elif key.lower() == "e":
             focus_section = "HISTORY " if dashboard.show_events else ""
-        if key == " ":
+        if key.lower() == "s":
             metrics.reset()
-        if key == " " or key in {"+", "=", "-", "_"}:
+        if key.lower() == "s" or key in {"+", "=", "-", "_"}:
             next_scan = 0.0
         preference_fields = PREFERENCE_FIELDS_BY_KEY.get(key.lower(), frozenset())
         if preference_fields:

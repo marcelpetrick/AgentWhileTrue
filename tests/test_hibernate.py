@@ -212,9 +212,9 @@ class _Tty(io.StringIO):
 
 
 def test_p_in_a_paused_dashboard_still_reaches_every_agent(tmp_path: Path, monkeypatch) -> None:
-    """Space pauses; p is one explicit keypress and works while paused."""
+    """s suspends; p is one explicit keypress and works while paused."""
     kit, _, _ = _kit(tmp_path)
-    pressed = iter([" ", "p", "q"])
+    pressed = iter(["s", "p", "q"])
     size = os.terminal_size((120, 40))
     monkeypatch.setattr(cli.shutil, "get_terminal_size", lambda fallback=None: size)
     monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
@@ -237,8 +237,24 @@ def test_p_in_a_paused_dashboard_still_reaches_every_agent(tmp_path: Path, monke
 def test_the_header_and_help_name_both_keys() -> None:
     now = datetime(2026, 12, 8, tzinfo=UTC)
     frame = render_status([], now=now, config=Config(), show_help=True, width=168)
-    assert "Space pause  p hibernate" in frame
+    assert "p hibernate  s suspend  w whip" in frame
     assert "p       hibernate" in frame
+    assert "s       suspend/resume" in frame
+    assert frame.splitlines()[-1].startswith("└ p hibernate  s suspend")
+
+
+@pytest.mark.parametrize(
+    ("width", "hint"),
+    [
+        (120, "p hibernate  s suspend  j/k scroll  g/G top/end  x redact  h help  q quit"),
+        (60, "p hibernate  s suspend  j/k scroll  h help  q quit"),
+        (40, "p s j/k g/G h q"),
+    ],
+)
+def test_the_bottom_bar_names_hibernate_and_suspend_at_every_width(width: int, hint: str) -> None:
+    now = datetime(2026, 12, 8, tzinfo=UTC)
+    bottom = render_status([], now=now, config=Config(), width=width).splitlines()[-1]
+    assert bottom.startswith("└ " + hint)
 
 
 def _flat(text: str) -> str:
@@ -248,13 +264,13 @@ def _flat(text: str) -> str:
 
 
 @pytest.mark.e2e
-def test_real_pty_pauses_on_space_and_hibernates_on_p(tmp_path: Path) -> None:
+def test_real_pty_suspends_on_s_and_hibernates_on_p(tmp_path: Path) -> None:
     dashboard = Dashboard(
         tmp_path, "--no-color", driver=Path(__file__).with_name("pty_hibernate.py")
     )
     try:
         dashboard.read_until(lambda text: "p hibernate" in _flat(text))
-        dashboard.press(" ")
+        dashboard.press("s")
         dashboard.read_until(lambda text: "PAUSED" in text)
         start = len(dashboard.text)
         dashboard.press("p")
