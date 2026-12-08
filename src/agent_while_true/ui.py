@@ -384,6 +384,12 @@ def redact_account_label(label: str) -> str:
     return f"{profile}{separator}{masked}" if separator else masked
 
 
+def redact_profile(profile: str) -> str:
+    """``claude-dmo`` -> ``claude``: a profile suffix can name a company too."""
+    provider, separator, _ = profile.partition("-")
+    return provider if separator and provider in {"claude", "codex"} else profile
+
+
 def account_columns(label: str, *, redact: bool = False) -> tuple[str, str]:
     """Split a display label into its ``PROFILE`` and ``ACCOUNT`` cells.
 
@@ -393,7 +399,9 @@ def account_columns(label: str, *, redact: bool = False) -> tuple[str, str]:
     profile, separator, account = label.rpartition(" · ")
     if not separator:
         profile, account = ("-", label) if label == "unavailable" else (label, "-")
-    return profile, redact_account_label(account) if redact else account
+    if not redact:
+        return profile, account
+    return redact_profile(profile), redact_account_label(account)
 
 
 def session_details(
@@ -791,7 +799,8 @@ def render_status(
                         "skips only tabs showing a menu",
                         "r       rediscover Konsole sessions now",
                         "t       cycle dark, vivid, CGA, amber and plain themes",
-                        "x       redact account e-mails for screenshot-safe display",
+                        "x       redact account e-mails and profile suffixes "
+                        "(claude-dmo -> claude)",
                         "e       show/hide persisted action history",
                         "l       cycle history length: 5, 10, 20, 50",
                         "d       show/hide resume explanation; [ / ] previous/next session",

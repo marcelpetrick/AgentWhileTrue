@@ -307,7 +307,8 @@ help wrap to fit; `j` / `k` scroll while the navigation footer stays visible,
 view. Resizing clamps the scroll position.
 
 Press `x` before taking a screenshot: an account such as `work@example.com`
-renders as `w…@e….com` in every account field (the profile stays visible), provider data and supervision
+renders as `w…@e….com` in every account field and a profile such as `claude-dmo` or
+`codex-dmo` as plain `claude` or `codex`, so no company name stays visible; provider data and supervision
 identity are untouched, and the toggle resets when the process exits.
 
 ### The whip

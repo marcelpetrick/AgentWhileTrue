@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.81.1] - 2026-12-08
+
+### Fixed
+
+- `x` (redact) now also hides the profile suffix: `claude-dmo` and
+  `codex-dmo` show as `claude` and `codex` in the profile column and the
+  details panel, so a screenshot names no company profile.
+
 ## [0.81.0] - 2026-12-08
 
 ### Added

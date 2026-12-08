@@ -194,7 +194,8 @@ def test_dashboard_redacts_account_email_everywhere(width: int) -> None:
     )
 
     assert "work@example.com" not in text
-    assert "Profile: codex-dmo" in text
+    assert "codex-dmo" not in text
+    assert "Profile: codex" in text
     assert "Account: w…@e….com" in text
     assert "accounts=redacted" in text
 
@@ -214,6 +215,41 @@ def test_account_labels_split_into_profile_and_account_cells(
     from agent_while_true.ui import account_columns
 
     assert account_columns(label) == (profile, account)
+
+
+@pytest.mark.parametrize(
+    ("label", "profile", "account"),
+    [
+        ("claude-dmo · me@work.example.com", "claude", "m…@w….com"),
+        ("codex-dmo · me@work.example.com", "codex", "m…@w….com"),
+        ("claude-dmo", "claude", "-"),
+        ("codex-profile", "codex", "-"),
+        ("claude · me@example.com", "claude", "m…@e….com"),
+        ("unavailable", "-", "unavailable"),
+        ("shell-dmo", "shell-dmo", "-"),
+    ],
+    ids=["claude-dmo", "codex-dmo", "profile-only", "custom-home", "default", "unknown", "other"],
+)
+def test_redaction_drops_the_profile_suffix_and_masks_the_email(
+    label: str, profile: str, account: str
+) -> None:
+    from agent_while_true.ui import account_columns
+
+    assert account_columns(label, redact=True) == (profile, account)
+
+
+@pytest.mark.parametrize("width", [80, 168])
+def test_a_redacted_dashboard_names_no_profile_suffix(width: int) -> None:
+    sessions = [
+        _session(account_label="claude-dmo · work@example.com"),
+        _session(account_label="codex-dmo"),
+    ]
+    text = render_status(
+        sessions, now=NOW, config=Config(), width=width, show_details=True, redact_accounts=True
+    )
+    assert "-dmo" not in text
+    plain = render_status(sessions, now=NOW, config=Config(), width=width, show_details=True)
+    assert "claude-dmo" in plain
 
 
 def test_the_profile_is_shown_before_any_account_lookup() -> None:
