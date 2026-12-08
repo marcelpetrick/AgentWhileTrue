@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.81.3] - 2026-12-08
+
+### Fixed
+
+- Reach the 100% coverage floor on GitHub Actions too: the KDE desktop check,
+  a tool that cannot start, a view socket that cannot start and two equally
+  fresh Claude status-line files are now tested directly instead of only
+  being reached on a developer machine. 0.81.2's release workflow stopped at
+  99.9% for this reason; 0.81.3 replaces it.
+
 ## [0.81.2] - 2026-12-08
 
 ### Changed

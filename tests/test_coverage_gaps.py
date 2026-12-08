@@ -109,3 +109,65 @@ def test_hibernate_skips_a_screen_it_cannot_reread(tmp_path: Path, monkeypatch) 
 
 def test_harness_builds_cleanly(tmp_path: Path) -> None:
     assert harness_module.build(tmp_path).supervisor.sessions == {}
+
+
+# -- paths a developer machine reaches by accident but CI does not ----------
+
+
+def test_a_view_socket_that_cannot_start_is_logged_not_fatal(tmp_path: Path) -> None:
+    from agent_while_true import cli
+    from agent_while_true.control import ControlError
+
+    class Refusing:
+        def start(self) -> None:
+            raise ControlError("socket in use")
+
+    kit = harness_module.build(tmp_path)
+    cli._start_view(Refusing(), kit.supervisor)  # type: ignore[arg-type]
+
+    log = (tmp_path / "agent-while-true.log").read_text(encoding="utf-8")
+    assert "event=view_unavailable" in log
+
+
+@pytest.mark.parametrize(
+    ("desktop", "status"), [("KDE", Status.OK), ("GNOME", Status.WARN), ("", Status.WARN)]
+)
+def test_the_desktop_check_names_kde(monkeypatch, desktop: str, status: Status) -> None:
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", desktop)
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    assert doctor_module.check_desktop().status is status
+
+
+def test_a_tool_that_cannot_start_reports_no_version(monkeypatch) -> None:
+    monkeypatch.setattr(doctor_module.shutil, "which", lambda name: "/usr/bin/" + name)
+
+    def broken(*args, **kwargs):
+        raise OSError("exec format error")
+
+    monkeypatch.setattr(doctor_module.subprocess, "run", broken)
+    assert doctor_module._tool_version("qdbus6", "--version") == ""
+
+
+def test_two_statusline_files_from_one_moment_keep_the_first(tmp_path: Path, monkeypatch) -> None:
+    """Neither file is newer, so the scan keeps one and still answers."""
+    from agent_while_true import quota
+    from agent_while_true.quota import Availability, ClaudeStatuslineSource
+
+    monkeypatch.setattr(quota, "read_start_time", lambda pid: 100)
+    moment = datetime.now(UTC).isoformat()
+    for name in ("claude-a.json", "claude-b.json"):
+        (tmp_path / name).write_text(
+            json.dumps(
+                {
+                    "source": "claude",
+                    "process": {"pid": 1, "start_time": 100},
+                    "updated_at": moment,
+                    "five_hour": {"used_percentage": 10},
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    snapshot = ClaudeStatuslineSource(tmp_path / "claude.json").snapshot(pid=1)
+
+    assert snapshot.availability is Availability.AVAILABLE

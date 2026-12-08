@@ -731,6 +731,14 @@ def _animate_whip(
     )
 
 
+def _start_view(view: ControlServer, supervisor: Supervisor) -> None:
+    """Serve the dashboard to attaching viewers; a failure only costs the view."""
+    try:
+        view.start()
+    except ControlError as exc:
+        supervisor.log.warning("view_unavailable", reason=str(exc))
+
+
 def _bounded_int(value: object, default: int, low: int, high: int) -> int:
     """A client-supplied size, clamped; anything that is not an int is the default."""
     if type(value) is not int:
@@ -936,10 +944,7 @@ def _loop(
     # 2026-11-20). It holds this socket whatever its mode or input control.
     view = ControlServer.in_directory(config.resolved_runtime_dir(), VIEW_SOCKET_FILENAME)
     if not interactive and not args.once:
-        try:
-            view.start()
-        except ControlError as exc:
-            supervisor.log.warning("view_unavailable", reason=str(exc))
+        _start_view(view, supervisor)
     history_read_at = -math.inf
     #: When an attached dashboard last asked; health polling stops when idle.
     viewed_at: float | None = None
