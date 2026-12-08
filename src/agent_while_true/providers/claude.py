@@ -643,37 +643,42 @@ APPROVAL_BOX_ROWS: Final = 40
 #: "again". The key chord is the user's binding and both exact states were
 #: observed live.
 _KEY_CHORD = r"(?:[a-z]+\+)+[a-z0-9]+"
-#: Claude Code 2.1.336 can close the footer with its hint for reporting an
-#: unwanted permission prompt, " · ctrl+x r to report unwanted
-#: prompt" (the chord again the user's binding), after the stop-agents hint
-#: when both are shown. Once pressed the hint becomes a "reported" notice,
-#: which is not accepted: the operator has already acted on the box.
-_FOOTER_DOT = r"\s*\N{MIDDLE DOT}\s*"
+#: The hint for reporting an unwanted permission prompt, "ctrl+x r to report
+#: unwanted prompt" (the chord again the user's binding). Once pressed it
+#: becomes a "reported" notice, which is not accepted: the operator has
+#: already acted on the box.
 _FOOTER_STOP_AGENTS = (
     _KEY_CHORD + r"(?: " + _KEY_CHORD + r"){0,2} (?:twice|again) to stop background agents"
 )
-#: Claude Code 2.1.339 reorders the footer to "Tab to amend[ · <stop agents
-#: hint>] · Esc to cancel" and moves the report hint into the box's header row.
-#: A box with no header hint (the main agent's own, no background agents) keeps
-#: it in the footer instead: "Tab to amend · <chord> to report unwanted prompt
-#: · Esc to cancel". Both hints together in this order were never observed.
+#: The footer is a row of hint pieces joined by middle dots. Claude moves and
+#: reorders them between releases (2.1.336 closes with the report hint,
+#: 2.1.339 ends in "Esc to cancel" and moves the report hint into the header
+#: row whenever it shows one), so their order carries no meaning: Enter on
+#: the menu does the same whatever the hints say. Each piece must be one of
+#: these observed hints, word for word, at most once, and "Esc to cancel" must
+#: be among them; a reworded, repeated, unknown or "reported" piece fails
+#: closed.
 _FOOTER_REPORT = _KEY_CHORD + r"(?: (?:" + _KEY_CHORD + r"|[a-z0-9]))? to report unwanted prompt"
-_APPROVAL_FOOTER = re.compile(
-    r"^\s*(?:Esc to cancel(?:" + _FOOTER_DOT + r"Tab to amend)?"
-    r"(?:" + _FOOTER_DOT + _FOOTER_STOP_AGENTS + r")?"
-    r"(?:" + _FOOTER_DOT + _FOOTER_REPORT + r")?"
-    r"|Tab to amend(?:"
-    + _FOOTER_DOT
-    + r"(?:"
-    + _FOOTER_STOP_AGENTS
-    + r"|"
-    + _FOOTER_REPORT
-    + r"))?"
-    + _FOOTER_DOT
-    + r"Esc to cancel"
-    r")\s*$",
-    re.IGNORECASE,
+_FOOTER_PIECES: Final = (
+    ("esc", re.compile(r"Esc to cancel", re.IGNORECASE)),
+    ("tab", re.compile(r"Tab to amend", re.IGNORECASE)),
+    ("stop-agents", re.compile(_FOOTER_STOP_AGENTS, re.IGNORECASE)),
+    ("report", re.compile(_FOOTER_REPORT, re.IGNORECASE)),
 )
+_FOOTER_SPLIT = re.compile(r"\s*\N{MIDDLE DOT}\s*")
+
+
+def _is_approval_footer(text: str) -> bool:
+    """Whether a row is Claude's permission footer: known hints, any order."""
+    kinds = []
+    for piece in _FOOTER_SPLIT.split(text.strip()):
+        kind = next((name for name, hint in _FOOTER_PIECES if hint.fullmatch(piece)), None)
+        if kind is None or kind in kinds:
+            return False
+        kinds.append(kind)
+    return "esc" in kinds
+
+
 #: A permission box taller than the window gets Claude's warning-coloured
 #: scroll hint, " \u2191 N more line(s) ", in its lowest free row (the blank row
 #: above the footer) or, with no free row, one row below the footer. Only the
@@ -758,7 +763,7 @@ def _approval_frame(lines: list[str]) -> tuple[list[str] | None, str]:
     scrolled = end >= 2 and bool(_SCROLL_HINT.match(lines[footer]))
     if scrolled:
         footer -= 1
-    if footer < 3 or not _APPROVAL_FOOTER.match(normalise_typography(lines[footer])):
+    if footer < 3 or not _is_approval_footer(normalise_typography(lines[footer])):
         return None, "footer"
     row = footer - 1
     if not scrolled and row >= 0 and _SCROLL_HINT.match(lines[row]):
@@ -847,7 +852,7 @@ def _row_kind(line: str) -> str:
     if not line.strip():
         return "_"
     checks = (
-        ("F", _APPROVAL_FOOTER.match(text)),
+        ("F", _is_approval_footer(text)),
         ("H", _SCROLL_HINT.match(line)),
         ("Y", _APPROVAL_YES.match(line)),
         ("A", _APPROVAL_YES_AND.match(line)),

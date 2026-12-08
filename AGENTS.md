@@ -113,7 +113,10 @@ when recognizer behavior changes.
   without input control;
   for Claude, only an exact tested permission menu - a whole-row "Do you want to ...?",
   the cursor on `1. Yes`, zero to two consecutive `Yes, and ...` choices, and
-  a final numbered `No` - alone on the screen and unchanged since the scan,
+  a final numbered `No`, above a footer made only of Claude's known hints
+  (`Esc to cancel` required; `Tab to amend`, the stop-background-agents and
+  report-unwanted-prompt hints optional; each at most once, in any order) -
+  alone on the screen and unchanged since the scan,
   once per appearance, by Enter on item 1. The identical box still on screen
   3 seconds after its answer counts as an Enter that did not land and gets
   exactly one more Enter, through the full revalidation; if it stays after

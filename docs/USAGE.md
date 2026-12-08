@@ -792,16 +792,23 @@ the prompt is an exact tested permission menu, at the bottom of the screen:
    3. Yes, and <another session or mode choice>     (optional)
    2|3|4. No[, and tell Claude what to do differently]
 [ ↑ N more lines ]                                  (or below the footer)
- Esc to cancel · Tab to amend[ · <keys> twice|again to stop background agents][ · <keys> to report unwanted prompt]
- Tab to amend[ · <keys> twice|again to stop background agents | · <keys> to report unwanted prompt] · Esc to cancel   (2.1.339)
+ <footer hints joined by " · ", in any order>
 ```
 
-Claude Code 2.1.339 also moves the report hint and a queue position
-("1 of 9") into the box's header row, for example on a background agent's
-queued box; the header is not part of the checked frame. A box without that
-header hint keeps the report hint in the footer, between "Tab to amend" and
-"Esc to cancel". At most one of the two hints is accepted there; both together,
-a reworded hint or any other order fails closed.
+The footer is a row of hints joined by middle dots. Claude moves and reorders
+them between releases, and their order does not change what Enter does, so any
+order is accepted. Each hint must be one of these, word for word and at most
+once, and `Esc to cancel` must be among them:
+
+- `Esc to cancel`
+- `Tab to amend`
+- `<keys> twice|again to stop background agents`
+- `<keys> to report unwanted prompt`
+
+A reworded, repeated, empty or unknown hint fails closed. Claude Code 2.1.339
+also moves the report hint and a queue position ("1 of 9") into the box's
+header row, for example on a background agent's queued box; the header is not
+part of the checked frame.
 
 A box taller than the window carries Claude's bare scroll hint once, in place
 of the blank row above the footer or as the row below it; a hint with any
@@ -820,13 +827,12 @@ subshell commands), "This command requires approval" (no allow rule
 matched), "Reads outside the working directories are blocked
 (permissions.blockReadsOutsideWorkingDirectories). Add the directory with
 /add-dir, or remove that setting.", "Contains <shell construct>", "... requires confirmation
-for this command." or "Rule ... overrides auto mode.". The bracketed footer hint is the one Claude
+for this command." or "Rule ... overrides auto mode.". The stop-agents hint is the one Claude
 Code adds while background agents run, with the user's own key binding
 (`ctrl+x ctrl+k` by default); `twice` is shown initially and `again` after the
-first stop chord. The last bracketed hint is Claude Code 2.1.336's offer to
-report an unwanted prompt (`ctrl+x r` by default); once pressed, Claude replaces
-it with a "reported" notice, which leaves the box to the operator. Any other
-footer wording fails closed. A cursor anywhere but
+first stop chord. The report hint is Claude's offer to report an unwanted
+prompt (`ctrl+x r` by default); once pressed, Claude replaces it with a
+"reported" notice, which leaves the box to the operator. A cursor anywhere but
 item 1, a fifth item, a reworded item, or text below the footer is an untested
 shape to answer in the tab itself. A permission prompt is never a resume
 prompt: no mode answers it on its own, and the command text is never logged.

@@ -371,45 +371,79 @@ def test_the_background_agent_again_footer_keeps_the_exact_shape() -> None:
 @pytest.mark.parametrize(
     "footer",
     [
-        " Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop all agents",
-        " Esc to cancel · Tab to amend · twice to stop background agents",
-        " Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop background agents now",
         " Esc to cancel · ctrl+x ctrl+k twice to stop background agents · Tab to amend",
-        " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt"
-        " · ctrl+x ctrl+k twice to stop background agents",
-        " Esc to cancel · Tab to amend · ctrl+x r to report this prompt",
-        " Esc to cancel · Tab to amend · r to report unwanted prompt",
-        " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt now",
-        " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt"
-        " · ctrl+x r to report unwanted prompt",
+        " Esc to cancel · Tab to amend"
+        " · ctrl+x r to report unwanted prompt · ctrl+x ctrl+k twice to stop background agents",
         " Tab to amend · ctrl+x r to report unwanted prompt"
         " · ctrl+x ctrl+k twice to stop background agents · Esc to cancel",
         " Tab to amend · ctrl+x ctrl+k twice to stop background agents"
         " · ctrl+x r to report unwanted prompt · Esc to cancel",
+        " Esc to cancel · ctrl+x r to report unwanted prompt · Tab to amend",
+        " ctrl+x r to report unwanted prompt · Esc to cancel",
+        " Esc to cancel",
+        " ESC TO CANCEL · TAB TO AMEND",
+    ],
+    ids=[
+        "esc-stop-tab",
+        "esc-tab-report-stop",
+        "tab-report-stop-esc",
+        "tab-stop-report-esc",
+        "esc-report-tab",
+        "report-esc",
+        "esc-alone",
+        "upper-case",
+    ],
+)
+def test_known_footer_hints_are_accepted_in_any_order(footer: str) -> None:
+    """The hints' order carries no meaning: Enter on the menu does the same."""
+    screen = [*screens.CLAUDE_APPROVAL_BACKGROUND_AGENTS_2_1_292[:-1], footer]
+
+    assert _recognise(screen).approval_prompt
+
+
+@pytest.mark.parametrize(
+    "footer",
+    [
+        " Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop all agents",
+        " Esc to cancel · Tab to amend · twice to stop background agents",
+        " Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop background agents now",
+        " Esc to cancel · Tab to amend · ctrl+x r to report this prompt",
+        " Esc to cancel · Tab to amend · r to report unwanted prompt",
+        " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt now",
+        " Esc to cancel · Tab to amend"
+        " · ctrl+x r to report unwanted prompt · ctrl+x r to report unwanted prompt",
         " Tab to amend · ctrl+x r to report this prompt · Esc to cancel",
         " Tab to amend · ctrl+x r to report unwanted prompt now · Esc to cancel",
         " Tab to amend · ctrl+x r to report unwanted prompt",
-        " Esc to cancel · ctrl+x r to report unwanted prompt · Tab to amend",
+        " Tab to amend",
+        " Esc to cancel · Esc to cancel",
+        " Esc to cancel · · Tab to amend",
+        " Esc to cancel · Tab to amend ·",
+        " Esc to cancel · Enter to confirm",
+        " Esc to cancel · Tab to amend · Shift+Tab to allow all edits",
+        " Esc to cancel, Tab to amend",
     ],
     ids=[
         "reworded",
         "no-keys",
         "trailing-text",
-        "reordered",
-        "report-before-stop",
         "report-reworded",
         "report-no-chord",
         "report-trailing-text",
         "report-twice",
-        "tab-first-report-then-stop",
-        "tab-first-stop-then-report",
         "tab-first-report-reworded",
         "tab-first-report-trailing-text",
-        "tab-first-no-esc",
-        "esc-first-report-before-tab",
+        "no-esc",
+        "tab-alone",
+        "esc-twice",
+        "empty-piece",
+        "trailing-dot",
+        "unknown-enter-hint",
+        "unknown-mode-hint",
+        "comma-instead-of-dot",
     ],
 )
-def test_an_unseen_background_agent_footer_fails_closed(footer: str) -> None:
+def test_an_unseen_footer_hint_fails_closed(footer: str) -> None:
     screen = [*screens.CLAUDE_APPROVAL_BACKGROUND_AGENTS_2_1_292[:-1], footer]
 
     assert not _recognise(screen).approval_prompt

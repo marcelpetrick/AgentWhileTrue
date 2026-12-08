@@ -13,6 +13,17 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.82.0] - 2026-12-08
+
+### Changed
+
+- Claude permission footers are read as a set of known hints instead of a
+  fixed sentence: `Esc to cancel` plus optional `Tab to amend`, the
+  stop-background-agents hint and the report-unwanted-prompt hint, each at
+  most once, in any order. Claude has reordered and moved these hints in
+  several releases, and each move left permission boxes unanswered. A
+  reworded, repeated, empty or unknown hint still fails closed.
+
 ## [0.81.6] - 2026-12-08
 
 ### Fixed
