@@ -1389,7 +1389,7 @@ Simple v0 configuration:
 Example:
 
 ```text
-SCAN_INTERVAL=2
+SCAN_INTERVAL=0.5
 USAGE_POLL_INTERVAL=60
 RESET_GRACE=60
 MODE=ask
@@ -1403,7 +1403,7 @@ Example future config:
 
 ```toml
 reset_grace = "60s"
-terminal_scan_interval = "2s"
+terminal_scan_interval = "0.5s"
 usage_poll_interval = "60s"
 max_resume_attempts = 3
 

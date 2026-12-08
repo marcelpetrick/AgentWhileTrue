@@ -409,7 +409,7 @@ environment < command line. Durations accept `ms`, `s`, `m`, `h`.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `MODE` | `ask` | `observe`, `ask`, or `auto` |
-| `SCAN_INTERVAL` | `2s` | How often selected sessions are read |
+| `SCAN_INTERVAL` | `0.5s` | How often selected sessions are read |
 | `USAGE_POLL_INTERVAL` | `60s` | Accepted configuration field; currently has no runtime effect |
 | `STATUS_POLL_INTERVAL` | `1s` | Accepted configuration field; currently has no runtime effect |
 | `SERVICE_STATUS_INTERVAL` | `5m` | Real requests to the public status APIs (1s–24h) |
@@ -431,7 +431,8 @@ environment < command line. Durations accept `ms`, `s`, `m`, `h`.
 
 ### How quickly will a session continue?
 
-Selected sessions are scanned every two seconds by default. The dashboard's
+Selected sessions are scanned every half second by default, so an exact
+permission box is normally answered within a second. The dashboard's
 `-` / `+` keys change that interval; pending reset and verification deadlines
 can wake the loop earlier. With `--all`, newly started sessions are discovered
 within roughly 30 seconds, or on an operator rescan. Quota snapshots are read

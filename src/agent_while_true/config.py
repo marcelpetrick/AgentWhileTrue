@@ -135,7 +135,7 @@ class Config:
     """The effective configuration for one run."""
 
     mode: Mode = Mode.ASK
-    scan_interval: float = 2.0
+    scan_interval: float = 0.5
     usage_poll_interval: float = 60.0
     status_poll_interval: float = 1.0
     #: How often the public provider status APIs are actually requested.

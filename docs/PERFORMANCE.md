@@ -222,7 +222,8 @@ The revised behavior meets the intended balance on this machine:
 
 - official provider outage state is fetched every five minutes by default
   and re-rendered from cache at the display interval;
-- selected terminal sessions are still inspected every two seconds by default;
+- selected terminal sessions are inspected every half second by default
+  (reading eleven Konsole screens took about 0.11 s on 2026-12-08);
 - new or removed Konsole sessions settle within 30 seconds, or immediately when
   the user presses `r`;
 - CPU demand is low single-digit usage of one core rather than sustained
