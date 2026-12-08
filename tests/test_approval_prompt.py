@@ -53,6 +53,7 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
         screens.CLAUDE_APPROVAL_NO_RULE_MATCH_2_1_332,
         screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336,
         screens.CLAUDE_APPROVAL_ADD_DIR_2_1_337,
+        screens.CLAUDE_APPROVAL_SUBAGENT_QUEUE_2_1_339,
     ],
     ids=[
         "dont-ask-again",
@@ -68,6 +69,7 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
         "no-rule-match-2.1.332",
         "report-unwanted-prompt-hint-2.1.336",
         "read-block-add-dir-2.1.337",
+        "subagent-queue-esc-last-2.1.339",
     ],
 )
 def test_current_permission_menus_with_the_cursor_on_yes_are_exact(screen: list[str]) -> None:

@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.80.5] - 2026-12-08
+
+### Fixed
+
+- Answer Claude Code 2.1.339 permission boxes again. The footer now reads
+  "Tab to amend[ · <keys> twice to stop background agents] · Esc to cancel"
+  (Esc last) and the report hint plus a queue position ("1 of 9") moved into
+  the header row. Every such box was refused as
+  `unsupported-permission-layout layout=footer` (seen live 2026-12-08 on a
+  background code-review agent's queued boxes in a company-profile tab).
+  Regression fixture transcribed from that screen; verified Claude Code
+  version 2.1.339.
+
 ## [0.80.4] - 2026-12-08
 
 ### Changed

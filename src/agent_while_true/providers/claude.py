@@ -40,10 +40,10 @@ from agent_while_true.providers.base import (
 from agent_while_true.states import SessionState
 
 NAME: Final = "claude"
-PATTERNS_VERSION: Final = "claude-2.1.x/15"
+PATTERNS_VERSION: Final = "claude-2.1.x/16"
 #: The latest release whose screens and strings were read. Only the newest
 #: Claude Code release is supported; older ones are not tracked.
-VERIFIED_VERSIONS: Final = ("2.1.337",)
+VERIFIED_VERSIONS: Final = ("2.1.339",)
 VERIFIED_AGAINST: Final = f"Claude Code {VERIFIED_VERSIONS[-1]}"
 
 
@@ -649,12 +649,18 @@ _KEY_CHORD = r"(?:[a-z]+\+)+[a-z0-9]+"
 #: when both are shown. Once pressed the hint becomes a "reported" notice,
 #: which is not accepted: the operator has already acted on the box.
 _FOOTER_DOT = r"\s*\N{MIDDLE DOT}\s*"
+_FOOTER_STOP_AGENTS = (
+    _KEY_CHORD + r"(?: " + _KEY_CHORD + r"){0,2} (?:twice|again) to stop background agents"
+)
+#: Claude Code 2.1.339 reorders the footer to "Tab to amend[ · <stop agents
+#: hint>] · Esc to cancel" and moves the report hint into the box's header row.
 _APPROVAL_FOOTER = re.compile(
-    r"^\s*Esc to cancel(?:" + _FOOTER_DOT + r"Tab to amend)?"
-    r"(?:" + _FOOTER_DOT + _KEY_CHORD + r"(?: " + _KEY_CHORD + r"){0,2}"
-    r" (?:twice|again) to stop background agents)?"
+    r"^\s*(?:Esc to cancel(?:" + _FOOTER_DOT + r"Tab to amend)?"
+    r"(?:" + _FOOTER_DOT + _FOOTER_STOP_AGENTS + r")?"
     r"(?:" + _FOOTER_DOT + _KEY_CHORD + r"(?: (?:" + _KEY_CHORD + r"|[a-z0-9]))?"
-    r" to report unwanted prompt)?\s*$",
+    r" to report unwanted prompt)?"
+    r"|Tab to amend(?:" + _FOOTER_DOT + _FOOTER_STOP_AGENTS + r")?" + _FOOTER_DOT + r"Esc to cancel"
+    r")\s*$",
     re.IGNORECASE,
 )
 #: A permission box taller than the window gets Claude's warning-coloured

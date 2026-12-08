@@ -765,7 +765,12 @@ the prompt is an exact tested permission menu, at the bottom of the screen:
    2|3|4. No[, and tell Claude what to do differently]
 [ ↑ N more lines ]                                  (or below the footer)
  Esc to cancel · Tab to amend[ · <keys> twice|again to stop background agents][ · <keys> to report unwanted prompt]
+ Tab to amend[ · <keys> twice|again to stop background agents] · Esc to cancel   (2.1.339)
 ```
+
+Claude Code 2.1.339 also moves the report hint and a queue position
+("1 of 9") into the box's header row, for example on a background agent's
+queued box; the header is not part of the checked frame.
 
 A box taller than the window carries Claude's bare scroll hint once, in place
 of the blank row above the footer or as the row below it; a hint with any

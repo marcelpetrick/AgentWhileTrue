@@ -1053,6 +1053,35 @@ CLAUDE_APPROVAL_ADD_DIR_2_1_337 = [
     " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt",
 ]
 
+#: Claude Code 2.1.339, live 2026-12-08 (company profile, 146 columns): a
+#: background agent's queued permission box. The report hint and the queue
+#: position moved into the header row, and the footer now ends with
+#: "Esc to cancel". Command text replaced with placeholders.
+CLAUDE_APPROVAL_SUBAGENT_QUEUE_2_1_339 = [
+    "",
+    "\u2500" * 146,
+    " Bash command \u00b7 from the code-review agent"
+    + " " * 60
+    + "ctrl+x r to report unwanted prompt \u00b7 1 of 9",
+    " Run shell command",
+    "",
+    "\u254c" * 146,
+    " \u2502 cd '/home/user/project' && grep -rlE \"placeholder\" --include=CMakeLists.txt",
+    " \u2502 --include=Makefile . | head",
+    "\u254c" * 146,
+    "  ",
+    " \u2502 grep names a path that is computed at run time, which cannot be checked against"
+    " the read block",
+    " \u2502 (permissions.blockReadsOutsideWorkingDirectories)",
+    "  ",
+    " Do you want to proceed?",
+    " \u276f 1. Yes",
+    "   2. No",
+    "  ",
+    " Tab to amend \u00b7 ctrl+x ctrl+k twice to stop background agents \u00b7 Esc to cancel"
+    + " " * 44,
+]
+
 #: Claude Code 2.1.296 can offer two persistent choices between one-time Yes
 #: and No. Enter on item 1 remains the only permitted answer.
 CLAUDE_APPROVAL_FOUR_OPTIONS_2_1_296 = [
