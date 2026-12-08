@@ -13,6 +13,13 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.80.4] - 2026-12-08
+
+### Changed
+
+- Forbid AI attribution (assistant `Co-Authored-By:` trailers, "generated
+  with" lines) in commits, tags, release notes and pull requests.
+
 ## [0.80.3] - 2026-12-07
 
 ### Fixed

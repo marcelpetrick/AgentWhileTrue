@@ -163,6 +163,9 @@ quality-changing choice as a test.
   version.
 - Use commit subjects in the existing style, for example
   `feat(AgentWhileTrue): ...` or `fix(AgentWhileTrue): ...`.
+- Never add AI attribution to commits, tags, release notes or pull requests:
+  no `Co-Authored-By:` trailer for an assistant and no "generated with" line.
+  The maintainer is the sole author.
 - Do not amend or rewrite commits that are not yours.
 - Preserve uncommitted user work and inspect the worktree before staging.
 - Keep runtime dependencies empty unless there is a compelling documented
