@@ -223,7 +223,6 @@ def read_daemon_quota(home: Path) -> dict[str, object]:
                 with suppress(ProcessLookupError):
                     child.kill()
                 child.wait(timeout=0.2)
-            if child.stdin is not None:
-                child.stdin.close()
-            if child.stdout is not None:
-                child.stdout.close()
+            # Both are pipes; the filter only satisfies their Optional types.
+            for stream in filter(None, (child.stdin, child.stdout)):
+                stream.close()

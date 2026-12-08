@@ -184,9 +184,9 @@ def _serve_one(connection: socket.socket, handler: Handler) -> bool:
         return False
     try:
         request = json.loads(line)
-        op = str(request["op"])
         if not isinstance(request, dict):
             raise TypeError
+        op = str(request["op"])
     except ValueError, KeyError, TypeError:
         _send(connection, {"ok": False, "reason": "malformed-request"})
         return False

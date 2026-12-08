@@ -319,7 +319,15 @@ def _poll_until_done(server: ControlServer, thread: threading.Thread, handler) -
 
 @pytest.mark.parametrize(
     "payload",
-    [b"", b'{"op": "status"}', b"x" * 5000, b"not json\n", b'{"no": "op"}\n'],
+    [
+        b"",
+        b'{"op": "status"}',
+        b"x" * 5000,
+        b"not json\n",
+        b'{"no": "op"}\n',
+        b'["op"]\n',
+        b'"op"\n',
+    ],
 )
 def test_a_malformed_request_is_answered_without_serving(tmp_path: Path, payload: bytes) -> None:
     server = ControlServer.in_directory(tmp_path)

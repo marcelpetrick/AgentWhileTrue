@@ -21,6 +21,9 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 - [x] Hibernate key (0.81.0): `p` types "stop the work, stop the background
   worker, i must hibernate. do this now!" into every Claude/Codex tab,
   skipping only numbered menus and permission boxes; pause moved to Space.
+- [x] Redact (`x`) shows `claude-dmo`/`codex-dmo` as `claude`/`codex` (0.81.1).
+- [x] Coverage raised to 100% statements and branches and enforced (0.81.2):
+  tests for the remaining edge paths, three unreachable branches removed.
 
 ### Work plan — 2026-12-07
 

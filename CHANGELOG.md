@@ -13,6 +13,17 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.81.2] - 2026-12-08
+
+### Changed
+
+- The pipeline now enforces 100% statement and branch coverage (was 99%).
+  New tests cover the hibernate key's multiplexer and unreadable-screen
+  refusals, a non-dict control request, a non-string Claude bridge command,
+  a renumbered Codex approval menu, picker input with words between numbers,
+  terminal session states and evidence for a pattern found nowhere.
+  Unreachable branches were simplified away instead of tested.
+
 ## [0.81.1] - 2026-12-08
 
 ### Fixed

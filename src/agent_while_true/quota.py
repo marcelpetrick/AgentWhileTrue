@@ -249,9 +249,8 @@ def _find_codex_rollouts(pid: int) -> tuple[Path, ...]:
     queued = {pid}
     seen: set[int] = set()
     while pending and len(seen) < _PROCESS_TREE_LIMIT:
+        # ``queued`` admits each PID once, so every popped PID is new.
         current = pending.pop(0)
-        if current in seen:
-            continue
         seen.add(current)
         process_home = _process_codex_home(current)
         profile_matches = process_home is None or process_home == selected_home

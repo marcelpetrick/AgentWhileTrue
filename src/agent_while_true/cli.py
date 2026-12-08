@@ -1060,7 +1060,8 @@ def _loop(
                 ):
                     dashboard.auto_yes = True
                     supervisor.log.info("auto_yes_toggled", enabled=True, source="start")
-            elif config.mode is not Mode.AUTO:
+            else:
+                # Leaving full auto, or a refused activation: nothing to return to.
                 before_auto = None
             next_scan = 0.0
             event_history = read_activity_history(
@@ -1537,7 +1538,7 @@ def main(
         )
         return EXIT_OK
     parser.print_help(out)  # pragma: no cover - argparse covers the known set
-    return EXIT_ERROR
+    return EXIT_ERROR  # pragma: no cover
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -165,8 +165,8 @@ def _wrap(value: object, width: int) -> list[str]:
             chars, used = [], 0
         chars.append(char)
         used += cells
-    if chars:
-        lines.append("".join(chars))
+    # Non-empty text always leaves its last character here.
+    lines.append("".join(chars))
     return lines
 
 

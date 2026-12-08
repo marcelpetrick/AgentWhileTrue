@@ -743,7 +743,7 @@ def _approval_block(lines: list[str]) -> list[str] | None:
     while row <= last:
         folded = normalise_typography(lines[row])
         match = _SELECTED_OPTION.fullmatch(folded) if expected == 1 else _OPTION.fullmatch(folded)
-        if match is None:
+        if match is None:  # pragma: no cover - the loop below stops only on an option row
             return None
         if expected > 1 and int(match.group("number")) != expected:
             return None
