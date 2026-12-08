@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.81.4] - 2026-12-08
+
+### Fixed
+
+- Test the version line `doctor` reads from a tool that runs, which GitHub's
+  runner (without Konsole or qdbus) never reached. 0.81.3's release workflow
+  stopped one line short of the 100% floor; 0.81.4 replaces it.
+
 ## [0.81.3] - 2026-12-08
 
 ### Fixed

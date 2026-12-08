@@ -171,3 +171,16 @@ def test_two_statusline_files_from_one_moment_keep_the_first(tmp_path: Path, mon
     snapshot = ClaudeStatuslineSource(tmp_path / "claude.json").snapshot(pid=1)
 
     assert snapshot.availability is Availability.AVAILABLE
+
+
+@pytest.mark.parametrize(("stdout", "version"), [("qdbus 6.9\nmore\n", "qdbus 6.9"), ("  \n", "")])
+def test_a_tool_version_is_its_first_output_line(monkeypatch, stdout: str, version: str) -> None:
+    import subprocess
+
+    monkeypatch.setattr(doctor_module.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(
+        doctor_module.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, stdout=stdout, stderr=""),
+    )
+    assert doctor_module._tool_version("qdbus6", "--version") == version
