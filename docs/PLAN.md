@@ -27,6 +27,9 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 - [x] Pause moved off Space to `s` (suspend); `p hibernate` and `s suspend`
   lead the key line and the bottom bar at every width so neither is missed.
 - [x] Docs cross-checked against the dashboard keys; coverage stays at 100%.
+- [x] dmo21997 main-agent permission box refused (`layout=footer`): with no
+  header hint, Claude 2.1.339 keeps the report hint in the footer before
+  "Esc to cancel". Live fixture, then the narrow footer fix (0.81.6).
 
 ### Work plan — 2026-12-07
 

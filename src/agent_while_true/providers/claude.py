@@ -654,12 +654,23 @@ _FOOTER_STOP_AGENTS = (
 )
 #: Claude Code 2.1.339 reorders the footer to "Tab to amend[ · <stop agents
 #: hint>] · Esc to cancel" and moves the report hint into the box's header row.
+#: A box with no header hint (the main agent's own, no background agents) keeps
+#: it in the footer instead: "Tab to amend · <chord> to report unwanted prompt
+#: · Esc to cancel". Both hints together in this order were never observed.
+_FOOTER_REPORT = _KEY_CHORD + r"(?: (?:" + _KEY_CHORD + r"|[a-z0-9]))? to report unwanted prompt"
 _APPROVAL_FOOTER = re.compile(
     r"^\s*(?:Esc to cancel(?:" + _FOOTER_DOT + r"Tab to amend)?"
     r"(?:" + _FOOTER_DOT + _FOOTER_STOP_AGENTS + r")?"
-    r"(?:" + _FOOTER_DOT + _KEY_CHORD + r"(?: (?:" + _KEY_CHORD + r"|[a-z0-9]))?"
-    r" to report unwanted prompt)?"
-    r"|Tab to amend(?:" + _FOOTER_DOT + _FOOTER_STOP_AGENTS + r")?" + _FOOTER_DOT + r"Esc to cancel"
+    r"(?:" + _FOOTER_DOT + _FOOTER_REPORT + r")?"
+    r"|Tab to amend(?:"
+    + _FOOTER_DOT
+    + r"(?:"
+    + _FOOTER_STOP_AGENTS
+    + r"|"
+    + _FOOTER_REPORT
+    + r"))?"
+    + _FOOTER_DOT
+    + r"Esc to cancel"
     r")\s*$",
     re.IGNORECASE,
 )

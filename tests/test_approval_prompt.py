@@ -54,6 +54,7 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
         screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336,
         screens.CLAUDE_APPROVAL_ADD_DIR_2_1_337,
         screens.CLAUDE_APPROVAL_SUBAGENT_QUEUE_2_1_339,
+        screens.CLAUDE_APPROVAL_REPORT_IN_FOOTER_2_1_339,
     ],
     ids=[
         "dont-ask-again",
@@ -70,6 +71,7 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
         "report-unwanted-prompt-hint-2.1.336",
         "read-block-add-dir-2.1.337",
         "subagent-queue-esc-last-2.1.339",
+        "report-hint-in-footer-2.1.339",
     ],
 )
 def test_current_permission_menus_with_the_cursor_on_yes_are_exact(screen: list[str]) -> None:
@@ -380,6 +382,14 @@ def test_the_background_agent_again_footer_keeps_the_exact_shape() -> None:
         " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt now",
         " Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt"
         " · ctrl+x r to report unwanted prompt",
+        " Tab to amend · ctrl+x r to report unwanted prompt"
+        " · ctrl+x ctrl+k twice to stop background agents · Esc to cancel",
+        " Tab to amend · ctrl+x ctrl+k twice to stop background agents"
+        " · ctrl+x r to report unwanted prompt · Esc to cancel",
+        " Tab to amend · ctrl+x r to report this prompt · Esc to cancel",
+        " Tab to amend · ctrl+x r to report unwanted prompt now · Esc to cancel",
+        " Tab to amend · ctrl+x r to report unwanted prompt",
+        " Esc to cancel · ctrl+x r to report unwanted prompt · Tab to amend",
     ],
     ids=[
         "reworded",
@@ -391,6 +401,12 @@ def test_the_background_agent_again_footer_keeps_the_exact_shape() -> None:
         "report-no-chord",
         "report-trailing-text",
         "report-twice",
+        "tab-first-report-then-stop",
+        "tab-first-stop-then-report",
+        "tab-first-report-reworded",
+        "tab-first-report-trailing-text",
+        "tab-first-no-esc",
+        "esc-first-report-before-tab",
     ],
 )
 def test_an_unseen_background_agent_footer_fails_closed(footer: str) -> None:

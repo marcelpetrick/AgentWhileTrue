@@ -1082,6 +1082,34 @@ CLAUDE_APPROVAL_SUBAGENT_QUEUE_2_1_339 = [
     + " " * 44,
 ]
 
+#: Claude Code 2.1.339, live 2026-12-08 17:33 (company profile, 141 columns):
+#: the main agent's own permission box. With no "from the ... agent" header row
+#: and no background-agent hint, Claude keeps the report hint in the footer,
+#: between "Tab to amend" and "Esc to cancel". Command text replaced with
+#: placeholders.
+CLAUDE_APPROVAL_REPORT_IN_FOOTER_2_1_339 = [
+    " ",
+    "\u2500" * 141,
+    " Bash command",
+    " Run shell command",
+    " ",
+    "\u254c" * 141,
+    " \u2502 cd '/tmp/scratch'/mr14 && ls; git log --oneline up/main..HEAD; grep -n"
+    ' "placeholder" -A4',
+    " \u2502 .gitlab/ci.yml | head",
+    "\u254c" * 141,
+    "   ",
+    " \u2502 ls names a path that is computed at run time, which cannot be checked against"
+    " the read block",
+    " \u2502 (permissions.blockReadsOutsideWorkingDirectories)",
+    " " * 110,
+    " Do you want to proceed?",
+    " \u276f 1. Yes",
+    "   2. No",
+    "  ",
+    " Tab to amend \u00b7 ctrl+x r to report unwanted prompt \u00b7 Esc to cancel",
+]
+
 #: Claude Code 2.1.296 can offer two persistent choices between one-time Yes
 #: and No. Enter on item 1 remains the only permitted answer.
 CLAUDE_APPROVAL_FOUR_OPTIONS_2_1_296 = [

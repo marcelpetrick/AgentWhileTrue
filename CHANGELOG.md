@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.81.6] - 2026-12-08
+
+### Fixed
+
+- Claude Code 2.1.339 permission boxes from the main agent were refused as
+  `unsupported-permission-layout`: with no header hint, Claude keeps the
+  report hint in the footer, "Tab to amend · <keys> to report unwanted prompt
+  · Esc to cancel". That exact order is accepted now, from a live fixture;
+  both hints together, a reworded hint or any other order still fail closed.
+
 ## [0.81.5] - 2026-12-08
 
 ### Changed
