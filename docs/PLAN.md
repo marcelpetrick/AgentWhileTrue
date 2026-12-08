@@ -32,7 +32,8 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
   "Esc to cancel". Live fixture, then the narrow footer fix (0.81.6).
 - [x] Footer read as a set of known hints in any order (0.82.0), so the next
   reordering by Claude does not block auto-yes.
-- [ ] Danger veto: auto-yes leaves dangerous commands to the operator (0.83.0).
+- [x] Danger veto: auto-yes leaves dangerous and cut-off commands to the
+  operator, file edits judged by their target path (0.83.0).
 
 ### Work plan — 2026-12-07
 

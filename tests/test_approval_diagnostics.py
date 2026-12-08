@@ -157,18 +157,20 @@ def test_cached_session_blockers_do_not_look_eligible(tmp_path: Path, condition:
 
 
 @pytest.mark.e2e
-@pytest.mark.parametrize("case", ["unsupported", "conflict"])
+@pytest.mark.parametrize("case", ["unsupported", "conflict", "danger"])
 def test_real_dashboard_explains_unsupported_permission(tmp_path: Path, case: str) -> None:
     dashboard = Dashboard(tmp_path, case, driver=Path(__file__).with_name("pty_approval_status.py"))
-    expected = (
-        "unsupported-permission-layout"
-        if case == "unsupported"
-        else "conflicting-permission-context"
-    )
+    expected = {
+        "unsupported": "unsupported-permission-layout",
+        "conflict": "conflicting-permission-context",
+        "danger": "dangerous-command",
+    }[case]
     try:
         dashboard.read_until(lambda text: "APPROVAL_PENDING" in text)
         dashboard.press("d")
         dashboard.read_until(lambda text: expected in text)
+        if case == "danger":
+            dashboard.read_until(lambda text: "danger rule git-force-push" in text)
         dashboard.read_until(lambda text: "stay with same model" in text)
     finally:
         assert dashboard.quit() == 0

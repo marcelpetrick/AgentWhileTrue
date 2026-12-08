@@ -288,6 +288,22 @@ Reset clocks never turn either state into AVAILABLE.
 
 ## Auto-yes
 
+### Danger veto
+
+`danger.py` holds rule ids and patterns. The providers call it on an exact
+permission frame: Claude's `approval_danger` judges a file-edit box by its
+header path and question (`path_danger`) and every other box on all rows from
+its top rule, wherever that rule is on screen (`command_danger`); without a
+visible top rule or with a scroll hint the command is `command-cut-off`. Codex
+judges its edit overlay by its destination and every other overlay whole. A
+match clears `approval_prompt` and the fingerprint and sets
+`Recognition.approval_danger`, so `approve_pending` never offers the box and
+the pre-send re-read in `_approval_refusal` vetoes it again from fresh text.
+`report_approval_status` names it `dangerous-command` with the rule id. The
+veto only removes boxes from auto-yes; frame recognition is unchanged.
+
+### Exact frames
+
 Claude's existing exact permission grammar may contain a solid top rule up to
 40 rows above its question, plus menu/footer rows; a taller box is validated
 through its dashed separator and template explanation instead. The normal 40-row transport

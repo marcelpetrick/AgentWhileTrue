@@ -13,6 +13,25 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.0] - 2026-12-08
+
+### Added
+
+- Danger veto for auto-yes: before Enter, and again on the re-read just
+  before the keypress, an exact permission box is checked against danger
+  rules. A match leaves it to the operator: privilege escalation, deletes
+  outside the project, force pushes and other history rewrites, downloads
+  piped into a shell, disk, power and kill commands, system files and
+  permissions, credentials, Claude's and Codex's own settings, publishing,
+  merges, HTTP DELETE and dropped databases. A command box whose top is out of
+  view is left too (`command-cut-off`); a tall box whose top rule is still on
+  screen is judged whole.
+- File edits are judged by where they write (header path and question, or
+  Codex's destination), never by the file content.
+- The detail panel shows `danger rule <id>`; the log records
+  `reason=dangerous-command danger=<id>`, never the command. New simulation
+  `auto-yes-leaves-dangerous-commands`.
+
 ## [0.82.0] - 2026-12-08
 
 ### Changed

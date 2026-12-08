@@ -57,6 +57,7 @@ TALKATIVE = {
     # Auto-yes switched on by the operator answers one exact permission menu.
     "auto-yes-answers-once": [(simulate.SESSION, "\r")],
     "auto-yes-on-at-start": [(simulate.SESSION, "\r")],
+    "auto-yes-leaves-dangerous-commands": [(simulate.SESSION, "\r")],
     "codex-auto-yes-answers-once": [(simulate.SESSION, "\r")],
     "codex-capacity-recovery": [(simulate.SESSION, "\x1b[200~continue\x1b[201~\r")],
     "codex-transient-recovery": [

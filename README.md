@@ -100,7 +100,10 @@ is reproducible with `scripts/record_demo.py --still`.*
   every other input. Full-window command previews and both background-agent
   footer states are covered. The same switch covers Codex 0.173.0's exact
   one-turn command, edit, terminal-input, network and permission overlays.
-  It approves whatever tool use is asked; it starts on in full-auto (the
+  It approves tool use except [dangerous commands](docs/USAGE.md#dangerous-commands-stay-with-you)
+  (`sudo`, deletes outside the project, force pushes, credentials, publishing,
+  agent settings, ...) and commands cut off above the screen, which stay with
+  you; it starts on in full-auto (the
   background service included) unless `AUTO_YES_AT_START=false`, `y` turns it
   off for the running watcher, and the header always shows it. [Details](docs/USAGE.md#permission-prompts).
 - **Explanations, not surprises** — a detail panel shows the latest decision,
@@ -233,7 +236,7 @@ in [docs/USAGE.md](docs/USAGE.md#the-whip).
 ## Install
 
 ```bash
-pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.82.0'
+pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.83.0'
 agent-while-true --version
 agent-while-true doctor
 ```

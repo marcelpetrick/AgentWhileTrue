@@ -192,6 +192,11 @@ class Recognition:
     approval_layout: str = ""
     #: The refused box's text-free row structure (``approval_shape``), or empty.
     approval_shape: str = ""
+    #: The danger rule an otherwise exact permission box matched (``privilege``,
+    #: ``git-force-push``, ``command-cut-off``, ...), or empty. Such a box is
+    #: never an ``approval_prompt``: it is left to the operator. A rule id,
+    #: never the command text.
+    approval_danger: str = ""
     #: Fingerprint of an exact tested model-switch dialog whose cursor sits on
     #: the switch, with "Keep current model" as its next item. Only that item
     #: may be chosen; empty for every other screen.

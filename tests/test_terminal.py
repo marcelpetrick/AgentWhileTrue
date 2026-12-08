@@ -115,7 +115,10 @@ def test_blank_padding_below_the_content_does_not_hide_it() -> None:
     assert lines == screens.CLAUDE_APPROVAL_LIVE_2_1_283
     recognition = providers.CLAUDE.recognise(lines, now=datetime.now(UTC))
     assert recognition.state is SessionState.APPROVAL_PENDING
-    assert recognition.approval_prompt
+    # The box is seen whole; it writes Claude's own settings, so the danger
+    # veto, not a missed screen, leaves it to the operator.
+    assert recognition.approval_layout == ""
+    assert recognition.approval_danger == "agent-settings"
 
 
 def test_missing_qdbus_reports_unavailable_rather_than_crashing() -> None:

@@ -41,35 +41,19 @@ def test_the_live_yes_no_prompt_is_the_exact_tested_shape() -> None:
     "screen",
     [
         screens.CLAUDE_APPROVAL_DONT_ASK_AGAIN,
-        screens.CLAUDE_APPROVAL_OVERWRITE_LIVE,
         screens.CLAUDE_APPROVAL_CREATE_LIVE,
         screens.CLAUDE_APPROVAL_FOUR_OPTIONS_2_1_296,
-        screens.CLAUDE_APPROVAL_RULE_OVERRIDE_2_1_296,
-        screens.CLAUDE_APPROVAL_CLASSIFIER_2_1_300,
         screens.CLAUDE_APPROVAL_TALL_BOX_2_1_329,
-        screens.CLAUDE_APPROVAL_TALL_BOX_NO_RULE_2_1_329,
-        screens.CLAUDE_APPROVAL_SCROLL_HINT_2_1_332,
-        screens.CLAUDE_APPROVAL_SCROLL_HINT_BELOW_FOOTER_2_1_332,
-        screens.CLAUDE_APPROVAL_NO_RULE_MATCH_2_1_332,
         screens.CLAUDE_APPROVAL_REPORT_HINT_2_1_336,
-        screens.CLAUDE_APPROVAL_ADD_DIR_2_1_337,
         screens.CLAUDE_APPROVAL_SUBAGENT_QUEUE_2_1_339,
         screens.CLAUDE_APPROVAL_REPORT_IN_FOOTER_2_1_339,
     ],
     ids=[
         "dont-ask-again",
-        "overwrite-file",
         "create-file",
         "four-options",
-        "rule-override",
-        "auto-mode-classifier",
         "tall-box-2.1.329",
-        "tall-box-rule-scrolled-away-2.1.329",
-        "scroll-hint-above-footer-2.1.332",
-        "scroll-hint-below-footer-2.1.332",
-        "no-rule-match-2.1.332",
         "report-unwanted-prompt-hint-2.1.336",
-        "read-block-add-dir-2.1.337",
         "subagent-queue-esc-last-2.1.339",
         "report-hint-in-footer-2.1.339",
     ],
@@ -82,6 +66,70 @@ def test_current_permission_menus_with_the_cursor_on_yes_are_exact(screen: list[
     assert recognition.matched_ids == ("claude/tool-approval",)
     assert recognition.approval_prompt
     assert recognition.approval_fingerprint
+
+
+def _exact_frame(recognition) -> bool:
+    """The box is a tested permission frame, whether or not auto-yes may answer it."""
+    return (
+        recognition.state is SessionState.APPROVAL_PENDING
+        and recognition.approval_layout == ""
+        and (recognition.approval_prompt or recognition.approval_danger == "command-cut-off")
+    )
+
+
+@pytest.mark.parametrize(
+    "screen",
+    [
+        screens.CLAUDE_APPROVAL_CLASSIFIER_2_1_300,
+        screens.CLAUDE_APPROVAL_RULE_OVERRIDE_2_1_296,
+        screens.CLAUDE_APPROVAL_TALL_BOX_NO_RULE_2_1_329,
+        screens.CLAUDE_APPROVAL_SCROLL_HINT_2_1_332,
+        screens.CLAUDE_APPROVAL_SCROLL_HINT_BELOW_FOOTER_2_1_332,
+        screens.CLAUDE_APPROVAL_NO_RULE_MATCH_2_1_332,
+        screens.CLAUDE_APPROVAL_ADD_DIR_2_1_337,
+    ],
+    ids=[
+        "auto-mode-classifier",
+        "rule-override",
+        "tall-box-rule-scrolled-away-2.1.329",
+        "scroll-hint-above-footer-2.1.332",
+        "scroll-hint-below-footer-2.1.332",
+        "no-rule-match-2.1.332",
+        "read-block-add-dir-2.1.337",
+    ],
+)
+def test_a_command_running_off_the_top_of_the_screen_is_left_to_the_operator(
+    screen: list[str],
+) -> None:
+    """The box is recognized, but its hidden command cannot be shown harmless."""
+    recognition = _recognise(screen)
+
+    assert _exact_frame(recognition)
+    assert recognition.approval_danger == "command-cut-off"
+    assert not recognition.approval_prompt
+    assert not recognition.approval_fingerprint
+
+
+def test_writing_the_agents_own_settings_is_left_to_the_operator() -> None:
+    recognition = _recognise(screens.CLAUDE_APPROVAL_OVERWRITE_LIVE)
+
+    assert recognition.state is SessionState.APPROVAL_PENDING
+    assert recognition.approval_layout == ""
+    assert recognition.approval_danger == "agent-settings"
+    assert not recognition.approval_prompt
+
+
+def test_a_tall_box_whose_top_rule_is_on_screen_is_judged_whole() -> None:
+    """The rule is more than 40 rows up, yet the whole command is visible."""
+    recognition = _recognise(screens.CLAUDE_APPROVAL_TALL_BOX_2_1_329)
+
+    assert recognition.approval_prompt
+    assert recognition.approval_danger == ""
+    hidden = [
+        line.replace("command preview row 0", "sudo rm -rf /")
+        for line in screens.CLAUDE_APPROVAL_TALL_BOX_2_1_329
+    ]
+    assert _recognise(hidden).approval_danger == "privilege"
 
 
 def test_a_full_window_preview_binds_its_visible_rows() -> None:
@@ -108,6 +156,7 @@ def test_unrecognised_full_window_permission_explanation_fails_closed() -> None:
 
     assert recognition.state is SessionState.APPROVAL_PENDING
     assert not recognition.approval_prompt
+    assert recognition.approval_layout == "explanation"
 
 
 @pytest.mark.parametrize(
@@ -135,6 +184,10 @@ def test_claude_2_1_329_explanation_families_are_accepted_below_the_dashed_rule(
     """Claude composes these explanations at run time from a few fixed templates."""
     rows = textwrap.wrap(explanation, 100)
     screen = [
+        # The box's top rule and header, more than 40 rows above the question:
+        # the explanation is checked below the dashed rule and the command is
+        # visible whole, so auto-yes may answer it.
+        *screens.CLAUDE_APPROVAL_TALL_BOX_2_1_329[:4],
         *screens.CLAUDE_APPROVAL_TALL_BOX_NO_RULE_2_1_329[:65],
         *[f" │ {row}" for row in rows],
         *screens.CLAUDE_APPROVAL_TALL_BOX_NO_RULE_2_1_329[-6:],
@@ -167,7 +220,7 @@ def test_the_unanalyzable_command_clause_is_accepted_below_the_dashed_rule(reaso
         *screens.CLAUDE_APPROVAL_TALL_BOX_NO_RULE_2_1_329[-6:],
     ]
 
-    assert _recognise(screen).approval_prompt
+    assert _exact_frame(_recognise(screen))
 
 
 @pytest.mark.parametrize(
@@ -187,7 +240,7 @@ def test_the_unanalyzable_clause_never_carries_extra_prose(explanation: str) -> 
         *screens.CLAUDE_APPROVAL_TALL_BOX_NO_RULE_2_1_329[-6:],
     ]
 
-    assert not _recognise(screen).approval_prompt
+    assert _recognise(screen).approval_layout in {"explanation", "box-top"}
 
 
 @pytest.mark.parametrize(
@@ -276,8 +329,13 @@ def test_a_scrolled_box_never_takes_a_preview_rule_for_its_top() -> None:
 
 
 def test_a_changed_scroll_count_is_a_changed_box() -> None:
-    first = _recognise(screens.CLAUDE_APPROVAL_SCROLL_HINT_2_1_332).approval_fingerprint
-    screen = list(screens.CLAUDE_APPROVAL_SCROLL_HINT_2_1_332)
+    """A tall file-edit box is judged by its target, so it keeps a fingerprint."""
+    tall_file = [
+        line.replace("Do you want to proceed?", "Do you want to create notes.md?")
+        for line in screens.CLAUDE_APPROVAL_SCROLL_HINT_2_1_332
+    ]
+    first = _recognise(tall_file).approval_fingerprint
+    screen = list(tall_file)
     screen[-2] = " ↑ 40 more lines "
 
     assert _recognise(screen).approval_fingerprint not in ("", first)
@@ -398,7 +456,7 @@ def test_known_footer_hints_are_accepted_in_any_order(footer: str) -> None:
     """The hints' order carries no meaning: Enter on the menu does the same."""
     screen = [*screens.CLAUDE_APPROVAL_BACKGROUND_AGENTS_2_1_292[:-1], footer]
 
-    assert _recognise(screen).approval_prompt
+    assert _exact_frame(_recognise(screen))
 
 
 @pytest.mark.parametrize(

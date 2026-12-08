@@ -200,6 +200,8 @@ class SupervisedSession:
     approval_layout: str = ""
     #: That box's text-free row structure, logged with the layout; metadata only.
     approval_shape: str = ""
+    #: The danger rule that leaves an otherwise exact box to the operator.
+    approval_danger: str = ""
     #: The last permission box auto-yes answered. The same box is answered
     #: once until a scan sees it gone: a second Enter while Claude redraws
     #: would land in whatever comes next. Only when the identical box is still
@@ -931,6 +933,7 @@ class Supervisor:
         session.approval_fingerprint = recognition.approval_fingerprint if recognition else ""
         session.approval_layout = recognition.approval_layout if recognition else ""
         session.approval_shape = recognition.approval_shape if recognition else ""
+        session.approval_danger = recognition.approval_danger if recognition else ""
         # The answered box is forgotten only once a real read shows no
         # permission prompt; a failed read or a redraw in progress is not that.
         if (
@@ -1435,6 +1438,7 @@ class Supervisor:
                 input_control,
                 reason,
                 session.approval_layout,
+                session.approval_danger,
             )
             session.approval_status = reason
             if not pending and not session.approval_context:
@@ -1460,6 +1464,8 @@ class Supervisor:
                         "shape": session.approval_shape or "-",
                     }
                     if reason == "unsupported-permission-layout"
+                    else {"danger": session.approval_danger}
+                    if reason == "dangerous-command"
                     else {}
                 ),
             )
@@ -1469,6 +1475,8 @@ class Supervisor:
     ) -> str:
         if session.observed_state != "APPROVAL_PENDING":
             return "no-pending-approval"
+        if session.approval_danger:
+            return "dangerous-command"
         if not session.approval_exact:
             return "unsupported-permission-layout"
         if session.matched_ids != (f"{session.provider_name}/tool-approval",):

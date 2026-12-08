@@ -54,6 +54,7 @@ _REASONS = {
     "auto-yes-off": "Press y in full-auto to allow exact one-time permissions",
     "no-input-control": "Another watcher owns input control",
     "unsupported-permission-layout": "Unrecognized permission layout; answer in its tab",
+    "dangerous-command": "Dangerous or partly hidden command; answer it in its tab",
     "conflicting-permission-context": "Conflicting prompt context; answer in its tab",
     "dashboard-paused": "Paused: no input is sent",
     "retry-budget-exhausted": "All bounded attempts were used; inspect the agent tab",

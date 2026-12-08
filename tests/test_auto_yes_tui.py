@@ -76,7 +76,7 @@ def test_the_toggle_line_says_what_auto_yes_will_do() -> None:
     auto, observe = Config(mode=Mode.AUTO), Config(mode=Mode.OBSERVE)
 
     assert "auto-yes on permission prompts: OFF" in toggles_line([], auto, auto_yes=False)
-    assert "ON - approves any tool use asked" in toggles_line([], auto, auto_yes=True)
+    assert "ON - approves all but dangerous" in toggles_line([], auto, auto_yes=True)
     assert "ON, inert: observe mode sends nothing" in toggles_line([], observe, auto_yes=True)
     ask = Config(mode=Mode.ASK)
     assert "ON, inert: ask mode confirms each action" in toggles_line([], ask, auto_yes=True)
@@ -126,7 +126,7 @@ def test_pressing_y_answers_the_waiting_prompt(tmp_path: Path, monkeypatch) -> N
     log = (tmp_path / "agent-while-true.log").read_text(encoding="utf-8")
     assert "auto_yes_toggled enabled=true" in log.lower()
     assert "approval_sent" in log
-    assert "ON - approves any tool use asked" in output
+    assert "ON - approves all but dangerous" in output
 
 
 def test_a_prompt_that_stays_gets_one_more_enter_then_waits(tmp_path: Path, monkeypatch) -> None:
@@ -316,7 +316,7 @@ def test_shift_a_starts_full_auto_with_auto_yes_on(tmp_path: Path) -> None:
     dashboard.read_until(
         lambda text: (
             "[A] auto-resume on limit: ON (Claude + Codex)" in text[start:]
-            and "auto-yes on permission prompts: ON - approves any tool use asked" in text[start:]
+            and "auto-yes on permission prompts: ON - approves all but dangerous" in text[start:]
         )
     )
     assert dashboard.quit() == 0

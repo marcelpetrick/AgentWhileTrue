@@ -25,6 +25,7 @@ from datetime import datetime
 from itertools import groupby
 from typing import Final
 
+from agent_while_true.danger import command_danger, path_danger
 from agent_while_true.logging_setup import fingerprint
 from agent_while_true.providers.base import (
     DEFAULT_LIVE_LINES,
@@ -385,6 +386,7 @@ class ClaudeAdapter(ProviderAdapter):
             ):
                 result = candidate
         block, layout = _approval_frame(lines)
+        danger = approval_danger(lines, block) if block is not None else ""
         composer_empty = _composer_empty(lines)
         headline = _limit_composer_headline(lines, result, composer_empty=composer_empty)
         if headline is not None and block is None:
@@ -401,9 +403,10 @@ class ClaudeAdapter(ProviderAdapter):
             active_evidence=_working(lines, result),
             background_agents=panel_start != end
             or any(_STOP_AGENTS_HINT.search(line) for line in lines[max(0, end - 8) : end]),
-            approval_prompt=block is not None,
-            approval_fingerprint=fingerprint(block) if block is not None else "",
+            approval_prompt=block is not None and not danger,
+            approval_fingerprint=fingerprint(block) if block is not None and not danger else "",
             approval_layout="" if block is not None else layout,
+            approval_danger=danger,
             approval_shape=(
                 approval_shape(lines)
                 if block is None and result.state is SessionState.APPROVAL_PENDING
@@ -824,6 +827,42 @@ def _approval_frame(lines: list[str]) -> tuple[list[str] | None, str]:
             # changed command cannot inherit an approval from the prior scan.
             return lines[max(0, top - APPROVAL_BOX_ROWS) : end], "exact"
     return None, "box-top"
+
+
+#: A file-edit box: its preview is the file's content, not a command.
+_FILE_QUESTION = re.compile(
+    r"^\s*Do you want to (?:make this edit to|create|overwrite) \S", re.IGNORECASE
+)
+
+
+def approval_danger(lines: list[str], block: list[str]) -> str:
+    """The danger rule an exact permission box matches, or empty.
+
+    A file-edit box is judged by where it writes: its header rows above the
+    preview and its question, never the file content, which is code that may
+    mention anything. Every other box - a shell command, a directory, an
+    unknown kind - is judged on all its rows from the box's top rule, wherever
+    that rule is on the screen. Without a visible top rule, or with Claude's
+    "more lines" hint, the command may continue out of view: it is
+    ``command-cut-off`` even if the visible part is harmless.
+    """
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    question = next(row for row in range(end - 1, -1, -1) if _APPROVAL_QUESTION.match(lines[row]))
+    top = next((row for row in range(question - 1, -1, -1) if _RULE_ROW.match(lines[row])), None)
+    if top is None or any(_SCROLL_HINT.match(line) for line in block):
+        # The box top is out of view: a file box still has its question, a
+        # command may continue above the screen.
+        if _FILE_QUESTION.match(lines[question]):
+            return path_danger([lines[question]])
+        return command_danger(block, cut_off=True)
+    if _FILE_QUESTION.match(lines[question]):
+        preview = next(
+            (row for row in range(top + 1, question) if _DASHED_ROW.match(lines[row])), question
+        )
+        return path_danger([*lines[top:preview], lines[question]])
+    return command_danger(lines[top:end])
 
 
 def _approval_block(lines: list[str]) -> list[str] | None:

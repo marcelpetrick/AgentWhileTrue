@@ -5,7 +5,7 @@
 """Offline PTY driver for permission diagnostics.
 
 Invoked by Dashboard(driver=...) with its temporary-home argument and optional
-``conflict`` case argument. Fake terminal,
+``conflict`` or ``danger`` case argument. Fake terminal,
 process and quota inputs exercise the real observe dashboard; output is its UI.
 No host terminal, credentials or provider settings are read, and no input is sent.
 """
@@ -26,6 +26,11 @@ def main() -> int:
     if len(sys.argv) > 2 and sys.argv[2] == "conflict":
         screen = list(screens.CLAUDE_APPROVAL_YES_NO)
         screen.insert(2, "Switch to another model")
+    if len(sys.argv) > 2 and sys.argv[2] == "danger":
+        screen = [
+            line.replace("head -30", "head -30; git push --force")
+            for line in screens.CLAUDE_APPROVAL_YES_NO
+        ]
     info = kit.inspector.add_claude(4101)
     ref = kit.terminal.add(
         "/Sessions/1",

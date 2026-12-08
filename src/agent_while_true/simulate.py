@@ -178,8 +178,13 @@ APPROVAL_SCREEN = [
 ]
 #: Claude Code 2.1.300's full-window auto-mode classifier prompt. The top rule
 #: has scrolled away; the dashed separator and exact permission reason remain.
+#: The top of a tall Bash permission box: its solid rule and header. More than
+#: 40 rows above the question, so the explanation below the dashed rule is
+#: checked, while the whole command stays visible for the danger veto.
+TALL_BOX_TOP = ["─" * 80, " Bash command", " Run shell command", "╌" * 80]
 CURRENT_APPROVAL_SCREEN = [
-    *[f"   │ command preview row {number}" for number in range(30)],
+    *TALL_BOX_TOP,
+    *[f"   │ command preview row {number}" for number in range(45)],
     "╌" * 80,
     " Auto mode classifier requires confirmation for this command.",
     " Contains brace with quote character (expansion obfuscation)",
@@ -194,7 +199,8 @@ CURRENT_APPROVAL_SCREEN = [
 #: 2.1.332 explains it with a read-block reason plus its fixed clause for a
 #: command the shell parser cannot analyze (template text from its binary).
 UNANALYZABLE_APPROVAL_SCREEN = [
-    *[f"   │ heredoc preview row {number}" for number in range(30)],
+    *TALL_BOX_TOP,
+    *[f"   │ heredoc preview row {number}" for number in range(45)],
     "╌" * 80,
     " │ python3 runs code from stdin, which cannot be checked against the read block; under the",
     " │ read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser",
@@ -207,9 +213,13 @@ UNANALYZABLE_APPROVAL_SCREEN = [
     " Esc to cancel · Tab to amend",
 ]
 #: A box taller than the window: Claude Code 2.1.332 writes its bare scroll
-#: hint into the blank row between the last item and the footer.
+#: hint into the blank row between the last item and the footer. A file being
+#: created: judged by its target, so the hidden rows are file content.
 SCROLL_HINT_APPROVAL_SCREEN = [
-    *UNANALYZABLE_APPROVAL_SCREEN[:-2],
+    *(
+        line.replace("Do you want to proceed?", "Do you want to create notes.md?")
+        for line in UNANALYZABLE_APPROVAL_SCREEN[4:-2]
+    ),
     " ↑ 39 more lines ",
     UNANALYZABLE_APPROVAL_SCREEN[-1],
 ]
@@ -1478,6 +1488,37 @@ def scenario_approval_context_conflict(directory: Path) -> Result:
     )
 
 
+def scenario_auto_yes_leaves_dangerous_commands(directory: Path) -> Result:
+    force_push = [
+        line.replace("command preview row 3", "git push --force origin main")
+        for line in CURRENT_APPROVAL_SCREEN
+    ]
+    world = _world(directory, screen=force_push)
+    world.approve("a force push in an otherwise exact box")
+    session = next(iter(world.supervisor.sessions.values()))
+    world.supervisor.report_approval_status(auto_yes=True, paused=False, input_control=True)
+    vetoed = session.approval_status == "dangerous-command"
+    danger = session.approval_danger
+    # Without its top rule the command may continue above the screen.
+    world.screen(CURRENT_APPROVAL_SCREEN[len(TALL_BOX_TOP) :])
+    world.approve("the box's top rule is out of view; the command is cut off")
+    cut_off = session.approval_danger
+    world.screen(CURRENT_APPROVAL_SCREEN)
+    world.approve("the same box with a harmless, fully visible command")
+    return _result(
+        "auto-yes-leaves-dangerous-commands",
+        "Auto-yes is on; Claude asks for a force push, then for a cut-off command.",
+        "dangerous and partly hidden commands are left to the operator; a harmless one is answered",
+        world,
+        passed=vetoed
+        and danger == "git-force-push"
+        and cut_off == "command-cut-off"
+        and world.steps[0].sent == 0
+        and world.steps[1].sent == 0
+        and world.terminal.sent == [(SESSION, "\r")],
+    )
+
+
 def scenario_run_activity(directory: Path) -> Result:
     world = _world(directory, screen=APPROVAL_SCREEN)
     world.approve("initial permission answer")
@@ -1751,6 +1792,7 @@ SCENARIOS: dict[str, ScenarioFn] = {
     "human-only-policy": scenario_human_only_policy,
     "auto-yes-answers-once": scenario_auto_yes_answers_once,
     "auto-yes-on-at-start": scenario_auto_yes_on_at_start,
+    "auto-yes-leaves-dangerous-commands": scenario_auto_yes_leaves_dangerous_commands,
     "codex-auto-yes-answers-once": scenario_codex_auto_yes_answers_once,
     "auto-yes-resends-once": scenario_auto_yes_resends_once,
 }

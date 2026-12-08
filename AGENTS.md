@@ -124,7 +124,15 @@ when recognizer behavior changes.
   preview scrolls away the box's top rule, require the dashed separator plus
   an explanation built only from Claude's observed explanation templates
   (border glyphs stripped) and fingerprint the visible preview
-  too. Never select a "Yes, and ..." item: those change provider settings or
+  too. Before Enter, and again on the pre-send re-read, a danger veto
+  (`danger.py`, maintainer request 2026-12-08) leaves the box to the operator:
+  privilege escalation, deletes outside the project, force pushes and other
+  history rewrites, downloads into a shell, disk/power/kill commands, system
+  files and permissions, credentials, the agents' own settings, publishing,
+  merges, HTTP DELETE, dropped databases, and any command box whose top is out
+  of view. File edits are judged by their target path only. The veto logs a
+  rule id, never the command, and never makes an unknown layout answerable.
+  Never select a "Yes, and ..." item: those change provider settings or
   session modes. For Codex, require one of the complete 0.173.0 command,
   patch, terminal-input, one-time-network or turn-permission menus, its exact
   title and footer, the cursor on the exact one-turn item 1, every consecutive

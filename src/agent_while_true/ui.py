@@ -441,6 +441,8 @@ def session_details(
         if session.approval_exact and session.approval_stuck
         else "exact permission menu; auto-yes may answer it"
         if session.approval_exact
+        else f"danger rule {session.approval_danger}; answer it in its tab"
+        if session.approval_danger
         else "permission prompt of an untested shape; answer it in its tab"
     )
     return [
@@ -808,7 +810,8 @@ def render_status(
                         "w       crack the whip: one reminder to every Claude/Codex tab; busy "
                         "tabs get it once their input box is free; five cracks a minute",
                         "y       toggle auto-yes: answer the selected one-turn item on exact "
-                        "Claude/Codex prompts; approves tool use; on in full auto, not saved",
+                        "Claude/Codex prompts; approves tool use except dangerous or "
+                        "cut-off commands; on in full auto, not saved",
                         "j / k   scroll down/up; g / G jump to top/end",
                         "h / ?   close this help",
                         "q       quit cleanly",
@@ -840,7 +843,7 @@ def toggles_line(sessions: Sequence[SupervisedSession], config: Config, *, auto_
     if not auto_yes:
         yes = "OFF"
     elif config.mode is Mode.AUTO:
-        yes = "ON - approves any tool use asked"
+        yes = "ON - approves all but dangerous"
     elif config.mode is Mode.ASK:
         yes = "ON, inert: ask mode confirms each action"
     else:

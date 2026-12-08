@@ -21,6 +21,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Final
 
+from agent_while_true.danger import command_danger, path_danger
 from agent_while_true.logging_setup import fingerprint
 from agent_while_true.providers.base import (
     ActionKind,
@@ -477,12 +478,21 @@ class CodexAdapter(ProviderAdapter):
         block = _approval_block(original_lines)
         if block is not None:
             result = super().recognise(block, now=now, live_lines=len(block))
+            # The edit menu shows where it writes, never a command; every other
+            # menu is judged on its whole box, which always holds the full
+            # command (a clipped one is no exact block).
+            danger = (
+                path_danger(block)
+                if _joined_rows(block[:2]).startswith("Would you like to make the following edits?")
+                else command_danger(block)
+            )
             return replace(
                 result,
                 input_ready=False,
                 composer_empty=False,
-                approval_prompt=True,
-                approval_fingerprint=fingerprint(block),
+                approval_prompt=not danger,
+                approval_fingerprint="" if danger else fingerprint(block),
+                approval_danger=danger,
             )
         end = len(lines)
         while end and not lines[end - 1].strip():

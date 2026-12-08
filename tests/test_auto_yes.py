@@ -77,7 +77,12 @@ def test_ask_mode_never_answers_without_its_confirmation(tmp_path: Path) -> None
 @pytest.mark.parametrize(
     "screen",
     [
-        screens.CLAUDE_APPROVAL_OVERWRITE_LIVE,
+        [
+            line.replace(".claude/settings.local.json", "config/app.json").replace(
+                "settings.local.json", "app.json"
+            )
+            for line in screens.CLAUDE_APPROVAL_OVERWRITE_LIVE
+        ],
         screens.CLAUDE_APPROVAL_CREATE_LIVE,
         screens.CLAUDE_APPROVAL_DONT_ASK_AGAIN,
     ],
@@ -143,11 +148,34 @@ def test_a_different_command_since_the_scan_is_refused(tmp_path: Path) -> None:
     kit.supervisor.tick()
     kit.terminal.set_screen(
         CLAUDE,
-        [line.replace("head -30", "rm -rf ~") for line in screens.CLAUDE_APPROVAL_YES_NO],
+        [line.replace("head -30", "head -40") for line in screens.CLAUDE_APPROVAL_YES_NO],
     )
 
     assert kit.supervisor.approve_pending() == {key: "prompt-changed"}
     assert kit.sent == []
+
+
+def test_a_command_turned_dangerous_since_the_scan_gets_no_enter(tmp_path: Path) -> None:
+    """The danger veto is re-run on the pre-send read, not cached from the scan."""
+    kit, key = _kit(tmp_path, screens.CLAUDE_APPROVAL_YES_NO)
+    kit.supervisor.tick()
+    kit.terminal.set_screen(
+        CLAUDE,
+        [line.replace("head -30", "rm -rf ~") for line in screens.CLAUDE_APPROVAL_YES_NO],
+    )
+
+    assert kit.supervisor.approve_pending() == {key: "no-exact-approval-prompt"}
+    assert kit.sent == []
+    kit.supervisor.tick()
+    kit.supervisor.report_approval_status(auto_yes=True, paused=False, input_control=True)
+    session = kit.supervisor.sessions[key]
+    assert session.approval_danger == "delete-outside"
+    assert session.approval_status == "dangerous-command"
+    assert kit.supervisor.approve_pending() == {}
+    assert kit.sent == []
+    log = (tmp_path / "agent-while-true.log").read_text()
+    assert "reason=dangerous-command danger=delete-outside" in log
+    assert "rm -rf" not in log
 
 
 def test_a_menu_changed_since_the_scan_is_refused(tmp_path: Path) -> None:
@@ -395,7 +423,7 @@ def test_the_retry_meets_a_changed_command_with_a_refusal(tmp_path: Path) -> Non
     kit.supervisor.tick()
     kit.terminal.set_screen(
         CLAUDE,
-        [line.replace("head -30", "rm -rf ~") for line in screens.CLAUDE_APPROVAL_YES_NO],
+        [line.replace("head -30", "head -40") for line in screens.CLAUDE_APPROVAL_YES_NO],
     )
 
     assert kit.supervisor.approve_pending() == {key: "prompt-changed"}

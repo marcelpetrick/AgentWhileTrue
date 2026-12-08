@@ -15,7 +15,7 @@ sections as a reference rather than reading the whole manual in order.
 | --- | --- | --- |
 | First launch | `doctor`, `quota`, then `run --observe --all` | Intended agents selected; missing quota stays unknown. |
 | Ready for continuation | Press `A` | Full-auto, input control and intended sessions. |
-| Want tool requests answered | Press `y` separately | Exact one-time permissions only; you accept the requested tool use. |
+| Want tool requests answered | Press `y` separately | Exact one-time permissions only; dangerous or cut-off commands stay with you. |
 | Something is waiting | Press `d`; read `logs -n 20` | Reason and freshness, not just a reset countdown. |
 | Need to stop input | Press `s` to suspend, or return to observe with `A` | Paused/observe indicator. |
 | About to hibernate | Press `p` | Every agent tab is told to stop; menus are skipped. |
@@ -197,7 +197,7 @@ observe mode.
 
 The header shows both automation switches side by side with their keys:
 `[A] auto-resume on limit: OFF | ASK each | ON (Claude) | ON (Claude + Codex)`
-and `[y] auto-yes on permission prompts: OFF | ON - approves any tool use asked |
+and `[y] auto-yes on permission prompts: OFF | ON - approves all but dangerous |
 ON, inert: ...` (inert outside full-auto, with the reason), followed by the
 number of sessions waiting for approval.
 
@@ -896,6 +896,38 @@ like any other input:
 - nothing is persisted, and the log records `approval_sent` or
   `approval_refused` with identifiers, a box fingerprint and a reason - never
   the command.
+
+#### Dangerous commands stay with you
+
+Before it presses Enter, auto-yes checks the box against a list of danger
+rules. A match leaves the box to you: the detail panel says
+`danger rule <id>; answer it in its tab`, and the log records
+`approval_status reason=dangerous-command danger=<id>`, never the command.
+The check runs again on the read just before the keypress, so a command that
+changes into a dangerous one in between gets no Enter.
+
+| Rule | Catches, for example |
+| --- | --- |
+| `privilege` | `sudo`, `doas`, `pkexec`, `su -` |
+| `delete-outside` | `rm -r` of `/…`, `~`, `$HOME` or `..` (not `/tmp` or relative paths), `find / … -delete`, `shred` |
+| `git-force-push` / `git-remote-delete` | `push --force`, `-f`, `+branch`, `push --delete`, `push origin :branch` |
+| `git-history-rewrite` / `git-discard-work` | `filter-repo`, `filter-branch`, `reset --hard`, `clean -f`, `stash drop`, `branch -D` |
+| `download-to-shell` | `curl … \| sh`, `bash <(curl …)`, `wget … \| python3` |
+| `disk` / `system-power` / `kill-all` / `fork-bomb` | `mkfs`, `dd of=/dev/…`, `reboot`, `systemctl poweroff`, `kill -9 -1`, `killall` |
+| `system-permissions` / `system-files` | `chmod -R` or `chown` outside the project, `chmod 777`, writes to `/etc`, `/usr`, `/boot` … |
+| `credentials` | `~/.ssh`, `id_ed25519`, `.env` (not `.env.example`), `.aws`, `.netrc`, `.npmrc`, `secrets.json` |
+| `agent-settings` | Claude's or Codex's own settings: `.claude*/settings*`, `.codex*/config`, `.claude.json` |
+| `publish` / `shared-service` / `http-delete` | `npm publish`, `twine upload`, `docker push`, `gh pr merge`, `glab mr merge`, `gh release create`, `-X DELETE` |
+| `database-drop` | `DROP TABLE`, `DROP DATABASE`, `TRUNCATE TABLE` |
+| `command-cut-off` | a command box whose top is out of view (no top rule on screen, or Claude's "↑ N more lines" hint) |
+
+A file edit ("Do you want to create/overwrite/make this edit to …?", or
+Codex's edit overlay) is judged only by where it writes, its header path and
+question, using the `credentials`, `agent-settings` and system-folder rules:
+the file's content is code and may mention anything. Every other box is
+judged on all its visible rows. The rules are deliberately broad; a false
+alarm costs one Enter in the tab. They only ever hold a box back, and they
+never make an unknown layout answerable.
 
 For commands you approve every time, an allow rule in Claude Code's own
 settings (`/permissions`) is narrower and matches the real command rather than
