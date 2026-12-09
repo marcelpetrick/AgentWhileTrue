@@ -13,6 +13,13 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.5] - 2026-12-09
+
+### Fixed
+
+- USAGE no longer renders half of the permission-prompt sentence as a stray
+  list item; archived reports label their code fences and carry a heading.
+
 ## [0.83.4] - 2026-12-09
 
 ### Changed

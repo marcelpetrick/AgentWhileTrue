@@ -781,8 +781,8 @@ it does not certify every permission menu in a newer provider binary.
 
 When Claude Code asks for permission - "Do you want to proceed?" under a tool
 header such as *Bash command*, or "Do you want to overwrite
-settings.local.json?" / "Do you want to create notes.py?" under a file preview
-- the session shows `APPROVAL_PENDING`. The detail panel (`d`) says whether
+settings.local.json?" / "Do you want to create notes.py?" under a file
+preview - the session shows `APPROVAL_PENDING`. The detail panel (`d`) says whether
 the prompt is an exact tested permission menu, at the bottom of the screen:
 
 ```text
