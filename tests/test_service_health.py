@@ -116,12 +116,13 @@ class _Response(io.BytesIO):
 
 def test_client_uses_gzip_and_etag_conditional_requests() -> None:
     document = _summary(_component("01KMP3KP5MGE23B80K1EK4S8PV", "Codex API", "operational"))
+    not_modified = urllib.error.HTTPError("url", 304, "Not Modified", {}, None)
     responses: list[object] = [
         _Response(
             gzip.compress(json.dumps(document).encode()),
             {"Content-Encoding": "gzip", "ETag": 'W/"one"'},
         ),
-        urllib.error.HTTPError("url", 304, "Not Modified", {}, None),
+        not_modified,
     ]
     requests = []
 
@@ -141,6 +142,7 @@ def test_client_uses_gzip_and_etag_conditional_requests() -> None:
     assert cached.checked_at == LATER
     assert requests[0].get_header("Accept-encoding") == "gzip"
     assert requests[1].get_header("If-none-match") == 'W/"one"'
+    assert not_modified.fp.closed  # an HTTP error carries a response body to release
 
 
 def test_client_rejects_oversized_or_unsupported_responses() -> None:

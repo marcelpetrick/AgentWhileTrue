@@ -214,6 +214,7 @@ class StatusPageClient:
                 document = _read_document(response)
                 etag = response.headers.get("ETag")
         except urllib.error.HTTPError as error:
+            error.close()  # the error holds the response body and its socket
             if error.code == 304 and self._cached is not None:
                 return replace(self._cached, checked_at=checked_at)
             return unknown_health(self.provider, "status-unreachable", checked_at)

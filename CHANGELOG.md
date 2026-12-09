@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.1] - 2026-12-09
+
+### Fixed
+
+- The provider status-page poll closes an HTTP error response (including the
+  `304 Not Modified` revalidation) instead of leaving its body and socket to
+  the garbage collector.
+
 ## [0.83.0] - 2026-12-08
 
 ### Added

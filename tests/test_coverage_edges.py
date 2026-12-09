@@ -225,6 +225,8 @@ def test_status_client_rejects_encoding_http_and_url_errors() -> None:
             raise error
 
         assert StatusPageClient("openai", opener=opener).fetch().state is HealthState.UNKNOWN
+        if isinstance(error, urllib.error.HTTPError):
+            assert error.fp.closed
 
 
 def test_status_client_handles_non_success_and_cached_304() -> None:
