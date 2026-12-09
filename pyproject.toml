@@ -59,6 +59,9 @@ testpaths = ["tests"]
 # src-layout: import the package under test without needing an editable install.
 pythonpath = ["src"]
 addopts = "-ra --strict-markers --strict-config"
+# A warning is a defect to fix, not noise: leaked threads, unclosed
+# responses and deprecations fail the suite.
+filterwarnings = ["error"]
 markers = [
     "konsole: requires a live KDE Konsole D-Bus session",
     "e2e: drives the real CLI on a pseudo-terminal (no Konsole, no input sent)",

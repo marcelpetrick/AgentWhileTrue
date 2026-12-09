@@ -4,6 +4,7 @@
 
 """The minimal session-bus client, against an in-process fake bus daemon."""
 
+import contextlib
 import shutil
 import socket
 import struct
@@ -102,6 +103,7 @@ class FakeDaemon:
         self.auth_reply = b"OK 1234\r\n"
         self.calls: list[tuple[str, str, str, list[object]]] = []
         self.connections = 0
+        self.connection: socket.socket | None = None
         self.thread = threading.Thread(target=self._serve, daemon=True)
         self.thread.start()
 
@@ -112,6 +114,7 @@ class FakeDaemon:
             except OSError:
                 return
             self.connections += 1
+            self.connection = connection
             with connection:
                 self._session(connection)
 
@@ -148,7 +151,16 @@ class FakeDaemon:
             return
 
     def close(self) -> None:
+        # Closing a socket does not wake a thread blocked on it, so shut both
+        # down and join: a leaked server thread would make every later
+        # pseudo-terminal fork in this process multi-threaded.
+        for sock in (self.server, self.connection):
+            if sock is not None:
+                with contextlib.suppress(OSError):
+                    sock.shutdown(socket.SHUT_RDWR)
         self.server.close()
+        self.thread.join(timeout=5)
+        assert not self.thread.is_alive()
 
 
 def _standard(incoming: Message, serial: int) -> list[bytes]:

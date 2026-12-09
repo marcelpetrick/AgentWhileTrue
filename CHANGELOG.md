@@ -13,6 +13,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.2] - 2026-12-09
+
+### Fixed
+
+- The fake D-Bus daemon in the tests shuts down and joins its server thread,
+  so later pseudo-terminal tests no longer fork a multi-threaded process.
+- pytest treats every warning as an error, so leaked threads, unclosed
+  responses and deprecations fail the suite.
+
 ## [0.83.1] - 2026-12-09
 
 ### Fixed
