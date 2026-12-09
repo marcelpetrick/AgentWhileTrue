@@ -18,3 +18,5 @@ dist/
 .venv/
 .audit-venv/
 dependency-audit.json
+mutants/
+.mutation-venv/

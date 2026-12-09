@@ -35,6 +35,9 @@ dev = [
     "reuse==6.3.0", "pip-audit==2.10.1",
     "spdx-tools==0.8.5", "cyclonedx-python-lib[validation]==11.14.0",
 ]
+# Mutation testing runs in its own CI workflow (scripts/mutation.sh), not in
+# the local pipeline, so its tool stays out of the pinned dev toolchain.
+mutation = ["mutmut==3.10.0"]
 
 [project.scripts]
 agent-while-true = "agent_while_true.cli:main"
@@ -78,6 +81,16 @@ exclude_lines = [
     "raise NotImplementedError",
     # Structural interfaces have no behaviour of their own to cover.
     "class .*\\(Protocol\\):",
+]
+
+[tool.mutmut]
+# The complete runtime package; scripts/mutation_shards.py splits it by module.
+source_paths = ["src/agent_while_true/"]
+# The tests read these project files (docs, workflows, packaging, scripts).
+also_copy = [
+    "scripts/", "media/", "docs/", "systemd/", ".github/", "LICENSES/", "README.md",
+    "CHANGELOG.md", "AGENTS.md", "LICENSE", "REUSE.toml", "MANIFEST.in", "Dockerfile",
+    ".dockerignore", "localPipeline.sh", "fullAutoMode.sh", "pyproject.toml",
 ]
 
 [tool.ruff]

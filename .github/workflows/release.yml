@@ -25,7 +25,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  mutation:
+    name: Mutation gate
+    uses: ./.github/workflows/mutation.yml
+
   release:
+    needs: mutation
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -57,6 +62,23 @@ jobs:
         env:
           AGENT_WHILE_TRUE_CONTAINER: require
         run: ./localPipeline.sh --noRun
+      - name: Download the mutation result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutation-stats
+          path: artifacts/mutation
+      - name: Record measured coverage and mutation score
+        # The pipeline wrote line and branch coverage; add the gated mutation
+        # score. The README badges read this file from the latest release.
+        run: |
+          python scripts/quality_metrics.py mutation artifacts/mutation/mutmut-cicd-stats.json \
+            --min 80 --out artifacts/quality-metrics.json
+          python - <<'PY'
+          import json
+          metrics = json.load(open("artifacts/quality-metrics.json", encoding="utf-8"))
+          for key in ("line_coverage", "branch_coverage", "mutation_score"):
+              assert key in metrics, key
+          PY
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - name: Set up Docker Buildx
@@ -117,3 +139,4 @@ jobs:
             dist/*.whl
             dist/*.tar.gz
             dist/sbom/*.json
+            artifacts/quality-metrics.json

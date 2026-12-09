@@ -26,7 +26,10 @@ LICENSE = "GPL-3.0-or-later"
 SUPPLIER = "Person: Marcel Petrick"
 REPOSITORY = "https://github.com/marcelpetrick/AgentWhileTrue"
 HEX_256 = re.compile(r"^[0-9a-f]{64}$")
-DEV_EXTRA_MARKER = re.compile(r"^(?P<open>\(*)extra==(?P<quote>['\"])dev(?P=quote)(?P<close>\)*)$")
+# The project's tooling extras: the dev gate and the CI-only mutation tool.
+DEV_EXTRA_MARKER = re.compile(
+    r"^(?P<open>\(*)extra==(?P<quote>['\"])(?:dev|mutation)(?P=quote)(?P<close>\)*)$"
+)
 EXACT_REQUIREMENT = re.compile(
     r"^[A-Za-z0-9][A-Za-z0-9._-]*"
     r"(?:\[[A-Za-z0-9._-]+(?:,[A-Za-z0-9._-]+)*\])?"
@@ -91,7 +94,7 @@ def _metadata(path: Path) -> tuple[Any, int]:
 
 
 def _is_dev_extra_requirement(requirement: str) -> bool:
-    """Accept only a dependency guarded solely by the project's dev extra."""
+    """Accept only a dependency guarded solely by a project tooling extra."""
     package, separator, marker = requirement.partition(";")
     if not separator:
         return False

@@ -19,6 +19,7 @@ PIPELINE = ROOT / "localPipeline.sh"
 QUALITY_WORKFLOW = ROOT / ".github/workflows/quality.yml"
 RELEASE_WORKFLOW = ROOT / ".github/workflows/release.yml"
 SECURITY_WORKFLOW = ROOT / ".github/workflows/security.yml"
+MUTATION_WORKFLOW = ROOT / ".github/workflows/mutation.yml"
 
 
 def test_image_is_a_pinned_non_root_exact_wheel_simulator() -> None:
@@ -145,7 +146,7 @@ def test_quality_uses_only_python_3_14_and_requires_the_image() -> None:
 
 
 def test_every_workflow_uses_python_3_14() -> None:
-    for path in (QUALITY_WORKFLOW, RELEASE_WORKFLOW, SECURITY_WORKFLOW):
+    for path in (QUALITY_WORKFLOW, RELEASE_WORKFLOW, SECURITY_WORKFLOW, MUTATION_WORKFLOW):
         workflow = path.read_text(encoding="utf-8")
         assert 'python-version: "3.14"' in workflow
         assert 'python-version: "3.12"' not in workflow
@@ -167,7 +168,7 @@ def test_release_is_tag_only_multiarch_and_attested() -> None:
 
 
 def test_every_workflow_action_is_pinned_to_a_full_sha() -> None:
-    for path in (QUALITY_WORKFLOW, RELEASE_WORKFLOW, SECURITY_WORKFLOW):
+    for path in (QUALITY_WORKFLOW, RELEASE_WORKFLOW, SECURITY_WORKFLOW, MUTATION_WORKFLOW):
         workflow = path.read_text(encoding="utf-8")
         references = re.findall(r"^\s*(?:-\s*)?uses:\s+\S+@([^\s]+)", workflow, flags=re.MULTILINE)
         assert references

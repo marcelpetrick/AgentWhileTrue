@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: 2026 Marcel Petrick
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Mutation
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+  # The release workflow calls this gate for the tagged commit and publishes
+  # its measured score with the release.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  SHARDS: 8
+
+jobs:
+  shard:
+    name: Shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install mutation tooling
+        run: python -m pip install --disable-pip-version-check '.[dev,mutation]'
+      - name: Run mutation shard
+        run: scripts/mutation.sh --shard ${{ matrix.shard }} --shards "$SHARDS"
+      - name: Upload shard counts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-shard-${{ matrix.shard }}
+          path: artifacts/mutation/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 14
+
+  gate:
+    name: Mutation score >= 80%
+    needs: shard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Download shard counts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-shard-*
+          path: artifacts/mutation
+          merge-multiple: true
+      - name: Merge shards and gate the score
+        run: |
+          python scripts/mutation_shards.py merge artifacts/mutation/shard-*.json \
+            --shards "$SHARDS" --out artifacts/mutation/mutmut-cicd-stats.json
+          python scripts/quality_metrics.py mutation artifacts/mutation/mutmut-cicd-stats.json \
+            --min 80 --out artifacts/mutation/quality-metrics.json
+      - name: Upload mutation result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-stats
+          path: artifacts/mutation/mutmut-cicd-stats.json
+          if-no-files-found: error
+          retention-days: 90

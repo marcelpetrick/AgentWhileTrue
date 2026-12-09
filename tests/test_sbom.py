@@ -116,6 +116,7 @@ def test_rejects_uninventoried_runtime_dependency(tmp_path: Path) -> None:
         "not a valid requirement; extra == 'dev'",
         "foo; python_version >= '3.12' or extra == 'dev'",
         "foo; extra != 'dev'",
+        "foo==1.0; extra == 'docs'",
     ],
 )
 def test_rejects_nonexclusive_extra_markers(tmp_path: Path, requirement: str) -> None:
@@ -130,6 +131,7 @@ def test_accepts_parenthesized_dev_only_marker(tmp_path: Path) -> None:
         requirements=(
             'pytest==9.1.1; ((extra == "dev"))',
             'cyclonedx-python-lib[validation]==11.12.0; extra == "dev"',
+            'mutmut==3.10.0; extra == "mutation"',
         ),
     )
     assert sbom.inspect_artifacts(wheel, sdist)["version"] == "1.2.3"

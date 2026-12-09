@@ -82,11 +82,25 @@ The pipeline calls these; each also runs on its own from the repository root.
   coverage separately on the exact ratio from pytest-cov's JSON report;
   `python3 scripts/quality_metrics.py mutation mutants/mutmut-cicd-stats.json
   --min 80 --out artifacts/quality-metrics.json` gates the mutation score,
-  counting only killed mutants as detected. Each prints the measured numbers,
+  counting only killed mutants as detected (see
+  [Mutation testing](#mutation-testing)). Each prints the measured numbers,
   exits 1 below its gate and 2 on a missing, malformed or interrupted report,
   and only on success merges its values, rounded down to two decimals, into
   the metrics file the README badges read. Reads and writes only the named
   files.
+- `scripts/mutation.sh [--shard I --shards N] [--max-children K]` runs mutmut
+  (the pinned `mutation` extra) over the modules of one shard, or the whole
+  package by default, in a freshly recreated, git-ignored `mutants/` copy. It
+  writes `artifacts/mutation/shard-<I>.json`; a whole-package run also merges
+  and gates the score at 80% into `artifacts/quality-metrics.json`. Needs no
+  network and never touches anything outside the checkout.
+- `python3 scripts/mutation_shards.py plan|count|merge` assigns every module
+  to exactly one shard by source size (`plan --shard I --shards N` prints its
+  mutmut name globs), counts one shard's verdicts from mutmut's `.meta` result
+  files (`count ... --mutants mutants --out F`, failing on a missing result),
+  and sums all shards into mutmut's CI stats format (`merge F... --shards N
+  --out F`, refusing a missing, duplicate or foreign shard). Reads `src/` and
+  the named files; writes only `--out`.
 - `python3 scripts/check_toolchain.py pyproject.toml` - compares every `dev`
   pin with the distributions installed for the running interpreter. Prints one
   `[INFO] toolchain: ...` line per difference; exit 0 means exactly pinned, 1
@@ -145,6 +159,34 @@ floor for behaviour, not for lines:
 
 Run `.venv/bin/python -m pytest --cov=agent_while_true
 --cov-report=term-missing:skip-covered` to see what a change left uncovered.
+
+### Mutation testing
+
+Coverage shows that a line ran; mutation testing shows that a test would
+notice if it were wrong. [mutmut](https://github.com/boxed/mutmut) changes the
+complete runtime package one small edit at a time (a flipped comparison, a
+changed constant, a dropped argument) and runs the tests that cover it. The
+score is killed mutants divided by all mutants: survived, untested, timed-out,
+suspicious, segfaulted and unchecked mutants count against it; only mutants
+mutmut was told to skip are left out (there are none). The gate is 80%.
+
+The run takes hours on one machine, so it is not part of `./localPipeline.sh`.
+The `Mutation` workflow runs it on every push to `master` as eight parallel
+shards of whole modules and fails below 80%; a release reruns it for the tagged
+commit and publishes the score in `quality-metrics.json`, which the README
+badges read. Locally:
+
+```bash
+python3 -m venv .mutation-venv && .mutation-venv/bin/pip install '.[dev,mutation]'
+PYTHON=.mutation-venv/bin/python scripts/mutation.sh --max-children 8
+.mutation-venv/bin/mutmut results            # surviving mutants
+.mutation-venv/bin/mutmut show <mutant-name> # the change a test should notice
+```
+
+Kill a survivor with a test that pins the behaviour it changed - an exact
+refusal reason, a boundary, a rendered line - never with a test that only
+executes it. A mutant no observable behaviour can tell apart is equivalent;
+leave it and say so in review rather than contorting a test.
 
 The faster inner loop is the required pre-commit set from AGENTS.md:
 
@@ -236,8 +278,9 @@ python3 -m pip_audit --progress-spinner off
 | Workflow | Trigger | Does |
 | --- | --- | --- |
 | `quality.yml` | push/PR to `master` | Complete Python 3.14 pipeline, including required container smoke; uploads dist, coverage and profile |
-| `security.yml` | push/PR, weekly | `pip-audit` over the installed development/build tooling |
-| `release.yml` | tag `agentwhiletrue-vX.Y.Z` | Verifies the version, reruns the pipeline, and publishes distributions, SBOMs and the attested multi-architecture GHCR image |
+| `mutation.yml` | push to `master`, release, manual | mutmut over the whole package in eight shards; fails below an 80% mutation score |
+| `security.yml` | push/PR, weekly | `pip-audit` over the installed development, build and mutation tooling |
+| `release.yml` | tag `agentwhiletrue-vX.Y.Z` | Runs the mutation gate, verifies the version, reruns the pipeline, and publishes distributions, SBOMs, `quality-metrics.json` and the attested multi-architecture GHCR image |
 
 ## Versioning
 

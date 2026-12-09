@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.7] - 2026-12-09
+
+### Added
+
+- Mutation testing with mutmut 3.10.0 (new `mutation` extra) over the complete
+  runtime package: `scripts/mutation.sh` runs it locally or as one CI shard,
+  `scripts/mutation_shards.py` assigns every module to exactly one shard and
+  merges the verdicts, and the new `Mutation` workflow runs eight shards on
+  every push to `master` and fails below an 80% score.
+- Releases run the mutation gate for the tagged commit and attach
+  `quality-metrics.json` with the measured line coverage, branch coverage and
+  mutation score.
+
 ## [0.83.6] - 2026-12-09
 
 ### Added
