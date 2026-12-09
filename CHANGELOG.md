@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.4] - 2026-12-09
+
+### Changed
+
+- Dev toolchain: `cyclonedx-python-lib[validation]` 11.13.0 -> 11.14.0.
+- Container base image `python:3.14-slim` moved to its current digest.
+- Every other pin (pytest, pytest-cov, ruff, mypy, build, reuse, pip-audit,
+  spdx-tools, setuptools, pip, the GitHub Actions and the Dockerfile frontend)
+  was already on its latest stable release.
+
 ## [0.83.3] - 2026-12-09
 
 ### Fixed
