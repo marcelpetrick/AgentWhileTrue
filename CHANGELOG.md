@@ -13,6 +13,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.6] - 2026-12-09
+
+### Added
+
+- `scripts/quality_metrics.py` gates line coverage and branch coverage
+  separately (100% each, on the exact ratio) after the combined floor, and
+  records the measured values in `artifacts/quality-metrics.json`. Its
+  `mutation` subcommand scores a mutmut run counting only killed mutants.
+
 ## [0.83.5] - 2026-12-09
 
 ### Fixed

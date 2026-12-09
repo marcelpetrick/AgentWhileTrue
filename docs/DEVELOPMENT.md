@@ -55,7 +55,8 @@ Actions runs on Python 3.14. It checks, in order:
 2. `scripts/quality.sh`: REUSE SPDX licensing, Ruff lint and format, strict
    mypy checking of the complete runtime package, ShellCheck on every tracked
    shell script, the worktree whitespace check, pytest with a 100% combined
-   statement/branch coverage floor, and version/changelog consistency.
+   statement/branch coverage floor, separate 100% line and 100% branch gates,
+   and version/changelog consistency.
 3. Every built-in safety simulation (`simulate --all`).
 4. A synthetic application profile, retained under `artifacts/`.
 5. sdist and wheel construction; the wheel is built from the sdist.
@@ -76,6 +77,16 @@ The pipeline calls these; each also runs on its own from the repository root.
   applies Ruff lint and format fixes first; `--no-cov` skips the coverage
   floor for a faster inner loop. Reads the worktree; writes only tool caches
   and coverage data. Exit status is the first failing check's.
+- `python3 scripts/quality_metrics.py coverage coverage.json --line-min 100
+  --branch-min 100 --out artifacts/quality-metrics.json` gates line and branch
+  coverage separately on the exact ratio from pytest-cov's JSON report;
+  `python3 scripts/quality_metrics.py mutation mutants/mutmut-cicd-stats.json
+  --min 80 --out artifacts/quality-metrics.json` gates the mutation score,
+  counting only killed mutants as detected. Each prints the measured numbers,
+  exits 1 below its gate and 2 on a missing, malformed or interrupted report,
+  and only on success merges its values, rounded down to two decimals, into
+  the metrics file the README badges read. Reads and writes only the named
+  files.
 - `python3 scripts/check_toolchain.py pyproject.toml` - compares every `dev`
   pin with the distributions installed for the running interpreter. Prints one
   `[INFO] toolchain: ...` line per difference; exit 0 means exactly pinned, 1
@@ -114,8 +125,10 @@ image are pinned to immutable hashes.
 
 ### Coverage
 
-The floor is 100% of statements and branches combined, measured over
-`src/agent_while_true` by `scripts/quality.sh`. Read the current pipeline artifact
+The floor is 100% of statements and branches combined, and separately 100%
+of lines and 100% of branches, measured over `src/agent_while_true` by
+`scripts/quality.sh`. The separate values are written to
+`artifacts/quality-metrics.json`. Read the current pipeline artifact
 for its measured percentage; a past release's number is not a current result. It is a
 floor for behaviour, not for lines:
 

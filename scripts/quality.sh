@@ -127,6 +127,12 @@ if [ "$COVERAGE" -eq 1 ]; then
     run_tool pytest --cov=agent_while_true --cov-report=term-missing --cov-report=xml \
         --cov-report=json --cov-fail-under=100 \
         || fail "pytest"
+    step "line and branch coverage (separate gates)"
+    # The combined figure above could hide a branch gap behind line coverage;
+    # gate each on its own and record the measured values for the badges.
+    "$PYTHON_BIN" scripts/quality_metrics.py coverage coverage.json \
+        --line-min 100 --branch-min 100 --out artifacts/quality-metrics.json \
+        || fail "line and branch coverage"
 else
     run_tool pytest || fail "pytest"
 fi
