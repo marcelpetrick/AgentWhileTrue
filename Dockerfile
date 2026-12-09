@@ -41,7 +41,7 @@ RUN groupadd --gid 10001 agentwhiletrue \
 # cannot make Docker silently install an older wheel through a wildcard.
 COPY dist/agent_while_true-${VERSION}-py3-none-any.whl /tmp/
 RUN test -n "${VERSION}" \
- && python -m pip install --no-cache-dir --no-deps \
+ && python -m pip install --no-cache-dir --no-deps --root-user-action=ignore \
       "/tmp/agent_while_true-${VERSION}-py3-none-any.whl" \
  && python -c "import agent_while_true as package; assert package.__version__ == '${VERSION}'" \
  && rm "/tmp/agent_while_true-${VERSION}-py3-none-any.whl"

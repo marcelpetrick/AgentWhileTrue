@@ -9,4 +9,3 @@ recursive-include scripts *.py *.sh
 recursive-include tests *.py
 recursive-include media *.png *.gif *.license
 recursive-include systemd *.service *.license
-recursive-include src *.license
