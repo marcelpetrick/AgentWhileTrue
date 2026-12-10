@@ -20,6 +20,9 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
   which matched nothing, so the tab read as working. Fixed in 0.83.8 with a
   live fixture; a five-hour banner first seen after its bare clock passed is
   anchored today, and an unknown limit kind now reads blocked (manual).
+- [x] Codex 0.175.0 limit banners with the Visit and Plus purchase hints get
+  the same timed continue as the Pro variant; the admin-request banner stays
+  manual.
 
 ### Work plan — 2026-12-08
 

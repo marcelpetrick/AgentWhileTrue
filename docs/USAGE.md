@@ -684,7 +684,9 @@ display stays stale/unknown; the trial is not a claim that usage returned.
 A bare reset clock that has already passed rolls to tomorrow, except on a
 banner whose only window is the five-hour one: that window cannot reset more
 than five hours after it is printed (six with margin), so a clock first seen
-up to 18 hours past has passed and gets its trial.
+up to 18 hours past has passed and gets its trial. Codex's banner may carry Pro, Plus or
+`Visit .../settings/usage` purchase hints before `try again at`; the hint is
+never followed, and an admin-request banner stays manual.
 Ask mode also requires provider-confirmed availability: a confirmation at the
 dashboard does not establish that a budget has returned.
 

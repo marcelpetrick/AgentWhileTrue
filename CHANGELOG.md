@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.9] - 2026-12-10
+
+### Fixed
+
+- Codex limit banners with the "Visit .../settings/usage to purchase more
+  credits or" and "Upgrade to Plus ..., or" hints (0.175.0 binary strings) get
+  the same opted-in timed continue as the Pro variant, for the five-hour and
+  the weekly reset alike; no hint is followed, and the admin-request banner
+  stays manual.
+
 ## [0.83.8] - 2026-12-10
 
 ### Fixed

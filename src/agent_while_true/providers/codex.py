@@ -175,8 +175,12 @@ _CAPACITY_STATUS_FOOTER = re.compile(
 
 _LIMIT_BANNER = re.compile(
     r"^[▌■] You've hit your usage limit\. "
+    # The passive paid hints Codex can print before the reset: Pro (read
+    # live), and from the 0.175.0 binary strings the Visit and Plus variants.
     r"(?:Upgrade to Pro \(https://chatgpt\.com/explore/pro\), visit "
-    r"https://chatgpt\.com/(?:codex/)?settings/usage to purchase more credits or )?"
+    r"https://chatgpt\.com/(?:codex/)?settings/usage to purchase more credits or "
+    r"|Visit https://chatgpt\.com/(?:codex/)?settings/usage to purchase more credits or "
+    r"|Upgrade to Plus to continue using Codex \(https://chatgpt\.com/explore/plus\), or )?"
     # Codex writes an absolute date ("%b %-d" + ordinal ", %Y") when the
     # reset is not today; 0.167.0 showed "Nov 11th, 2026 2:48 AM" overnight.
     r"[Tt]ry again at (?:[A-Z][a-z]{2} \d{1,2}(?:st|nd|rd|th), \d{4} )?"
