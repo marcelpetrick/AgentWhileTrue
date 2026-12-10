@@ -673,13 +673,18 @@ With full-auto and `ALLOW_CODEX_AUTO_RESUME=true`, the exact tested Codex limit
 banner and empty composer may receive a bounded trial continuation after their
 anchored reset. Claude gets the same in full-auto with
 `ALLOW_CLAUDE_TIMED_RESUME=true` (the default): a window-limit banner
-(`You've hit your session limit · resets 8:10pm`, likewise weekly and model
+(`You've hit your session limit · resets 8:10pm`, its newer name `5-hour limit`
+with an optional trailing `· out of usage credits`, likewise weekly and model
 limits) directly above an empty composer, with at most Claude's passive
 `/upgrade or /usage-credits` hint and its turn summary between them, receives
 `continue` after the printed reset. Claude's wait menu is still answered by
 arming its own wait, an armed wait is left alone, and credit, spend, admin,
 reset-credit and model-change screens stay manual. A stale/unknown quota
 display stays stale/unknown; the trial is not a claim that usage returned.
+A bare reset clock that has already passed rolls to tomorrow, except on a
+banner whose only window is the five-hour one: that window cannot reset more
+than five hours after it is printed (six with margin), so a clock first seen
+up to 18 hours past has passed and gets its trial.
 Ask mode also requires provider-confirmed availability: a confirmation at the
 dashboard does not establish that a budget has returned.
 
@@ -754,7 +759,8 @@ just as "usage limit has reset" outranks a clock.
 
 Claude Code builds its limit headline at runtime ("You've hit your
 <limit>", optionally "· progress saved"). Two kinds are told apart. Window
-limits reset by waiting and block like the session limit: the session, weekly,
+limits reset by waiting and block like the session limit: the session (also
+printed as `5-hour`), weekly,
 Opus, Sonnet and fast limits, "You've reached your Fable limit", and the
 unnamed "You've hit your limit" / "... usage limit". Caps that no wait lifts -
 "usage credit limit", "You're out of usage credits" or "extra usage", "Fable 5

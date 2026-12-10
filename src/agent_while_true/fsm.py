@@ -722,10 +722,16 @@ class Supervisor:
             same_day = observation.provider is not None and (
                 observation.provider.undated_reset_is_same_day
             )
+            horizon = (
+                observation.provider.undated_reset_horizon(recognition.matched_ids)
+                if observation.provider is not None
+                else None
+            )
             parsed = [
                 value
                 for text in texts
-                if (value := parse_reset(text, reference, same_day=same_day)) is not None
+                if (value := parse_reset(text, reference, same_day=same_day, horizon=horizon))
+                is not None
             ]
             if not parsed:
                 return observation

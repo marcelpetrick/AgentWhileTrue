@@ -13,6 +13,21 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.8] - 2026-12-10
+
+### Fixed
+
+- Claude Code 2.1.341 names the session window "5-hour" and appends "· out of
+  usage credits" to the limit banner. The banner matched no pattern, the tab
+  read as working, and the timed `continue` after the reset never came. The
+  five-hour banner is now the exact limit composer again.
+- A bare reset clock on a five-hour-only banner that the watcher first sees
+  after it passed is anchored today instead of tomorrow; weekly and other
+  limits keep the roll-forward.
+- An unknown Claude limit kind reads as blocked (manual) instead of working.
+- New `claude-five-hour-late-sighting` simulation; Claude verified against
+  2.1.341.
+
 ## [0.83.7] - 2026-12-09
 
 ### Added

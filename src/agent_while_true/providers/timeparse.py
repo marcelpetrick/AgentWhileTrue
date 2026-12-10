@@ -177,7 +177,13 @@ def _parse_explicit_date(text: str, now: datetime) -> tuple[bool, datetime | Non
     return True, candidate.astimezone(now.tzinfo)
 
 
-def parse_reset(text: str, now: datetime, *, same_day: bool = False) -> datetime | None:
+def parse_reset(
+    text: str,
+    now: datetime,
+    *,
+    same_day: bool = False,
+    horizon: timedelta | None = None,
+) -> datetime | None:
     """Parse a reset instant out of one line of provider output.
 
     Handles these supported shapes:
@@ -193,6 +199,9 @@ def parse_reset(text: str, now: datetime, *, same_day: bool = False) -> datetime
     ``same_day`` is for a provider that prints a bare clock only when the reset
     falls on the day it printed it and a full date otherwise (Codex): a bare
     clock already past then has passed today and does not roll to tomorrow.
+
+    ``horizon`` bounds how far ahead of its printing a bare clock can lie (a
+    five-hour window): a passed clock whose roll would land beyond it has passed.
     """
     dated, explicit = _parse_explicit_date(text, now)
     if dated:
@@ -220,7 +229,11 @@ def parse_reset(text: str, now: datetime, *, same_day: bool = False) -> datetime
         if ahead == 0 and candidate <= reference:
             ahead = DAYS_PER_WEEK
         candidate += timedelta(days=ahead)
-    elif candidate <= reference and not same_day:
+    elif (
+        candidate <= reference
+        and not same_day
+        and (horizon is None or candidate + timedelta(days=1) - reference <= horizon)
+    ):
         candidate += timedelta(days=1)
 
     return candidate.astimezone(now.tzinfo)

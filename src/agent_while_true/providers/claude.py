@@ -20,8 +20,9 @@ moved to the background, will *not* resume on its own.
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import groupby
 from typing import Final
 
@@ -41,11 +42,16 @@ from agent_while_true.providers.base import (
 from agent_while_true.states import SessionState
 
 NAME: Final = "claude"
-PATTERNS_VERSION: Final = "claude-2.1.x/16"
+PATTERNS_VERSION: Final = "claude-2.1.x/17"
 #: The latest release whose screens and strings were read. Only the newest
 #: Claude Code release is supported; older ones are not tracked.
-VERIFIED_VERSIONS: Final = ("2.1.339",)
+VERIFIED_VERSIONS: Final = ("2.1.341",)
 VERIFIED_AGAINST: Final = f"Claude Code {VERIFIED_VERSIONS[-1]}"
+
+
+#: The rolling session window (five hours) plus an hour of margin for clock
+#: rounding: a five-hour banner never prints a reset further ahead than this.
+SESSION_WINDOW: Final = timedelta(hours=6)
 
 
 def _pattern(text: str) -> re.Pattern[str]:
@@ -62,7 +68,9 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.LIMIT_BLOCKED,
         scope="session",
-        all_of=(_pattern(r"You've hit your session limit"),),
+        # 2.1.341 names the same window "5-hour" and may append a passive
+        # "· out of usage credits" after the reset.
+        all_of=(_pattern(r"You've hit your (?:session|5-hour) limit"),),
         note="Rolling five-hour window exhausted.",
         verified_against=VERIFIED_AGAINST,
     ),
@@ -116,6 +124,23 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         # "limit" and "usage limit" only: "usage credit limit" is a cap below.
         all_of=(_pattern(r"You've hit your (?:usage )?limit\b"),),
         note="Claude names no window when the type is unknown; it still resets.",
+        verified_against=VERIFIED_AGAINST,
+    ),
+    PromptPattern(
+        id="claude/limit-unknown",
+        provider=NAME,
+        kind=PromptKind.LIMIT_BLOCKED,
+        scope="unknown",
+        # A limit kind this table does not know yet. A renamed window must read
+        # as blocked, never as a working screen, and never earns a timed trial.
+        all_of=(
+            _pattern(
+                r"You've (?:hit|reached) your "
+                r"(?!(?:session|5-hour|weekly|Opus|Sonnet|fast|Fable|usage|monthly|org's"
+                r"|channel's|team's|individual)\b)[\w'-]+ limit\b"
+            ),
+        ),
+        note="Unknown limit kind: blocked and manual until it is transcribed.",
         verified_against=VERIFIED_AGAINST,
     ),
     PromptPattern(
@@ -355,6 +380,25 @@ class ClaudeAdapter(ProviderAdapter):
     def executable_names(self) -> frozenset[str]:
         return frozenset({"claude"})
 
+    def undated_reset_horizon(self, matched_ids: Iterable[str]) -> timedelta | None:
+        """A five-hour banner never resets more than five hours after it is printed.
+
+        Only the exact limit composer whose sole window limit is the five-hour
+        one qualifies, the one screen that can get a timed trial:
+        a bare clock that would roll more than five hours ahead has passed.
+        A weekly, model, unknown or uncharted limit keeps the roll-forward.
+        """
+        ids = set(matched_ids)
+        if "claude/limit-composer" not in ids:
+            return None
+        others = (_WINDOW_LIMIT_IDS - {"claude/limit-session"}) | {
+            "claude/limit-unknown",
+            "claude/limit-banner",
+        }
+        if "claude/limit-session" in ids and not ids & others:
+            return SESSION_WINDOW
+        return None
+
     def recognise(
         self,
         lines: list[str],
@@ -392,10 +436,16 @@ class ClaudeAdapter(ProviderAdapter):
         if headline is not None and block is None:
             # The exact limit composer: the only input is the provider's own
             # suggestion, "continue", typed as a fresh message after the reset.
+            matches = (*result.matches, PromptMatch(LIMIT_COMPOSER, line=lines[headline]))
             result = replace(
                 result,
-                matches=(*result.matches, PromptMatch(LIMIT_COMPOSER, line=lines[headline])),
+                matches=matches,
                 retry_prompt=True,
+                reset_at=self._derive_reset(
+                    matches,
+                    now=now,
+                    horizon=self.undated_reset_horizon(match.id for match in matches),
+                ),
             )
         return replace(
             result,
@@ -431,7 +481,7 @@ class ClaudeAdapter(ProviderAdapter):
         question = -APPROVAL_MENU_ROWS - 1
         limit_headline = re.compile(
             r"You've (?:hit|reached) your "
-            r"(?:(?:session|weekly|Opus|Sonnet|fast|Fable|usage) )?limit",
+            r"(?:(?:session|5-hour|weekly|Opus|Sonnet|fast|Fable|usage) )?limit",
             re.IGNORECASE,
         )
         for index, line in enumerate(lines):
@@ -475,7 +525,7 @@ _WINDOW_LIMIT_IDS: Final = frozenset(
 _CREDITS_OFFER_ID: Final = "claude/usage-credits-offer"
 _LIMIT_HEADLINE_ROW = re.compile(
     r"^\s*(?:[\u23bf\u2514]\s*)?You've (?:hit|reached) your "
-    r"(?:(?:session|weekly|Opus|Sonnet|fast|Fable|usage) )?limit"
+    r"(?:(?:session|5-hour|weekly|Opus|Sonnet|fast|Fable|usage) )?limit"
     r"\s*\N{MIDDLE DOT}\s*resets?\s+\S.*$",
     re.IGNORECASE,
 )

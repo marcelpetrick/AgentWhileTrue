@@ -617,6 +617,21 @@ CLAUDE_LIMIT_COMPOSER = [
     "  ⏵⏵ bypass permissions on · 2 shells",
 ]
 
+#: Claude Code 2.1.341, live 2026-12-10 14:03 (Europe/Berlin): the five-hour
+#: window is now called "5-hour" and the banner ends in a passive "out of usage
+#: credits". Every row was "ACTIVE, nothing matched", so the timed continue
+#: never came. Assistant text generalised; rules shortened; NBSPs as captured.
+CLAUDE_2_1_341_FIVE_HOUR_LIMIT = [
+    "● Wrote the maintenance notes.",
+    "  \u23bf \u00a0You've hit your 5-hour limit · resets 2pm (Europe/Berlin) · out of usage credits",
+    "  ",
+    _RULE,
+    "\u276f\u00a0  ",
+    _RULE,
+    "  Opus 5.5 ctx:28% $1.978",
+    "  ⏵⏵ bypass permissions on (shift+tab to cycle)",
+]
+
 #: Claude Code 2.1.292 with subagents running: below the status lines it draws
 #: a background-agent panel, the main thread first and one row per subagent.
 #: Transcribed from a live Konsole tab (descriptions generalised). Each agent

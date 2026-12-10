@@ -13,6 +13,14 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 
 ## Current status
 
+### Work plan — 2026-12-10
+
+- [x] Claude timed continue never came: Claude Code 2.1.341 prints "You've hit
+  your 5-hour limit · resets 2pm (Europe/Berlin) · out of usage credits",
+  which matched nothing, so the tab read as working. Fixed in 0.83.8 with a
+  live fixture; a five-hour banner first seen after its bare clock passed is
+  anchored today, and an unknown limit kind now reads blocked (manual).
+
 ### Work plan — 2026-12-08
 
 - [x] dmo21997 permission boxes refused: Claude Code 2.1.339 reordered the

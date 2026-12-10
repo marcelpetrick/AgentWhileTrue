@@ -19,8 +19,9 @@ Two rules from the vision are structural here:
 import enum
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from agent_while_true.logging_setup import fingerprint
 from agent_while_true.providers.timeparse import parse_reset
@@ -292,6 +293,15 @@ class ProviderAdapter(ABC):
     #: full date otherwise, so a bare clock already past has passed today.
     undated_reset_is_same_day: bool = False
 
+    def undated_reset_horizon(self, matched_ids: Iterable[str]) -> timedelta | None:
+        """How far ahead a bare reset clock on this screen can lie, if bounded.
+
+        A passed bare clock rolls to tomorrow unless that would put it beyond
+        this horizon; then it has passed. ``None`` keeps the roll-forward.
+        """
+        del matched_ids
+        return None
+
     @property
     @abstractmethod
     def patterns(self) -> tuple[PromptPattern, ...]:
@@ -322,7 +332,12 @@ class ProviderAdapter(ABC):
             provider=self.name,
             state=self._derive_state(matched),
             matches=matched,
-            reset_at=self._derive_reset(matched, now=now, same_day=self.undated_reset_is_same_day),
+            reset_at=self._derive_reset(
+                matched,
+                now=now,
+                same_day=self.undated_reset_is_same_day,
+                horizon=self.undated_reset_horizon(match.id for match in matched),
+            ),
             screen_fingerprint=fingerprint(live),
             blocked_scopes=frozenset(
                 match.pattern.scope
@@ -369,7 +384,11 @@ class ProviderAdapter(ABC):
 
     @staticmethod
     def _derive_reset(
-        matches: tuple[PromptMatch, ...], *, now: datetime, same_day: bool = False
+        matches: tuple[PromptMatch, ...],
+        *,
+        now: datetime,
+        same_day: bool = False,
+        horizon: timedelta | None = None,
     ) -> datetime | None:
         interesting = {
             PromptKind.LIMIT_BLOCKED,
@@ -382,9 +401,9 @@ class ProviderAdapter(ABC):
                 continue
             # Prefer the triggering line; fall back to it plus its successor,
             # which is where a soft wrap puts the time.
-            parsed = parse_reset(match.line, now, same_day=same_day) or parse_reset(
-                match.context, now, same_day=same_day
-            )
+            parsed = parse_reset(
+                match.line, now, same_day=same_day, horizon=horizon
+            ) or parse_reset(match.context, now, same_day=same_day, horizon=horizon)
             if parsed is not None:
                 candidates.append(parsed)
         # The latest reset wins: if both a five-hour and a weekly limit are on

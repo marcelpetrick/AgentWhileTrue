@@ -1217,6 +1217,43 @@ def scenario_claude_timed_resume(directory: Path) -> Result:
     )
 
 
+#: Claude Code 2.1.341 names the session window "5-hour" and appends a passive
+#: "out of usage credits". The watcher first sees it after the printed reset.
+CLAUDE_FIVE_HOUR_LATE_SCREEN = [
+    "  \u23bf  You've hit your 5-hour limit \u00b7 resets 2pm (Europe/Berlin)"
+    " \u00b7 out of usage credits",
+    "",
+    _CLAUDE_RULE,
+    "\u276f ",
+    _CLAUDE_RULE,
+    "  Opus 5.5 ctx:28%",
+]
+
+
+def scenario_claude_five_hour_late_sighting(directory: Path) -> Result:
+    world = _world(directory, screen=CLAUDE_FIVE_HOUR_LATE_SCREEN)
+    berlin = ZoneInfo("Europe/Berlin")
+    late = world.clock.wall.astimezone(berlin).replace(hour=14, minute=25, second=0)
+    world.clock.advance((late - world.clock.wall).total_seconds() % 86400)
+    late = world.clock.wall
+    world.quota["claude"].availability = Availability.UNKNOWN
+    world.step("first seen 25 minutes after 2pm: the backoff has passed, continue")
+    session = world.supervisor.sessions[world.terminal.ref(SESSION).key()]
+    reset = session.reset_at
+    world.clock.advance(1)
+    world.step("the identical limit is still on screen: no second trial yet")
+    return _result(
+        "claude-five-hour-late-sighting",
+        "A 5-hour banner is first seen after its bare reset clock has passed.",
+        "anchor the reset today, not tomorrow, and type continue once",
+        world,
+        passed=reset is not None
+        and reset < late
+        and [step.sent for step in world.steps] == [1, 1]
+        and all(text == "\x1b[200~continue\x1b[201~\r" for _, text in world.terminal.sent),
+    )
+
+
 _WHIP_DRAFT_SCREEN = [
     "\u25cf Tests pass.",
     _CLAUDE_RULE,
@@ -1782,6 +1819,7 @@ SCENARIOS: dict[str, ScenarioFn] = {
     "codex-transient-recovery": scenario_codex_transient_recovery,
     "codex-keeps-model": scenario_codex_keeps_model,
     "claude-timed-resume": scenario_claude_timed_resume,
+    "claude-five-hour-late-sighting": scenario_claude_five_hour_late_sighting,
     "whip-waits-for-draft": scenario_whip_waits_for_draft,
     "hibernate-skips-menus": scenario_hibernate_skips_menus,
     "observe-mode": scenario_observe_mode,
