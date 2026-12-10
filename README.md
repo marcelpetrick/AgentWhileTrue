@@ -13,7 +13,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPLv3%20or%20later-blue.svg)](LICENSE)
 [![Python 3.14 only](https://img.shields.io/badge/Python-3.14%20only-3776ab.svg)](https://www.python.org/)
 [![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-2ea043.svg)](pyproject.toml)
-[![Coverage 100%](https://img.shields.io/badge/coverage-100%25-brightgreen.svg)](scripts/quality.sh)
+[![line coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fmarcelpetrick%2FAgentWhileTrue%2Freleases%2Flatest%2Fdownload%2Fquality-metrics.json&query=%24.line_coverage&suffix=%25&label=line%20coverage&color=2ea043)](https://github.com/marcelpetrick/AgentWhileTrue/releases/latest)
+[![branch coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fmarcelpetrick%2FAgentWhileTrue%2Freleases%2Flatest%2Fdownload%2Fquality-metrics.json&query=%24.branch_coverage&suffix=%25&label=branch%20coverage&color=2ea043)](https://github.com/marcelpetrick/AgentWhileTrue/releases/latest)
+[![mutation score](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fmarcelpetrick%2FAgentWhileTrue%2Freleases%2Flatest%2Fdownload%2Fquality-metrics.json&query=%24.mutation_score&suffix=%25&label=mutation%20score&color=2ea043)](https://github.com/marcelpetrick/AgentWhileTrue/releases/latest)
 [![Lint and format: ruff](https://img.shields.io/badge/lint%20%26%20format-ruff-261230.svg)](https://docs.astral.sh/ruff/)
 [![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-green.svg)](https://reuse.software/)
 [![SBOM: SPDX and CycloneDX](https://img.shields.io/badge/SBOM-SPDX%20%2B%20CycloneDX-4a4a4a.svg)](https://github.com/marcelpetrick/AgentWhileTrue/releases/latest)
@@ -236,7 +238,7 @@ in [docs/USAGE.md](docs/USAGE.md#the-whip).
 ## Install
 
 ```bash
-pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.83.10'
+pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.83.12'
 agent-while-true --version
 agent-while-true doctor
 ```

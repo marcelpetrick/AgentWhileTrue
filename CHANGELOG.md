@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.12] - 2026-12-10
+
+### Changed
+
+- The README shows measured line coverage, branch coverage and mutation score
+  badges, read from the `quality-metrics.json` asset of the latest release,
+  instead of a fixed coverage badge.
+
 ## [0.83.11] - 2026-12-10
 
 ### Added
