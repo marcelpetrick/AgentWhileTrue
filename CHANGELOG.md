@@ -13,6 +13,18 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.11] - 2026-12-10
+
+### Added
+
+- Behavioural tests that pin exact rendered output, verdicts and boundaries
+  across the classifier, CLI parser, doctor, event display, metrics, picker,
+  preferences, provider matching, quota, simulation reports, summary,
+  timeparse, TUI keys and the dashboard cells, theme and rendering. They raise
+  the measured mutation score of the whole package from 71.11% to 83.35%
+  (17181 of 20613 mutants killed; timeouts and suspicious mutants count
+  against), so the 80% mutation gate passes.
+
 ## [0.83.10] - 2026-12-10
 
 ### Fixed
