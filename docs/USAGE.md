@@ -676,7 +676,8 @@ anchored reset. Claude gets the same in full-auto with
 (`You've hit your session limit · resets 8:10pm`, its newer name `5-hour limit`
 with an optional trailing `· out of usage credits`, likewise weekly and model
 limits) directly above an empty composer, with at most Claude's passive
-`/upgrade or /usage-credits` hint and its turn summary between them, receives
+`/upgrade or /usage-credits` hint, its cold-cache hint (`~113k uncached · /clear to
+start fresh`) and its turn summary between them, receives
 `continue` after the printed reset. Claude's wait menu is still answered by
 arming its own wait, an armed wait is left alone, and credit, spend, admin,
 reset-credit and model-change screens stay manual. A stale/unknown quota

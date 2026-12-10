@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.10] - 2026-12-10
+
+### Fixed
+
+- Claude Code 2.1.341 right-aligns "~113k uncached · /clear to start fresh"
+  under the limit banner once the prompt cache goes cold during the wait. The
+  row kept the exact limit composer from being recognised, so the timed
+  `continue` was still refused. Exactly that passive hint is now accepted;
+  any other row still leaves the screen manual.
+
 ## [0.83.9] - 2026-12-10
 
 ### Fixed

@@ -539,6 +539,12 @@ _LIMIT_HINT_ROW = re.compile(
 _TURN_SUMMARY_ROW = re.compile(
     r"^\s*\S\s+\S+ for (?:\d+[hms]\s*)+(?:\N{MIDDLE DOT}\s*done \d{1,2}:\d{2}\s*[AP]M)?\s*$"
 )
+#: Claude Code 2.1.341 right-aligns a cold-cache hint under an idle turn once
+#: its prompt cache expired, as during a long limit wait ("~113k uncached ·
+#: /clear to start fresh"). Passive: nothing is run by typing a message.
+_CACHE_HINT_ROW = re.compile(
+    r"^\s*~\d+(?:\.\d+)?k uncached(?:\s*\N{MIDDLE DOT}\s*/clear to start fresh)?\s*$"
+)
 #: The footer hint Claude shows while background agents run.
 _STOP_AGENTS_HINT = re.compile(r"\bto stop background agents\b", re.IGNORECASE)
 #: Claude's own working indicator, and its assistant marker.
@@ -603,6 +609,7 @@ def _limit_composer_headline(
             or _RULE_ROW.match(row)
             or _LIMIT_HINT_ROW.match(row)
             or _TURN_SUMMARY_ROW.match(row)
+            or _CACHE_HINT_ROW.match(row)
         ):
             return None
     return None

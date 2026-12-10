@@ -27,8 +27,13 @@ LATE = datetime(2026, 12, 10, 14, 25, tzinfo=BERLIN)
 
 
 @pytest.mark.parametrize("now", [BEFORE, LATE], ids=["before-reset", "first-seen-after-reset"])
-def test_five_hour_banner_is_the_exact_limit_composer(now: datetime) -> None:
-    result = providers.CLAUDE.recognise(SCREEN, now=now)
+@pytest.mark.parametrize(
+    "screen",
+    [SCREEN, screens.CLAUDE_2_1_341_FIVE_HOUR_LIMIT_CACHE_COLD],
+    ids=["fresh", "cache-cold-hint"],
+)
+def test_five_hour_banner_is_the_exact_limit_composer(screen: list[str], now: datetime) -> None:
+    result = providers.CLAUDE.recognise(screen, now=now)
 
     assert result.state is SessionState.LIMIT_BLOCKED
     assert "claude/limit-session" in result.matched_ids
@@ -37,6 +42,21 @@ def test_five_hour_banner_is_the_exact_limit_composer(now: datetime) -> None:
     assert result.action is not None
     assert result.action.text == "continue"
     assert not result.vetoes
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "~113k uncached · /clear to start fresh · /extra-usage",
+        "~113k uncached · /usage-credits to keep going",
+        "113k uncached",
+        "~113k uncached and more text",
+    ],
+)
+def test_only_the_exact_cache_hint_is_accepted(row: str) -> None:
+    screen = [*SCREEN[:2], "    " + row, *SCREEN[3:]]
+
+    assert not providers.CLAUDE.recognise(screen, now=LATE).retry_prompt
 
 
 def test_weekly_bare_clock_seen_after_it_passed_still_rolls_forward() -> None:

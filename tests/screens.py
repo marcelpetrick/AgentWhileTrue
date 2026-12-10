@@ -632,6 +632,14 @@ CLAUDE_2_1_341_FIVE_HOUR_LIMIT = [
     "  ⏵⏵ bypass permissions on (shift+tab to cycle)",
 ]
 
+#: The same tab 35 minutes later: Claude Code 2.1.341 right-aligned a cold-cache
+#: hint on the blank row under the banner (padding shortened).
+CLAUDE_2_1_341_FIVE_HOUR_LIMIT_CACHE_COLD = [
+    *CLAUDE_2_1_341_FIVE_HOUR_LIMIT[:2],
+    " " * 120 + "~113k uncached · /clear to start fresh",
+    *CLAUDE_2_1_341_FIVE_HOUR_LIMIT[3:],
+]
+
 #: Claude Code 2.1.292 with subagents running: below the status lines it draws
 #: a background-agent panel, the main thread first and one row per subagent.
 #: Transcribed from a live Konsole tab (descriptions generalised). Each agent
