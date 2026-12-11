@@ -13,6 +13,13 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.13] - 2026-12-11
+
+### Changed
+
+- Development tooling moves to ruff 0.17.7 and the dependency audit job to
+  pip 26.3.1, the latest stable releases.
+
 ## [0.83.12] - 2026-12-10
 
 ### Changed
