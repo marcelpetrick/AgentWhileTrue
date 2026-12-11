@@ -13,6 +13,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.16] - 2026-12-11
+
+### Changed
+
+- Maintenance release after a full verification pass: every pinned
+  dependency, GitHub Action and the container base image is at its latest
+  stable release, documentation links and diagrams validate, and no
+  Dependabot alert is open. The README installs 0.83.16.
+
 ## [0.83.15] - 2026-12-11
 
 ### Changed
