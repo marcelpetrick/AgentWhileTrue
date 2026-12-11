@@ -13,6 +13,13 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.15] - 2026-12-11
+
+### Changed
+
+- The README installs the 0.83.15 release, which carries the Claude Code
+  2.1.341 "enter to continue" fix and the current development tooling.
+
 ## [0.83.14] - 2026-12-11
 
 ### Fixed
