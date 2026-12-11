@@ -24,6 +24,12 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
   counts as the limit it answers, so a restarted watcher continues it too.
 - [x] Routine maintenance: ruff 0.17.7 and the audit job's pip 26.3.1; every
   other pin is current.
+- [x] A permission box in the MPT company tab stayed unanswered: Claude Code had
+  been restarted there, and Konsole's cached `foregroundProcessId` still named
+  the tab's shell, so the service saw an idle shell and never watched the new
+  agent. The adapter now takes the kernel's foreground process-group leader for
+  a session-leading shell on the same terminal (0.83.17); the box itself was
+  already the exact tested layout.
 
 ### Work plan — 2026-12-10
 

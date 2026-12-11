@@ -108,6 +108,43 @@ def read_start_time(pid: int) -> int:
     return int(fields[index])
 
 
+def _stat_fields(pid: int) -> list[str]:
+    """The ``/proc/<pid>/stat`` fields after ``comm``, starting at ``state``."""
+    raw = _read_text(PROC / str(pid) / "stat")
+    close = raw.rfind(")")
+    if close == -1:
+        raise ProcessGoneError(f"unparseable /proc/{pid}/stat")
+    fields = raw[close + 2 :].split()
+    if len(fields) < 6:
+        raise ProcessGoneError(f"truncated /proc/{pid}/stat")
+    return fields
+
+
+def foreground_group_leader(pid: int) -> int:
+    """The kernel's foreground process-group leader when ``pid`` is a stale shell.
+
+    Konsole caches its ``foregroundProcessId`` and refreshes it only on some
+    paths, so an agent started in a background tab can still be reported as
+    the tab's shell. The shell leads the terminal session; the kernel's
+    ``tpgid`` for its terminal names the group that really owns the
+    foreground. That group's leader is returned only when it leads its own
+    group in the same session on the same terminal; in every other case, and
+    on any read error, ``pid`` is returned unchanged.
+    """
+    try:
+        # state ppid pgrp session tty_nr tpgid: indexes 0..5 after comm.
+        shell = _stat_fields(pid)
+        session, tty_nr, tpgid = int(shell[3]), int(shell[4]), int(shell[5])
+        if session != pid or tty_nr == 0 or tpgid <= 0 or tpgid == pid:
+            return pid
+        leader = _stat_fields(tpgid)
+        if (int(leader[2]), int(leader[3]), int(leader[4])) != (tpgid, session, tty_nr):
+            return pid
+    except ProcessGoneError, ValueError:
+        return pid
+    return tpgid
+
+
 def read_comm(pid: int) -> str:
     return _read_text(PROC / str(pid) / "comm").strip()
 

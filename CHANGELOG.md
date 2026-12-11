@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.17] - 2026-12-11
+
+### Fixed
+
+- An agent restarted in a Konsole tab is watched again. Konsole caches its
+  foreground process and kept naming the tab's shell, so a Claude Code
+  restarted in a background tab read as an idle shell and its permission boxes
+  were never answered. When Konsole names the session-leading shell, the
+  adapter now uses the kernel's foreground process-group leader for that
+  terminal, but only when it leads its own group in the same session on the
+  same terminal; anything else keeps Konsole's answer. The README installs
+  0.83.17.
+
 ## [0.83.16] - 2026-12-11
 
 ### Changed

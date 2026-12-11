@@ -21,8 +21,10 @@ import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from agent_while_true.proc import foreground_group_leader
 from agent_while_true.terminal.base import (
     DEFAULT_VISIBLE_LINES,
     SessionRef,
@@ -83,6 +85,9 @@ class KonsoleAdapter(TerminalAdapter):
     #: The persistent session-bus connection for read-only calls; ``None``
     #: (no usable address, as in the test suite) means qdbus for everything.
     bus: SessionBus | None = field(default=None, repr=False)
+    #: Corrects a stale Konsole foreground PID from the kernel's foreground
+    #: process group (``proc.foreground_group_leader``); ``None`` trusts Konsole.
+    kernel_foreground: Callable[[int], int] | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if self.qdbus == AUTODETECT:
@@ -91,6 +96,8 @@ class KonsoleAdapter(TerminalAdapter):
             # an explicitly given qdbus (tests, doctor) is used for every call.
             if self.bus is None and self.qdbus is not None:
                 self.bus = SessionBus.from_environment(timeout=_CALL_TIMEOUT_SECONDS)
+            if self.kernel_foreground is None:
+                self.kernel_foreground = foreground_group_leader
 
     # -- plumbing ---------------------------------------------------------
 
@@ -230,7 +237,9 @@ class KonsoleAdapter(TerminalAdapter):
                 if shell_pid == 0:
                     # The tab closed between enumeration and inspection.
                     continue
-                foreground_pid = self._int_call(ref, "foregroundProcessId") or shell_pid
+                foreground_pid = self._kernel_checked(
+                    self._int_call(ref, "foregroundProcessId") or shell_pid
+                )
                 title = (
                     self._call(
                         service, path, "org.kde.konsole.Session.title", str(_TITLE_ROLE_DISPLAY)
@@ -249,7 +258,18 @@ class KonsoleAdapter(TerminalAdapter):
         return sessions
 
     def foreground_pid(self, ref: SessionRef) -> int:
-        return self._int_call(ref, "foregroundProcessId")
+        return self._kernel_checked(self._int_call(ref, "foregroundProcessId"))
+
+    def _kernel_checked(self, pid: int) -> int:
+        """Konsole's foreground PID, unless the kernel names a newer foreground.
+
+        Konsole can keep reporting the tab's shell after an agent took the
+        foreground (seen live 2026-12-11 with a restarted Claude Code in a
+        background tab), so that agent was never watched.
+        """
+        if pid <= 0 or self.kernel_foreground is None:
+            return pid
+        return self.kernel_foreground(pid)
 
     def read_visible_text(self, ref: SessionRef, lines: int = DEFAULT_VISIBLE_LINES) -> list[str]:
         raw = self._call(

@@ -210,6 +210,16 @@ answer; a transport or protocol failure (a timeout, a malformed or oversized
 message, an unsupported type) closes the connection and that call falls back
 to qdbus. The next call reconnects.
 
+Konsole caches `foregroundProcessId` and can keep naming a tab's shell after
+an agent took the terminal's foreground, notably for an agent restarted in a
+background tab. When the reported process leads its terminal session (the
+shell), the adapter reads the kernel's foreground process group for that
+terminal (`tpgid` in `/proc/<pid>/stat`, `proc.foreground_group_leader`) and
+uses that group's leader instead, but only when it leads its own group in the
+same session on the same terminal; any mismatch or read error keeps Konsole's
+answer. Every foreground read, including the pre-send re-read, takes this path,
+and classification and identity binding then apply unchanged.
+
 Claude's status-line bridge hashes the stable Claude session identifier and
 writes one owner-only quota document per session. The document also carries the
 Claude PID and kernel process start time captured from the status-line parent;
