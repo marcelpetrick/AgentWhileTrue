@@ -215,10 +215,12 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         # line - are not the prompt, and one such quote in a live session was
         # recognised as READY_TO_RESUME on 2026-09-18. The gate additionally
         # requires that this process was seen blocked first (policy.py).
+        # Claude Code 2.1.341 marks the line with "∷" and drops "press".
         all_of=(
             re.compile(
-                r"^\s*(?:\N{BLACK CIRCLE}\s*)?Usage limit (?:has reset|reset|available again)"
-                r"\s*(?:\N{MIDDLE DOT}\s*)?press enter to continue\s*$",
+                r"^\s*(?:[\N{BLACK CIRCLE}\N{PROPORTION}]\s*)?"
+                r"Usage limit (?:has reset|reset|available again)"
+                r"\s*(?:\N{MIDDLE DOT}\s*)?(?:press )?enter to continue\s*$",
                 re.IGNORECASE | re.MULTILINE,
             ),
         ),

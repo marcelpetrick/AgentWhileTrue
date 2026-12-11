@@ -13,6 +13,20 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.14] - 2026-12-11
+
+### Fixed
+
+- Claude Code 2.1.341 tabs continue after a usage-limit reset again. Claude now
+  prints "∷ Usage limit has reset · enter to continue" without "press", which
+  matched nothing, so a tab whose armed wait did not resume by itself stayed
+  parked. That exact line now gets the single Enter it asks for, and Claude's
+  own limit banner in the same turn counts as the limit it answers, so a
+  watcher restarted while Claude waits continues it as well. An affordance
+  with no limit in its turn on a session never seen blocked, or quoted inside
+  a sentence, still stays manual. Fixture `CLAUDE_2_1_341_RESET_ENTER`,
+  simulation `claude-reset-enter`.
+
 ## [0.83.13] - 2026-12-11
 
 ### Changed

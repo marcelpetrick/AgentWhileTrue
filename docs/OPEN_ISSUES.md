@@ -178,10 +178,12 @@ These are deliberate limits, not pending implementation bugs:
 - A clock-only prompt first observed after its apparent reset cannot be dated
   retroactively unless persisted first-sighting or corroborating absolute quota
   evidence exists. The supervisor refuses instead of guessing a date.
-- Claude's "usage limit has reset · press enter to continue" authorises input
-  only on a process this supervisor instance saw held at a limit. The sighting
-  is not persisted, so a restart while Claude waits leaves that prompt to a
-  human rather than trusting a screen the supervisor cannot tie to a limit.
+- Claude's "usage limit has reset · (press) enter to continue" authorises input
+  only on a process this supervisor instance saw held at a limit, or with
+  Claude's own limit banner in the same turn. The sighting is not persisted,
+  so after a restart an affordance whose banner has scrolled out of its turn
+  is left to a human rather than trusting a screen the supervisor cannot tie
+  to a limit.
 - A persisted `PLANNED` action left across an ambiguous crash window is not
   automatically repeated. It needs human inspection because the terminal API
   cannot prove whether input reached the process.

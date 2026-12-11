@@ -695,6 +695,20 @@ REPORTS: dict[str, tuple[str, ...]] = {
         "keystrokes [('/Sessions/1', '\\x1b[200~continue\\x1b[201~\\r')]",
         "result     PASS",
     ),
+    "claude-reset-enter": (
+        "scenario   claude-reset-enter",
+        "about      Claude says its usage limit has reset and asks for Enter to continue.",
+        "expects    press Enter once, even for a watcher that never saw the limit start",
+        "",
+        (
+            "   1. a fresh watcher sees the reset affordance under its banner: Enter -> "
+            "resume-sent (sent=1)"
+        ),
+        ("   2. the same affordance is still on screen: no second Enter yet -> verifying (sent=1)"),
+        "",
+        "keystrokes [('/Sessions/1', '\\r')]",
+        "result     PASS",
+    ),
     "whip-waits-for-draft": (
         "scenario   whip-waits-for-draft",
         "about      A whip crack lands while the operator has a draft in the input box.",

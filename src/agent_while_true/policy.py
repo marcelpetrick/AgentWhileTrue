@@ -195,8 +195,16 @@ def _check_ready_follows_limit(request: ResumeRequest) -> str | None:
     unrelated live Claude session went READY_TO_RESUME with fresh AVAILABLE
     quota and no limit ever observed, so this refuses outright rather than
     letting the quota sample authorise the Enter in the affordance's place.
+    Claude's own limit banner in the same turn as the affordance is that limit
+    too: a restarted watcher never saw the block happen, but the provider still
+    states it above the affordance it answers.
     """
-    if request.recognition.state is SessionState.READY_TO_RESUME and not request.limit_seen:
+    recognition = request.recognition
+    if (
+        recognition.state is SessionState.READY_TO_RESUME
+        and not request.limit_seen
+        and not recognition.blocked_scopes
+    ):
         return "ready-without-preceding-limit"
     return None
 

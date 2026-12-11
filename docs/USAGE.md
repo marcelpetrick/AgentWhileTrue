@@ -735,11 +735,15 @@ summaries count scheduled attempts and exhausted episodes.
 ## 8. Claude specifics
 
 Claude continuation is a bare Enter, and only when Claude explicitly asks for
-it ("usage limit has reset … press enter to continue") on a session the
-supervisor itself saw held at a limit since its last verified resume. The
-affordance answers that limit; on its own it authorises nothing, however
-available the quota looks, so a single `run --once` scan, a restart while
-Claude waits, or an agent merely quoting the line is refused with
+it on a whole line of its own ("usage limit has reset … press enter to
+continue", or Claude Code 2.1.341's "∷ Usage limit has reset · enter to
+continue") on a session that is demonstrably at a limit: either the
+supervisor itself saw it held at one since its last verified resume, or
+Claude's own limit banner stands in the same turn as the affordance, which
+covers a watcher restarted while Claude waits. The affordance answers that
+limit; on its own it authorises nothing, however available the quota looks,
+so an affordance with no limit in its turn on a session never seen blocked,
+or an agent merely quoting the line, is refused with
 `ready-without-preceding-limit` and left for a human. Claude's exact
 three-choice limit menu may also be armed so Claude itself continues at reset:
 auto mode moves from the visibly selected first item to the exact "wait here,

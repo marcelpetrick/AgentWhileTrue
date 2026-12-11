@@ -67,6 +67,8 @@ TALKATIVE = {
     "claude-timed-resume": [(simulate.SESSION, "\x1b[200~continue\x1b[201~\r")],
     # A 5-hour banner first seen after its bare 2pm reset is not moved to tomorrow.
     "claude-five-hour-late-sighting": [(simulate.SESSION, "\x1b[200~continue\x1b[201~\r")],
+    # Claude 2.1.341's "enter to continue" affordance gets one bare Enter.
+    "claude-reset-enter": [(simulate.SESSION, "\r")],
     # Full-auto keeps the current model on Codex's switch dialog, once.
     "codex-keeps-model": [(simulate.SESSION, "\x1b[B\r")],
     "whip-waits-for-draft": [(simulate.SESSION, "\x1b[200~Keep going.\x1b[201~\r")],

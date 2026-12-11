@@ -13,6 +13,18 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 
 ## Current status
 
+### Work plan — 2026-12-11
+
+- [x] A Claude tab sat for hours after its 8am reset: Claude Code 2.1.341 did
+  not continue its armed wait but printed "∷ Usage limit has reset · enter to
+  continue" (no "press") with a reset notice under the composer, which matched
+  nothing, so the tab read as limited with no action. The exact line is now
+  the Enter affordance (fixture `CLAUDE_2_1_341_RESET_ENTER`, simulation
+  `claude-reset-enter`), and Claude's own limit banner in the same turn
+  counts as the limit it answers, so a restarted watcher continues it too.
+- [x] Routine maintenance: ruff 0.17.7 and the audit job's pip 26.3.1; every
+  other pin is current.
+
 ### Work plan — 2026-12-10
 
 - [x] Claude timed continue never came: Claude Code 2.1.341 prints "You've hit

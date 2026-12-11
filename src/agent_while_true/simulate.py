@@ -1230,6 +1230,39 @@ CLAUDE_FIVE_HOUR_LATE_SCREEN = [
 ]
 
 
+#: Claude Code 2.1.341 asks for Enter once the window reopens: "∷ Usage limit
+#: has reset · enter to continue" below its own 5-hour banner in the same turn.
+CLAUDE_RESET_ENTER_SCREEN = [
+    "\u25cf A background agent stopped early.",
+    "  \u23bf  You've hit your 5-hour limit \u00b7 resets 8am (Europe/Berlin)"
+    " \u00b7 out of usage credits",
+    "",
+    "\u2237 Usage limit has reset \u00b7 enter to continue",
+    _CLAUDE_RULE,
+    "\u276f ",
+    _CLAUDE_RULE,
+    "  \u26a0 Your usage limit has reset",
+    "    enter to continue",
+    "  Opus 5.5 ctx:32%",
+]
+
+
+def scenario_claude_reset_enter(directory: Path) -> Result:
+    world = _world(directory, screen=CLAUDE_RESET_ENTER_SCREEN)
+    world.quota["claude"].availability = Availability.UNKNOWN
+    world.step("a fresh watcher sees the reset affordance under its banner: Enter")
+    world.clock.advance(1)
+    world.step("the same affordance is still on screen: no second Enter yet")
+    return _result(
+        "claude-reset-enter",
+        "Claude says its usage limit has reset and asks for Enter to continue.",
+        "press Enter once, even for a watcher that never saw the limit start",
+        world,
+        passed=[step.sent for step in world.steps] == [1, 1]
+        and [text for _, text in world.terminal.sent] == ["\r"],
+    )
+
+
 def scenario_claude_five_hour_late_sighting(directory: Path) -> Result:
     world = _world(directory, screen=CLAUDE_FIVE_HOUR_LATE_SCREEN)
     berlin = ZoneInfo("Europe/Berlin")
@@ -1820,6 +1853,7 @@ SCENARIOS: dict[str, ScenarioFn] = {
     "codex-keeps-model": scenario_codex_keeps_model,
     "claude-timed-resume": scenario_claude_timed_resume,
     "claude-five-hour-late-sighting": scenario_claude_five_hour_late_sighting,
+    "claude-reset-enter": scenario_claude_reset_enter,
     "whip-waits-for-draft": scenario_whip_waits_for_draft,
     "hibernate-skips-menus": scenario_hibernate_skips_menus,
     "observe-mode": scenario_observe_mode,

@@ -640,6 +640,35 @@ CLAUDE_2_1_341_FIVE_HOUR_LIMIT_CACHE_COLD = [
     *CLAUDE_2_1_341_FIVE_HOUR_LIMIT[3:],
 ]
 
+#: Claude Code 2.1.341, live 2026-12-11 10:15 (Europe/Berlin): after an armed 8am
+#: wait Claude did not continue by itself but printed its reset affordance as
+#: "∷ Usage limit has reset · enter to continue" (no "press") with a reset
+#: notice under the composer. The watcher read it as LIMIT_BLOCKED with no
+#: action. Agent names, request id and history generalised; padding shortened.
+CLAUDE_2_1_341_RESET_ENTER = [
+    "● Started a polish round in a background agent.",
+    "",
+    "  Ran 18 shell commands ",
+    "",
+    '● Agent "Polish round" failed: Agent terminated early due to an API error:'
+    " You've hit your 5-hour limit · resets 8am (Europe/Berlin) · out of",
+    "  usage credits (error type rate_limit, HTTP 429, request id req_redacted)",
+    "  \u23bf \u00a0You've hit your 5-hour limit · resets 8am (Europe/Berlin) · out of usage credits",
+    "",
+    "  Ran 18 shell commands ",
+    "  \u23bf \u00a0You've hit your 5-hour limit · resets 8am (Europe/Berlin) · out of usage credits",
+    "",
+    "\u2237 Usage limit has reset · enter to continue",
+    " " * 77 + "~127k uncached · /clear to start fresh ✔ Update installed · /restart to apply",
+    _RULE,
+    "\u276f\u00a0",
+    _RULE,
+    "  ⚠ Your usage limit has reset",
+    "    enter to continue",
+    "  Opus 5.5 ctx:32% $68.664",
+    "  ⏵⏵ bypass permissions on (shift+tab to cycle)",
+]
+
 #: Claude Code 2.1.292 with subagents running: below the status lines it draws
 #: a background-agent panel, the main thread first and one row per subagent.
 #: Transcribed from a live Konsole tab (descriptions generalised). Each agent
