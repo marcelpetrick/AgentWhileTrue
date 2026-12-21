@@ -675,3 +675,66 @@ def test_the_shape_names_each_row_kind_bottom_up_bounded() -> None:
 
 def test_an_exact_box_has_no_shape() -> None:
     assert _recognise(screens.CLAUDE_APPROVAL_YES_NO).approval_shape == ""
+
+
+#: The Claude Code 2.1.349+ binary holds only "repeat to stop background
+#: agents"; its live footer row was never captured, so this guessed rewording
+#: must stay refused and be named, text-free, in the log.
+_REPEAT_FOOTER = " Esc to cancel · Tab to amend · ctrl+x ctrl+k repeat to stop background agents"
+
+
+def _with_footer(footer: str) -> list[str]:
+    screen = list(screens.CLAUDE_APPROVAL_YES_NO)
+    end = max(index for index, line in enumerate(screen) if line.strip())
+    screen[end] = footer
+    return screen
+
+
+def test_an_unobserved_stop_agents_rewording_fails_closed_and_is_named() -> None:
+    recognition = _recognise(_with_footer(_REPEAT_FOOTER))
+
+    assert not recognition.approval_prompt
+    assert recognition.approval_layout == "footer"
+    assert recognition.approval_footer == "esc,tab,KEY+KEY+repeat+to+stop+background+agents"
+
+
+@pytest.mark.parametrize(
+    ("footer", "signature"),
+    [
+        (" Esc to cancel · Tab to amend · ctrl+e to explain", "esc,tab,KEY+to+explain"),
+        (" ⚠ Careful · Esc to cancel", "?+?,esc"),
+        (" Esc to cancel · 3 more options", "esc,N+more+options"),
+        (" Esc to cancel · Reported, thanks", "esc,?+thanks"),
+        (" Esc to cancel ·  · Tab to amend", "esc,-,tab"),
+    ],
+)
+def test_the_footer_signature_keeps_only_hint_words(footer: str, signature: str) -> None:
+    from agent_while_true.providers.claude import approval_footer
+
+    assert approval_footer(_with_footer(footer)) == signature
+
+
+def test_the_footer_signature_never_carries_screen_text() -> None:
+    from agent_while_true.providers.claude import approval_footer
+
+    secret = " Esc to cancel · deploy hunter2 to prod-db now"
+    signature = approval_footer([*screens.CLAUDE_APPROVAL_YES_NO[:-1], secret])
+
+    assert signature == "esc,?+?+to+?+now"
+    for word in ("deploy", "hunter2", "prod-db"):
+        assert word not in signature
+
+
+def test_the_footer_signature_reads_above_the_scroll_hint_and_needs_a_row() -> None:
+    from agent_while_true.providers.claude import approval_footer
+
+    assert approval_footer([" Esc to cancel · ctrl+e to explain", " ↑ 3 more lines ", ""]) == (
+        "esc,KEY+to+explain"
+    )
+    assert approval_footer(["", "  "]) == ""
+
+
+def test_only_a_footer_stage_refusal_carries_a_footer_signature() -> None:
+    assert _recognise(screens.CLAUDE_APPROVAL_YES_NO).approval_footer == ""
+    assert _recognise(screens.CLAUDE_APPROVAL_CURSOR_ON_TWO).approval_footer == ""
+    assert _recognise(list(screens.CLAUDE_IDLE_COMPOSER)).approval_footer == ""

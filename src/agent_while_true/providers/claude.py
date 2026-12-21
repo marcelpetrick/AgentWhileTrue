@@ -464,6 +464,11 @@ class ClaudeAdapter(ProviderAdapter):
                 if block is None and result.state is SessionState.APPROVAL_PENDING
                 else ""
             ),
+            approval_footer=(
+                approval_footer(lines)
+                if layout == "footer" and result.state is SessionState.APPROVAL_PENDING
+                else ""
+            ),
         )
 
     def _recognise_turn(self, lines: list[str], *, now: datetime, live_lines: int) -> Recognition:
@@ -937,6 +942,63 @@ def approval_layout(lines: list[str]) -> str:
     it may be logged to show which part of an unsupported layout to capture.
     """
     return _approval_frame(lines)[1]
+
+
+#: The words of Claude's own footer hints. A footer row the frame refuses is
+#: logged as these words only: every other token becomes "?", so a refusal
+#: names the unknown hint (a reworded "repeat to stop background agents", a
+#: new "ctrl+e to explain") without ever logging screen text.
+_FOOTER_WORDS: Final = frozenset(
+    {
+        *("again", "agents", "alt", "amend", "and", "background", "cancel", "collapse"),
+        *("confirm", "ctrl", "details", "diff", "edit", "enter", "esc", "expand"),
+        *("explain", "for", "hide", "in", "interrupt", "more", "navigate", "now"),
+        *("options", "or", "press", "preview", "prompt", "repeat", "report", "reported"),
+        *("run", "scroll", "select", "shift", "show", "stop", "tab", "thanks"),
+        *("the", "this", "to", "toggle", "twice", "unwanted", "view", "wait"),
+    }
+)
+_FOOTER_KEY = re.compile(rf"^{_KEY_CHORD}$", re.IGNORECASE)
+
+
+def approval_footer(lines: list[str]) -> str:
+    """A refused footer row's hints, piece by piece, without its text.
+
+    Each middle-dot piece becomes its known hint name (``esc``, ``tab``,
+    ``stop-agents``, ``report``) or, when unknown, its words joined by
+    ``+``: a word of Claude's hint vocabulary stays, a key chord is ``KEY``,
+    a number ``N`` and anything else ``?``. Pieces are joined by commas,
+    so ``esc,tab,KEY+KEY+repeat+to+stop+background+agents`` names a reworded
+    stop-agents hint. The row read is the one the frame calls the footer: the
+    last non-blank row, or the one above Claude's bare scroll hint.
+    """
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    if not end:
+        return ""
+    footer = end - 1
+    if end >= 2 and _SCROLL_HINT.match(lines[footer]):
+        footer -= 1
+    pieces = []
+    for piece in _FOOTER_SPLIT.split(normalise_typography(lines[footer]).strip()):
+        kind = next((name for name, hint in _FOOTER_PIECES if hint.fullmatch(piece)), None)
+        if kind is not None:
+            pieces.append(kind)
+            continue
+        words = []
+        for word in piece.split():
+            lowered = word.lower()
+            if lowered in _FOOTER_WORDS:
+                words.append(lowered)
+            elif _FOOTER_KEY.match(word):
+                words.append("KEY")
+            elif word.isdigit():
+                words.append("N")
+            else:
+                words.append("?")
+        pieces.append("+".join(words) or "-")
+    return ",".join(pieces)
 
 
 #: How many rows above the bottom a refused box's shape describes: a tall

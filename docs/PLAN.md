@@ -15,6 +15,10 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 
 ### Work plan — 2026-12-21
 
+- [ ] F10: 21 more Claude `footer` refusals since 2026-12-16, each the tested
+  menu above an unknown footer row; Claude Code 2.1.349+ holds only "repeat to
+  stop background agents". Refusals now log the footer's hint words
+  (`footer=`, 0.83.23); accept the rewording only after one is observed.
 - [x] README "Project history" chart: `scripts/history_chart.py` measures
   every first-parent commit from Git objects and the pipeline checks it in a
   complete clone (0.83.22).

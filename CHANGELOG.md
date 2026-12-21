@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.23] - 2026-12-21
+
+### Added
+
+- A Claude permission box refused at the footer check now logs `footer=`
+  next to `shape=`: the footer row's hints piece by piece, known hints by
+  name and any other piece as Claude hint-vocabulary words only (`KEY` for a
+  key chord, `N` for a number, `?` for anything else), never screen text.
+  Since 2026-12-16 such boxes appear while background tasks run, and Claude
+  Code 2.1.349+ only knows "repeat to stop background agents"; the next
+  refusal now shows whether that is the unknown piece. The box still fails
+  closed and is left to the operator.
+
 ## [0.83.22] - 2026-12-21
 
 ### Added

@@ -601,7 +601,13 @@ counts: `F` footer, `H` scroll hint, `Y` cursor on "1. Yes", `A` "Yes, and",
 bordered row, `T` other text, `_` blank (`-` for other providers). For
 example `B51D1B2_1Q1Y1N1_1F1` is a tall bordered preview, a dashed separator,
 a two-row explanation and the usual menu. It holds no text, so a box that
-vanishes within a second can still be transcribed into a fixture. One clearing
+vanishes within a second can still be transcribed into a fixture. A `footer`
+refusal also adds `footer=`, the refused footer row's hints piece by piece:
+a known hint by name (`esc`, `tab`, `stop-agents`, `report`), any other
+piece as its words joined by `+`, keeping only words from Claude's hint
+vocabulary and writing `KEY` for a key chord, `N` for a number and `?` for
+anything else. `footer=esc,tab,KEY+KEY+repeat+to+stop+background+agents`
+names a reworded stop-agents hint without logging the row. One clearing
 event follows a pending prompt; unchanged scans do not spam the log. This is
 diagnostic evidence only and never grants permission.
 

@@ -200,6 +200,8 @@ class SupervisedSession:
     approval_layout: str = ""
     #: That box's text-free row structure, logged with the layout; metadata only.
     approval_shape: str = ""
+    #: A refused footer's hint words with every other token masked; metadata only.
+    approval_footer: str = ""
     #: The danger rule that leaves an otherwise exact box to the operator.
     approval_danger: str = ""
     #: The last permission box auto-yes answered. The same box is answered
@@ -939,6 +941,7 @@ class Supervisor:
         session.approval_fingerprint = recognition.approval_fingerprint if recognition else ""
         session.approval_layout = recognition.approval_layout if recognition else ""
         session.approval_shape = recognition.approval_shape if recognition else ""
+        session.approval_footer = recognition.approval_footer if recognition else ""
         session.approval_danger = recognition.approval_danger if recognition else ""
         # The answered box is forgotten only once a real read shows no
         # permission prompt; a failed read or a redraw in progress is not that.
@@ -1468,6 +1471,7 @@ class Supervisor:
                     {
                         "layout": session.approval_layout or "unknown",
                         "shape": session.approval_shape or "-",
+                        **({"footer": session.approval_footer} if session.approval_footer else {}),
                     }
                     if reason == "unsupported-permission-layout"
                     else {"danger": session.approval_danger}

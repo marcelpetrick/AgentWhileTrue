@@ -193,6 +193,8 @@ class Recognition:
     approval_layout: str = ""
     #: The refused box's text-free row structure (``approval_shape``), or empty.
     approval_shape: str = ""
+    #: A footer-stage refusal's hint words (``approval_footer``), or empty.
+    approval_footer: str = ""
     #: The danger rule an otherwise exact permission box matched (``privilege``,
     #: ``git-force-push``, ``command-cut-off``, ...), or empty. Such a box is
     #: never an ``approval_prompt``: it is left to the operator. A rule id,

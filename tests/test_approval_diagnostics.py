@@ -191,3 +191,27 @@ def test_persisted_inflight_action_is_visible_without_a_verification_deadline(
     assert session.approval_status == "action-in-flight"
     assert kit.supervisor.approve_pending()[session.ref.key()] == "action-in-flight"
     assert kit.sent == []
+
+
+def test_a_footer_stage_refusal_logs_its_hint_words_not_its_text(tmp_path: Path) -> None:
+    """The next reworded footer names itself in the log, so it can be transcribed."""
+    kit, _session = _kit(tmp_path)
+    screen = list(screens.CLAUDE_APPROVAL_YES_NO)
+    end = max(index for index, line in enumerate(screen) if line.strip())
+    screen[end] = " Esc to cancel · ctrl+x ctrl+k repeat to stop background agents"
+    kit.terminal.set_screen("/Sessions/1", screen)
+    kit.supervisor.tick()
+    kit.supervisor.report_approval_status(auto_yes=True, paused=False, input_control=True)
+
+    written = (tmp_path / "agent-while-true.log").read_text()
+    assert "layout=footer" in written
+    assert "footer=esc,KEY+KEY+repeat+to+stop+background+agents " in written
+    assert "ctrl+x" not in written
+    assert kit.sent == []
+
+
+def test_other_refusals_log_no_footer_field(tmp_path: Path) -> None:
+    kit, _session = _kit(tmp_path, exact=False)
+    kit.supervisor.report_approval_status(auto_yes=True, paused=False, input_control=True)
+
+    assert " footer=" not in (tmp_path / "agent-while-true.log").read_text()
