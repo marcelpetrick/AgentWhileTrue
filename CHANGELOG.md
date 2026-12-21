@@ -13,6 +13,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.27] - 2026-12-21
+
+### Changed
+
+- Release of the Codex CLI 0.179.0 limit-composer fix (0.83.26) after a
+  maintenance pass: every pin, GitHub Action and the container base image
+  are current, documentation links and Mermaid diagrams validate, and no
+  Dependabot alert is open. The README installs 0.83.27.
+
 ## [0.83.26] - 2026-12-21
 
 ### Fixed
