@@ -13,6 +13,13 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.24] - 2026-12-21
+
+### Changed
+
+- OPEN_ISSUES lists the remaining F10 and F11 permission-layout tasks and the
+  evidence to collect the next time either refusal appears; PLAN links them.
+
 ## [0.83.23] - 2026-12-21
 
 ### Added

@@ -22,6 +22,44 @@ consolidates the former root-level debugging and task documents. Completed
 implementation plans remain under `docs/history/` as evidence, not as active
 backlogs.
 
+### F10 and F11 — Collect evidence on the next refusal
+
+Both fail closed today: the box is left to the operator. Neither may be
+accepted before a real occurrence has been observed and transcribed. Tasks:
+
+- [ ] **F10 evidence.** On the next `layout=footer` refusal, read its
+  `footer=` field (logged since 0.83.23; the running service must be 0.83.23
+  or newer). It names each footer piece without screen text.
+- [ ] **F10 fix.** If `footer=` shows the suspected stop-agents rewording
+  (`KEY+KEY+repeat+to+stop+background+agents`), confirm the exact row once
+  from a live screen, add it as a privacy-redacted fixture, show the failing
+  test, then accept `repeat` beside `twice`/`again` in
+  `_FOOTER_STOP_AGENTS`. Any other unknown piece gets the same treatment and
+  nothing broader.
+- [ ] **F11 evidence.** On the next `layout=box-top` refusal, capture the
+  box (it clears within a second, so only a running capture catches it) and
+  decide from the real screen whether the 40-row bound or the dashed-separator
+  rule is the gap.
+
+**When it happens next**, collect, without persisting raw screens:
+
+1. The log line: `grep -a "unsupported-permission-layout"
+   ~/.local/state/agent-while-true/agent-while-true.log | tail`, keeping its
+   time, session, process, `layout=`, `shape=` and `footer=` fields.
+2. The provider version: `readlink /proc/<pid>/exe` for the logged process.
+3. What the agent was doing: the tool calls at that time in the session's
+   `~/.claude*/projects/<repo>/*.jsonl` transcript, especially running
+   background tasks or agents (metadata only, no command text).
+4. If the box is still on screen: read it through the Konsole adapter
+   (`KonsoleAdapter().read_visible_text(ref, 80)`) in memory, and transcribe
+   only the question, menu and footer rows, with paths and commands redacted,
+   into a fixture in `tests/screens.py`.
+5. A live capture for rare boxes: a bounded read-only loop over the Claude
+   tabs (foreground `/proc/<pid>/exe` under `claude/versions/`) that prints the
+   menu and footer rows only when `recognise(...).state` is
+   `APPROVAL_PENDING` and `approval_layout(...)` is not `exact`. It never
+   sends input and never writes a screen to disk.
+
 ### F9 — Capture remaining MPT permission-layout gaps
 
 On 2026-10-26 the input-owning v0.71.2 dashboard recorded seven unsupported

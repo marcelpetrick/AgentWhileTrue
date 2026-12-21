@@ -18,7 +18,11 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 - [ ] F10: 21 more Claude `footer` refusals since 2026-12-16, each the tested
   menu above an unknown footer row; Claude Code 2.1.349+ holds only "repeat to
   stop background agents". Refusals now log the footer's hint words
-  (`footer=`, 0.83.23); accept the rewording only after one is observed.
+  (`footer=`, 0.83.23). Next occurrence: collect the evidence listed in
+  [OPEN_ISSUES.md](OPEN_ISSUES.md#f10-and-f11--collect-evidence-on-the-next-refusal),
+  then add the fixture and accept only the observed rewording.
+- [ ] F11: capture the next `box-top` refusal the same way before changing
+  the 40-row bound.
 - [x] README "Project history" chart: `scripts/history_chart.py` measures
   every first-parent commit from Git objects and the pipeline checks it in a
   complete clone (0.83.22).
