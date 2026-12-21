@@ -13,6 +13,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.19] - 2026-12-21
+
+### Fixed
+
+- `fullAutoMode.sh` no longer pipes `pipx list` into `grep -q`: under
+  `pipefail` an early grep exit could fail the producer and misreport an
+  installed tool as missing (ShellCheck 0.12.0 SC2337). The listing is now
+  passed as a here-string.
+
 ## [0.83.18] - 2026-12-11
 
 ### Changed

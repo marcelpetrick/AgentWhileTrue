@@ -91,7 +91,7 @@ printf '\n%s\n' '[3/6] Installing the verified wheel with pipx'
 # `pipx install --force --python` ignores --python for an existing environment.
 # Remove only this application's managed venv first so the validated 3.14
 # interpreter is authoritative for both upgrades and fresh installs.
-if pipx list --short | grep -Eq '^agent-while-true[[:space:]]'; then
+if grep -Eq '^agent-while-true[[:space:]]' <<<"$(pipx list --short)"; then
     pipx uninstall agent-while-true
 fi
 pipx install --python "$SYSTEM_PYTHON" "$wheel"
