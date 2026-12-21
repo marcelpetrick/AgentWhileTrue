@@ -13,6 +13,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.25] - 2026-12-21
+
+### Changed
+
+- Release of the README project-history chart (0.83.22), the text-free
+  `footer=` diagnostic for refused Claude permission footers (0.83.23) and
+  the documented F10/F11 evidence tasks (0.83.24). The README installs
+  0.83.25.
+
 ## [0.83.24] - 2026-12-21
 
 ### Changed
