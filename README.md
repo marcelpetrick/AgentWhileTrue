@@ -361,6 +361,26 @@ Unknown or stale quota never means available. The reasoning is in
 [docs/vision.md](docs/vision.md); the implemented gates are in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Project history
+
+![Lines of code per area across the Agent While True project history](docs/project-history/loc-history.svg)
+
+The chart measures every first-parent commit straight from Git objects,
+without checking out or changing the working tree. It stacks non-blank,
+non-comment-only lines for core logic, the Claude and Codex screen
+recognizers, the terminal UI, tests, tooling and documentation; the black line
+uses the right axis for the test-to-product-code ratio. Red lines are release
+tags and the blue marker is the current version. The generated files are left
+out of their own count.
+
+- Current counts: [docs/project-history/loc-current.md](docs/project-history/loc-current.md).
+- Refresh: `git fetch --tags && python3 scripts/history_chart.py`, so the
+  release markers match the public repository.
+- Enforcement: `localPipeline.sh` runs the generator with `--check` in a
+  complete clone, so a stale chart fails the local pipeline and CI.
+
+Neither file is packaged in the installed wheel.
+
 ## Documentation
 
 | Document | Read it for |

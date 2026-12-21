@@ -112,6 +112,20 @@ The pipeline calls these; each also runs on its own from the repository root.
   that project identity, version and licence agree across the two. Generation
   refuses inexact runtime requirements. Reads only the given files; writes only
   under the output directory; build and dev environments are out of scope.
+- `python3 scripts/history_chart.py [--check]` regenerates the README's
+  project-history chart, `docs/project-history/loc-history.svg`, and its table
+  `docs/project-history/loc-current.md`. It reads every first-parent commit
+  and the `agentwhiletrue-v*` tags through `git ls-tree` and `git cat-file`
+  without checking anything out, counts non-blank, non-comment-only lines per
+  area (every non-blank Markdown line), and leaves the two generated files out
+  of the count. A tag on `HEAD` is drawn as the blue current marker, so
+  tagging a release does not make the chart stale. `--check` writes nothing
+  and exits 1 when either file differs from a fresh render; without it the
+  two files are rewritten. Every commit changes the counts, so commit first,
+  regenerate, and amend the commit with the two files; the pipeline runs
+  `--check` whenever the checkout is a complete (non-shallow) clone, and both
+  CI workflows check out the full history for it. Needs Git and the standard
+  library only; reads nothing outside the repository.
 - `scripts/container-entrypoint.sh` is the image's entrypoint: with no
   arguments it runs `simulate --all`; it passes only `simulate`, `--version`
   and `--help` to `scripts/container-simulate.py` and refuses every other

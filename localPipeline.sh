@@ -19,7 +19,8 @@ usage() {
 Usage: ./localPipeline.sh [--noRun]
 
 Runs the same complete gate used by GitHub Actions:
-  1. Require Python 3.14 and verify the pinned quality toolchain
+  1. Require Python 3.14 and verify the pinned quality toolchain, and in a
+     complete Git clone that the README's project-history chart is current
   2. Ruff lint/format, strict mypy, ShellCheck, tests and coverage
   3. Run every safety simulation
   4. Build the source distribution and wheel
@@ -184,6 +185,16 @@ PY
 PIPELINE_RESULTS+=("Python baseline  : PASS (3.14 only)")
 
 ensure_toolchain
+
+# The project-history chart in the README is generated from Git history, so it
+# is checked only in a complete clone; the source archive below has no history.
+if git rev-parse --is-inside-work-tree > /dev/null 2>&1 \
+    && [[ "$(git rev-parse --is-shallow-repository)" == false ]]; then
+    "$PYTHON_BIN" scripts/history_chart.py --check
+    PIPELINE_RESULTS+=("Project history  : PASS (chart matches Git history)")
+else
+    PIPELINE_RESULTS+=("Project history  : SKIP (no complete Git history)")
+fi
 
 scripts/quality.sh
 PIPELINE_RESULTS+=("Quality gate     : PASS (Ruff, mypy, ShellCheck, pytest coverage)")

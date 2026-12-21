@@ -13,6 +13,12 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 
 ## Current status
 
+### Work plan — 2026-12-21
+
+- [x] README "Project history" chart: `scripts/history_chart.py` measures
+  every first-parent commit from Git objects and the pipeline checks it in a
+  complete clone (0.83.22).
+
 ### Work plan — 2026-12-11
 
 - [x] A Claude tab sat for hours after its 8am reset: Claude Code 2.1.341 did
