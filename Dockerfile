@@ -7,7 +7,7 @@
 # The published image is intentionally an offline simulation artifact. It does
 # not contain qdbus or either provider CLI, and its entrypoint refuses every
 # command that could inspect or control a host terminal.
-ARG PYTHON_IMAGE=python:3.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
+ARG PYTHON_IMAGE=python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
 FROM ${PYTHON_IMAGE}
 
 ARG VERSION

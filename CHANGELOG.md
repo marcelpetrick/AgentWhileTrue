@@ -13,6 +13,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.20] - 2026-12-21
+
+### Changed
+
+- Dependencies moved to their latest stable releases: ruff 0.17.8, mypy
+  2.5.0, `softprops/action-gh-release` v3.1.0 (verifies uploaded assets
+  before publishing) and the refreshed `python:3.14-slim` base image digest
+  (Python 3.14.11).
+
 ## [0.83.19] - 2026-12-21
 
 ### Fixed
