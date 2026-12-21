@@ -40,10 +40,11 @@ PATTERNS_VERSION: Final = "codex-0.167-keep-model/14"
 VERIFIED_VERSIONS: Final = ("0.173.0",)
 VERIFIED_AGAINST: Final = f"Codex CLI {VERIFIED_VERSIONS[-1]}"
 
-# Codex's compact blocking composer fits inside eight rows, including the
-# wrapped purchase links seen in 0.153.4. A wider generic window retained the
-# old banner after a continued turn and could propose duplicate input.
-CODEX_LIVE_LINES: Final = 8
+# Codex's blocking composer: the wrapped banner, its blank rows, the padded
+# composer of 0.179.0 and its wrapped status and hint rows. A historical banner
+# inside this window never counts: the exact gate requires only blank rows
+# between banner and composer, and later output starts a new turn.
+CODEX_LIVE_LINES: Final = 12
 
 #: What is typed into the composer to pick the work back up. Deliberately a
 #: plain instruction with no slash command: a slash command that has been
@@ -137,7 +138,9 @@ _FULL_STATUS_FOOTER = re.compile(
     r" · [\w.-]+ · [\w./-]+ · Context \d{1,3}% used · 5h \d{1,3}% left"
     r" · weekly \d{1,3}% left · \d+\.\d+\.\d+ · \d+(?:\.\d+)?[KM]? window"
     r" · \d+(?:\.\d+)?[KM]? used · \d+(?:\.\d+)?[KM]? in · \d+(?:\.\d+)?[KM]? out"
-    r" · [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} · Standard\s*$",
+    r" · [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} · Standard"
+    # 0.179.0 appends the main agent's exact label.
+    r"(?: · Main \[default\])?\s*$",
     re.IGNORECASE,
 )
 
@@ -145,11 +148,16 @@ _FULL_STATUS_FOOTER = re.compile(
 def _join_wrapped_status(rows: list[str]) -> list[str]:
     """Rejoin a full status line that Codex wrapped onto two rows.
 
-    Only a first row ending in a separator, followed by an indented second row,
-    that together form :data:`_FULL_STATUS_FOOTER` count as one row; every
-    other pair is left as two rows and judged (and refused) separately.
+    Only a first row ending in a separator, or an indented second row starting
+    with one (0.179.0), that together form :data:`_FULL_STATUS_FOOTER` count
+    as one row; every other pair is left as two rows and judged (and refused)
+    separately.
     """
-    if len(rows) >= 2 and rows[0].rstrip().endswith(" ·") and rows[1].startswith("  "):
+    if (
+        len(rows) >= 2
+        and rows[1].startswith("  ")
+        and (rows[0].rstrip().endswith(" ·") or rows[1].startswith("  · "))
+    ):
         joined = f"{rows[0].rstrip()} {rows[1].strip()}"
         if _FULL_STATUS_FOOTER.fullmatch(joined):
             return [joined, *rows[2:]]
@@ -407,6 +415,41 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
 )
 
 
+#: Codex 0.179.0's row above the composer while shell commands run on. Only
+#: this exact row, set apart by blank rows, is dropped before recognition.
+_BACKGROUND_TERMINALS = re.compile(
+    r"^  \d{1,3} background terminals? running · /ps to view · /stop to close$"
+)
+
+
+def _without_background_terminals(lines: list[str]) -> list[str]:
+    """Drop Codex's exact background-terminals row directly above the composer.
+
+    The row must be preceded by a blank row and followed only by blank rows up
+    to the composer; any other position or wording leaves the screen unchanged,
+    so it keeps the banner from reading as the exact limit composer.
+    """
+    composer = next(
+        (
+            index
+            for index in range(len(lines) - 1, -1, -1)
+            if lines[index].strip().startswith("\N{SINGLE RIGHT-POINTING ANGLE QUOTATION MARK}")
+        ),
+        -1,
+    )
+    row = composer - 1
+    while row > 0 and not lines[row].strip():
+        row -= 1
+    if (
+        row < 1
+        or row == composer - 1
+        or lines[row - 1].strip()
+        or not _BACKGROUND_TERMINALS.fullmatch(lines[row].rstrip())
+    ):
+        return lines
+    return [*lines[:row], *lines[row + 1 :]]
+
+
 def _without_recap(lines: list[str]) -> list[str]:
     """Drop Codex's exact recap block (and its trailing blanks) above the composer.
 
@@ -474,7 +517,7 @@ class CodexAdapter(ProviderAdapter):
         live_lines: int = CODEX_LIVE_LINES,
     ) -> Recognition:
         """Restrict Codex decisions to its immediate prompt area."""
-        original_lines = _without_recap(lines)
+        original_lines = _without_recap(_without_background_terminals(lines))
         lines = _without_particles(original_lines)
         dialog = _keep_model_dialog(original_lines)
         if dialog is not None:

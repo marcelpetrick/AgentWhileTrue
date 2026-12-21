@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.26] - 2026-12-21
+
+### Fixed
+
+- A Codex CLI 0.179.0 usage limit read as an active session, so no
+  continuation followed its reset: the new "N background terminals running"
+  row above the composer, the composer's blank padding and a status line
+  wrapped before a separator kept the banner out of the live window. That
+  exact row is dropped before recognition, the Codex live window grows from
+  eight to twelve rows (a historical banner still never counts), and the
+  wrapped status line may end in `Main [default]`. Fixture
+  `CODEX_0_179_LIMIT_BACKGROUND_TERMINALS` and its fail-closed variants.
+
 ## [0.83.25] - 2026-12-21
 
 ### Changed

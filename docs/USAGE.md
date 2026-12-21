@@ -702,7 +702,10 @@ today, as an absolute date (`try again at Nov 11th, 2026 2:48 AM.`). Codex's
 `↳ Recap:` summary between banner and composer, and a status row ending in the
 thread title and `Main [default]`, are accepted only in their exact observed
 shape; recap text that reads like any recognised prompt, or any other row,
-keeps the screen manual.
+keeps the screen manual. Codex 0.179.0's `N background terminals running ·
+/ps to view · /stop to close` row, set apart by blank rows directly above the
+composer, its padded composer and its full status line wrapped before a
+separator and ending in `Main [default]` are accepted the same way.
 
 `RETRY_SCHEDULE=60,120,300,600,900,1800,1800,3600,3600,3600,3600` configures
 11 attempts with a delayed backoff: the first trial one minute after the

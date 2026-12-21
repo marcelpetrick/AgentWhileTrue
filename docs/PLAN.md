@@ -15,6 +15,14 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 
 ### Work plan — 2026-12-21
 
+- [x] A Codex 0.179.0 tab sat at its usage limit with no continuation armed:
+  a new "N background terminals running" row above the composer, blank
+  padding around the composer and a status line wrapped before a separator
+  pushed the banner out of the eight-row live window, so the screen read as
+  active. The exact row is now dropped, the live window is twelve rows and
+  the wrapped status line may end in `Main [default]` (fixture
+  `CODEX_0_179_LIMIT_BACKGROUND_TERMINALS`, 0.83.26). Codex approval menus
+  stay verified against 0.173.0 until a 0.179.0 box is seen live.
 - [ ] F10: 21 more Claude `footer` refusals since 2026-12-16, each the tested
   menu above an unknown footer row; Claude Code 2.1.349+ holds only "repeat to
   stop background agents". Refusals now log the footer's hint words

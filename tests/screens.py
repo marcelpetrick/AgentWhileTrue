@@ -335,6 +335,34 @@ CODEX_0_172_WRAPPED_STATUS_SHORTCUTS = [
     "  ← for agents · ? for shortcuts" + " " * 60 + "⚠ 9 warnings · f2 to view",
 ]
 
+# Redacted from the live Codex CLI 0.179.0 session behind the 2026-12-21
+# screenshot (wide terminal). Three changes hid the exact tested limit
+# composer: a "N background terminals running" row between banner and
+# composer, blank padding rows around the composer that pushed the banner out
+# of the old eight-row live window, and a status line that wraps before a
+# separator and ends in "Main [default]". The operator's earlier message, the
+# path, thread title and session ID are redacted; the banner, indentation,
+# blank rows, composer and footers are verbatim.
+CODEX_0_179_LIMIT_BACKGROUND_TERMINALS = [
+    "› status please",
+    "",
+    "",
+    "■ You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit "
+    "https://chatgpt.com/settings/usage to purchase more credits or try again at",
+    "4:36 PM.",
+    "",
+    "  2 background terminals running · /ps to view · /stop to close",
+    "",
+    "",
+    "› Ask Codex to do anything",
+    "",
+    "  GPT-6.2-Sol medium · Context 25% left · ~/repos/project · GPT-6.2-Sol · project"
+    " · main · Context 75% used · 5h 0% left · weekly 37% left · 0.179.0",
+    "  · 475K window · 1.3M used · 72.7M in · 138K out"
+    " · 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d · Standard · Main [default]",
+    "  ← for agents · ? for shortcuts" + " " * 104 + "⚠ 4 warnings · f2 to view",
+]
+
 # Redacted from the 2026-10-16 16:14 screenshot: repeated failed continuations
 # retained the exact same 12:45 banner, with a brief Working redraw between
 # retries. The account/project/model status is omitted; the limit and composer
