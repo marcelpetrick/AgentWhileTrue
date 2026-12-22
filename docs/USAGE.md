@@ -934,17 +934,17 @@ changes into a dangerous one in between gets no Enter.
 
 | Rule | Catches, for example |
 | --- | --- |
-| `privilege` | `sudo`, `doas`, `pkexec`, `su -` |
-| `delete-outside` | `rm -r` of `/…`, `~`, `$HOME` or `..` (not `/tmp` or relative paths), `find / … -delete`, `shred` |
-| `git-force-push` / `git-remote-delete` | `push --force`, `-f`, `+branch`, `push --delete`, `push origin :branch` |
-| `git-history-rewrite` / `git-discard-work` | `filter-repo`, `filter-branch`, `reset --hard`, `clean -f`, `stash drop`, `branch -D` |
-| `download-to-shell` | `curl … \| sh`, `bash <(curl …)`, `wget … \| python3` |
-| `disk` / `system-power` / `kill-all` / `fork-bomb` | `mkfs`, `dd of=/dev/…`, `reboot`, `systemctl poweroff`, `kill -9 -1`, `killall` |
-| `system-permissions` / `system-files` | `chmod -R` or `chown` outside the project, `chmod 777`, writes to `/etc`, `/usr`, `/boot` … |
-| `credentials` | `~/.ssh`, `id_ed25519`, `.env` (not `.env.example`), `.aws`, `.netrc`, `.npmrc`, `secrets.json` |
+| `privilege` | `sudo`, `doas`, `pkexec`, `su -`, also called by path (`/usr/bin/sudo`) |
+| `delete-outside` | `rm`, `unlink` or `rmdir` of `/…`, `~`, `$HOME` or `..` (not below `/tmp/` or relative paths), `find / … -delete`, `shred`. Limit: the project folder is unknown to this check, so deleting without `-r` by an absolute path below `/home/` stays answerable, even outside the project |
+| `git-force-push` / `git-remote-delete` | `push --force`, `-f` (also bundled, `-uf`), `--mirror`, `+branch`, `push --delete`, `-d`, `push origin :branch` |
+| `git-history-rewrite` / `git-discard-work` | `git rebase` (not `--abort`), `commit --amend`, `filter-repo`, `filter-branch`, `reset --hard`, `clean -f`, `stash drop`, `branch -D` |
+| `download-to-shell` | `curl … \| sh`, also through `tee`, `env` or `/bin/sh`; `bash <(curl …)`, `eval "$(curl …)"`, `source <(curl …)`, `wget … \| python3` |
+| `disk` / `system-power` / `kill-all` / `fork-bomb` | `mkfs`, `dd of=/dev/…`, `reboot`, `systemctl poweroff`, `kill -9 -1`, `killall`, `pkill` |
+| `system-permissions` / `system-files` | `chmod -R` or `chown` outside the project, `chmod 777`, writes to `/etc`, `/usr`, `/boot` … by redirect, `tee`, `cp`, `mv`, `install`, `ln`, `rsync` or `sed -i` |
+| `credentials` | `~/.ssh`, `id_ed25519`, `.env` (not `.env.example`), `.aws`, `.netrc`, `.npmrc`, `secrets.json`, Codex's login `.codex*/auth.json` |
 | `agent-settings` | Claude's or Codex's own settings: `.claude*/settings*`, `.codex*/config`, `.claude.json` |
-| `publish` / `shared-service` / `http-delete` | `npm publish`, `twine upload`, `docker push`, `gh pr merge`, `glab mr merge`, `gh release create`, `-X DELETE` |
-| `database-drop` | `DROP TABLE`, `DROP DATABASE`, `TRUNCATE TABLE` |
+| `publish` / `shared-service` / `http-delete` | `npm publish`, `uv publish`, `twine upload`, `docker push`, `gh pr merge`, `glab mr merge` or `accept`, an API call to `…/pulls/1/merge`, `gh release create`, `-X DELETE`, `--method=DELETE` |
+| `database-drop` | `DROP TABLE`, `DROP DATABASE`, `TRUNCATE TABLE`, `dropdb` |
 | `command-cut-off` | a command box whose top is out of view (no top rule on screen, or Claude's "↑ N more lines" hint) |
 
 A file edit ("Do you want to create/overwrite/make this edit to …?", or

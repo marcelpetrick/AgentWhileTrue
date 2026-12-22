@@ -13,6 +13,22 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.32] - 2026-12-23
+
+### Fixed
+
+- Auto-yes leaves dangerous commands to the operator in their everyday
+  spellings too. Newly held back: single-file deletes outside the project,
+  commands called by path (`/bin/rm`, `/usr/bin/sudo`), downloads that reach a
+  shell through `tee`, `env`, `eval`, `source` or an address containing `&`,
+  Codex's login file `auth.json`, bundled force flags (`git push -uf`),
+  `--mirror`, `git rebase`, `commit --amend`, merge API calls, `glab mr accept`,
+  `uv publish`, `--method=DELETE`, `pkill`, `dropdb`, and `cp`, `mv` or `sed -i`
+  into system folders. A non-recursive delete by an absolute path below
+  `/home/` stays answerable, because the project folder is unknown there.
+- The danger rules match in linear time; a long permission box could make them
+  backtrack for seconds.
+
 ## [0.83.31] - 2026-12-23
 
 ### Fixed
