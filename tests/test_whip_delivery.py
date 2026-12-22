@@ -151,17 +151,13 @@ def test_a_process_swapped_after_the_screen_read_is_caught_last(tmp_path: Path) 
     assert [session for session, _ in kit.sent] == [CODEX]
 
 
-def test_unsafe_sessions_and_pending_resumes_are_left_alone(tmp_path: Path) -> None:
+def test_pending_resumes_are_left_alone(tmp_path: Path) -> None:
     kit, claude, codex = _kit(tmp_path)
-    kit.supervisor.mark_unsafe(claude, "operator")
     kit.supervisor.store.plan("resume-1", provider="codex", session=codex, process="p")
     kit.supervisor.sessions[codex].pending_key = "resume-1"
 
-    assert _whip(kit) == {
-        claude: "session-unsafe",
-        codex: "queued:action-in-flight",
-    }
-    assert kit.sent == []
+    assert _whip(kit) == {claude: "delivered", codex: "queued:action-in-flight"}
+    assert [session for session, _ in kit.sent] == [CLAUDE]
 
 
 @pytest.mark.parametrize("text", ["", "line\nbreak", "esc\x1b[31m", "café"])
@@ -261,9 +257,10 @@ def test_each_session_gets_its_own_reminder_and_refusals_spend_none(tmp_path: Pa
     assert outcomes[codex].phrase == 1
     assert kit.sent == [(CODEX, whip_keystrokes(message(1)))]
 
-    (tmp_path / "unsafe").mkdir()
-    kit, claude, codex = _kit(tmp_path / "unsafe")
-    kit.supervisor.mark_unsafe(claude, "operator")
+    (tmp_path / "refused").mkdir()
+    kit, claude, codex = _kit(tmp_path / "refused")
+    kit.inspector.add_shell(5000, tty="pts/3")
+    kit.terminal.set_foreground(CLAUDE, 5000)
     outcomes = kit.supervisor.whip(_messages())
     assert outcomes[claude].phrase is None
     assert outcomes[codex].phrase == 0

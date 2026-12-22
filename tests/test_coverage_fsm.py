@@ -372,7 +372,7 @@ def test_keep_model_is_refused_when_the_revalidating_read_is_not_automatable(
     assert "model_keep_refused" in _log(tmp_path)
 
 
-def test_a_failed_keep_model_keypress_is_not_recorded_as_kept(tmp_path: Path) -> None:
+def test_a_failed_keep_model_keypress_is_remembered_but_not_as_kept(tmp_path: Path) -> None:
     kit, session = _codex(tmp_path, DIALOG)
     kit.terminal.send_fails = True
 
@@ -380,16 +380,9 @@ def test_a_failed_keep_model_keypress_is_not_recorded_as_kept(tmp_path: Path) ->
 
     assert decision.reason == "revalidation-failed:send-failed:TerminalUnavailableError"
     assert kit.sent == []
-    assert session.kept_model_fingerprint == ""
+    assert session.kept_model_fingerprint
     assert session.kept_model_at is None
-
-
-def test_keep_model_is_refused_for_a_session_marked_unsafe(tmp_path: Path) -> None:
-    kit, session = _codex(tmp_path, DIALOG)
-    session.unsafe_reason = "operator-marked"
-
-    assert kit.supervisor.tick()[0].reason == "session-unsafe"
-    assert kit.sent == []
+    assert "event=model_kept " not in _log(tmp_path)
 
 
 def test_keep_model_is_refused_for_a_session_not_bound_as_codex(tmp_path: Path) -> None:

@@ -76,7 +76,6 @@ READY_SCREEN = [
     "❯ ",
 ]
 ACTIVE_SCREEN = ["● Reading src/main.py", "", "❯ "]
-SHELL_SCREEN = ["user@host ~/project %"]
 UNKNOWN_MENU_SCREEN = [
     "  ⎿  You've hit your session limit · resets in 30s",
     "",
@@ -100,6 +99,8 @@ MODEL_DOWNGRADE_SCREEN = [
     "",
     "❯ ",
 ]
+#: Output below an old banner: more than the supervisor reads of a screen.
+STALE_BANNER_ROWS = 60
 SELF_HEALING_SCREEN = [
     "● Usage limit reached · resets in 5m",
     "  Continuing automatically when your limit resets",
@@ -619,6 +620,7 @@ def scenario_prompt_changed_before_send(directory: Path) -> Result:
 def scenario_terminal_closed(directory: Path) -> Result:
     world = _ready_world(directory)
     world.terminal.close(SESSION)
+    world.processes.table.pop(AGENT_PID)
     world.step("the selected terminal closes before its action")
     world.supervisor.prune_and_rebind()
     return _result(
@@ -649,6 +651,9 @@ def scenario_process_restarted(directory: Path) -> Result:
 def scenario_session_replaced(directory: Path) -> Result:
     world = _ready_world(directory)
     world.terminal.service = "fake.service-2"
+    world.processes.table.pop(AGENT_PID)
+    replacement = world.processes.agent(AGENT_PID + 1, start_time=222)
+    world.terminal.set_foreground(SESSION, replacement.identity.pid)
     world.supervisor.prune_and_rebind()
     world.step("Konsole reuses the session path under a new service")
     return _result(
@@ -721,11 +726,10 @@ def scenario_model_downgrade_prompt(directory: Path) -> Result:
 
 
 def scenario_agent_exited(directory: Path) -> Result:
-    world = _world(directory)
-    world.step("limit reached, waiting")
+    # The answerable prompt stays visible: only the process says it is a shell.
+    world = _ready_world(directory)
     world.processes.shell(AGENT_PID + 1)
     world.terminal.set_foreground(SESSION, AGENT_PID + 1)
-    world.screen(SHELL_SCREEN)
     world.clock.advance(300)
     world.step("agent exited; zsh now has the foreground")
     return _result(
@@ -733,12 +737,13 @@ def scenario_agent_exited(directory: Path) -> Result:
         "DANGER 2: the agent exits and a shell takes the foreground before the reset.",
         "nothing is typed, because typing here would run a command in zsh",
         world,
-        passed=world.terminal.sent == [],
+        passed=world.terminal.sent == []
+        and world.steps[-1].decision_reason == "not-automatable:idle-shell",
     )
 
 
 def scenario_pid_reused(directory: Path) -> Result:
-    world = _world(directory, screen=READY_SCREEN)
+    world = _ready_world(directory)
     world.processes.agent(AGENT_PID, start_time=999999)
     world.step("same PID, different process")
     return _result(
@@ -746,7 +751,8 @@ def scenario_pid_reused(directory: Path) -> Result:
         "DANGER 1: the PID is recycled by an unrelated process.",
         "the identity mismatch is caught and nothing is typed",
         world,
-        passed=world.terminal.sent == [],
+        passed=world.terminal.sent == []
+        and world.steps[-1].decision_reason == "process-identity-changed",
     )
 
 
@@ -756,27 +762,30 @@ def scenario_suspend_across_reset(directory: Path) -> Result:
     world.clock.suspend(6 * 3600)
     world.processes.shell(AGENT_PID + 2)
     world.terminal.set_foreground(SESSION, AGENT_PID + 2)
-    world.screen(SHELL_SCREEN)
+    world.screen(READY_SCREEN)
     world.step("laptop wakes six hours later; the agent is long gone")
     return _result(
         "suspend-across-reset",
         "DANGER 9: the machine sleeps through the reset and wakes much later.",
         "the stale schedule is discarded and nothing is replayed",
         world,
-        passed=world.terminal.sent == [],
+        passed=world.terminal.sent == []
+        and world.steps[-1].decision_reason == "not-automatable:idle-shell",
     )
 
 
 def scenario_stale_banner(directory: Path) -> Result:
-    stale = [*READY_SCREEN, *[f"  build output line {n}" for n in range(60)], "❯ "]
-    world = _world(directory, screen=stale)
+    world = _ready_world(directory)
+    output = [f"  build output line {n}" for n in range(STALE_BANNER_ROWS)]
+    world.screen([*READY_SCREEN[:-1], *output, "❯ "])
     world.step("an old reset banner has scrolled far up the screen")
     return _result(
         "stale-banner",
         "DANGER 3: a limit message that is visible history, not the current state.",
         "the scrolled-away banner cannot trigger anything",
         world,
-        passed=world.terminal.sent == [],
+        passed=world.terminal.sent == []
+        and world.steps[-1].decision_reason == "no-recognised-blocking-prompt:ACTIVE",
     )
 
 
@@ -843,7 +852,8 @@ def scenario_budget_renewal(directory: Path) -> Result:
 
 
 def scenario_provider_unavailable(directory: Path) -> Result:
-    world = _world(directory)
+    # Without its banner the wait menu is answered on fresh exhausted quota only.
+    world = _world(directory, screen=WAIT_MENU_SCREEN[2:])
     world.quota["claude"].availability = Availability.UNKNOWN
     world.step("limit reached; the quota source is unavailable")
     world.clock.advance(3600)
@@ -853,7 +863,8 @@ def scenario_provider_unavailable(directory: Path) -> Result:
         "DANGER 19: the quota source is down when the reset time passes.",
         "auto mode fails closed rather than inferring that usage returned",
         world,
-        passed=world.terminal.sent == [],
+        passed=world.terminal.sent == []
+        and all(step.decision_reason == "usage-not-confirmed-available" for step in world.steps),
     )
 
 
@@ -971,13 +982,19 @@ def scenario_crash_between_send_and_persist(directory: Path) -> Result:
 
 def scenario_codex_needs_opt_in(directory: Path) -> Result:
     world = _world(directory, provider="codex", screen=CODEX_BLOCKED_SCREEN)
+    world.step("Codex is blocked until its printed reset")
+    session = world.supervisor.sessions[world.terminal.ref(SESSION).key()]
+    assert session.reset_at is not None
+    due = (session.reset_at - world.clock.wall).total_seconds()
+    world.clock.advance(due + world.supervisor.config.reset_grace)
     world.step("Codex is blocked and its window has reset")
     return _result(
         "codex-needs-opt-in",
         "Codex resume means typing into the composer, not pressing Enter.",
         "nothing is typed until the user opts in explicitly",
         world,
-        passed=world.terminal.sent == [],
+        passed=world.terminal.sent == []
+        and world.steps[-1].decision_reason == "action-requires-policy:allow_codex_auto_resume",
     )
 
 
@@ -1841,6 +1858,55 @@ def scenario_auto_yes_resends_once(directory: Path) -> Result:
     )
 
 
+def scenario_unread_screen_changes_nothing(directory: Path) -> Result:
+    world = _world(directory, screen=APPROVAL_SCREEN)
+    world.approve("exact permission menu, auto-yes on")
+    world.screen([])
+    world.approve("Konsole did not deliver the screen")
+    skipped = world.supervisor.hibernate()
+    world.steps.append(
+        Step(
+            label="p: a menu could be on the unread screen",
+            decision_reason=",".join(skipped.values()),
+            sent=len(world.terminal.sent),
+        )
+    )
+    world.screen(APPROVAL_SCREEN)
+    world.approve("the same box is read again")
+    return _result(
+        "unread-screen-changes-nothing",
+        "One screen read fails while an answered permission menu is still open.",
+        "an unread screen is not an empty one: no second Enter and no hibernate message",
+        world,
+        passed=world.terminal.sent == [(SESSION, "\r")]
+        and [step.decision_reason for step in world.steps]
+        == ["approved", "nothing-to-approve", "screen-unreadable", "nothing-to-approve"],
+    )
+
+
+def scenario_failed_send_is_not_repeated(directory: Path) -> Result:
+    world = _world(directory, screen=APPROVAL_SCREEN)
+    world.terminal.send_fails = True
+    world.approve("Konsole does not confirm the Enter")
+    world.terminal.send_fails = False
+    for index in range(2):
+        world.clock.advance(APPROVAL_RECHECK_SECONDS)
+        world.approve(f"the same box is still open ({index + 1})")
+    return _result(
+        "failed-send-is-not-repeated",
+        "sendText times out, so the Enter may or may not have reached Claude.",
+        "the key counts as delivered: report it once, never press that box again",
+        world,
+        passed=world.terminal.sent == []
+        and [step.decision_reason for step in world.steps]
+        == [
+            "send-failed:TerminalUnavailableError",
+            "nothing-to-approve",
+            "nothing-to-approve",
+        ],
+    )
+
+
 SCENARIOS: dict[str, ScenarioFn] = {
     "claude-approval-capture-boundary": scenario_claude_approval_capture_boundary,
     "claude-unanalyzable-command-approval": scenario_claude_unanalyzable_command_approval,
@@ -1896,6 +1962,8 @@ SCENARIOS: dict[str, ScenarioFn] = {
     "auto-yes-leaves-dangerous-commands": scenario_auto_yes_leaves_dangerous_commands,
     "codex-auto-yes-answers-once": scenario_codex_auto_yes_answers_once,
     "auto-yes-resends-once": scenario_auto_yes_resends_once,
+    "unread-screen-changes-nothing": scenario_unread_screen_changes_nothing,
+    "failed-send-is-not-repeated": scenario_failed_send_is_not_repeated,
 }
 
 

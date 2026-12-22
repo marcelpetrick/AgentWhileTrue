@@ -148,7 +148,8 @@ def test_fake_adapter_models_a_closed_tab() -> None:
     adapter.close("/Sessions/1")
     assert adapter.list_sessions() == []
     assert adapter.foreground_pid(ref) == 0
-    assert adapter.read_visible_text(ref) == []
+    with pytest.raises(TerminalUnavailableError):
+        adapter.read_visible_text(ref)
     with pytest.raises(TerminalUnavailableError):
         adapter.send_text(ref, "\r")
 
@@ -192,7 +193,7 @@ def test_a_real_call_passes_arguments_without_a_shell(tmp_path) -> None:
     assert adapter.is_available()
 
 
-def test_a_failing_call_is_none_and_every_reader_degrades(tmp_path) -> None:
+def test_a_failing_call_is_none_and_only_a_screen_read_raises(tmp_path) -> None:
     adapter = KonsoleAdapter(qdbus=_fake_qdbus(tmp_path, "exit 3"))
     ref = SessionRef("konsole", "org.kde.konsole-1", "/Sessions/1")
     assert adapter._call("x") is None
@@ -201,7 +202,8 @@ def test_a_failing_call_is_none_and_every_reader_degrades(tmp_path) -> None:
         adapter.services()
     assert adapter._session_paths("org.kde.konsole-1") == []
     assert adapter.foreground_pid(ref) == 0
-    assert adapter.read_visible_text(ref) == []
+    with pytest.raises(TerminalUnavailableError):
+        adapter.read_visible_text(ref)
 
 
 def test_an_unstartable_qdbus_is_a_failed_call(tmp_path) -> None:

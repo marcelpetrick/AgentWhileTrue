@@ -77,6 +77,8 @@ TALKATIVE = {
     "hibernate-skips-menus": [(simulate.SESSION, whip_keystrokes(HIBERNATE_MESSAGE))],
     # An answered box that stays gets exactly one more Enter, never a third.
     "auto-yes-resends-once": [(simulate.SESSION, "\r"), (simulate.SESSION, "\r")],
+    # A failed screen read between two scans does not re-arm the answered box.
+    "unread-screen-changes-nothing": [(simulate.SESSION, "\r")],
 }
 
 

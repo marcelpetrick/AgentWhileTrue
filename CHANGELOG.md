@@ -13,6 +13,29 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.33] - 2026-12-23
+
+### Fixed
+
+- A failed or blank Konsole screen read is no longer taken for an empty screen.
+  It used to re-arm an already answered permission box (a second Enter), verify
+  a continuation nobody had seen, and let the hibernate message through to a
+  screen that could show a menu. It now reports `screen-unreadable` and changes
+  nothing.
+- A failed `sendText` counts as possibly delivered: it spends an attempt, and a
+  permission box or the keep-model dialog is reported once and never pressed
+  again.
+- Sent actions are still verified after a clock jump, an observe period, a
+  switch to ask mode or one failed process read, instead of leaving the tab
+  refused as `action-in-flight` or `retry-attempt-unsettled`.
+- The first-seen date of a limit ends with confirmed work, so the next day's
+  limit is never dated a day early, and each capacity error gets its own
+  initial wait.
+- One incomplete Konsole listing no longer drops the selection of a live agent.
+- Simulations fail when the guard they are named after is missing; two new ones
+  cover the unread screen and the failed send.
+- Removed the unused unsafe-session marking and other uncalled supervisor APIs.
+
 ## [0.83.32] - 2026-12-23
 
 ### Fixed

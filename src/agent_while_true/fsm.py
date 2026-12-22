@@ -20,11 +20,13 @@ typing is exactly where "codex exited and zsh took the foreground" lives
 the screen and settles the action. Nothing blocks, so one wedged session cannot
 stall the others.
 
-**Suspend and clock changes.** Retry and grace intervals are measured on the
-monotonic clock while reset instants are wall-clock. When the two disagree by
-more than a threshold across a tick, the machine was suspended or the clock was
-corrected; every pending schedule is discarded and every session is
-revalidated from scratch (DANGER 9 and 10).
+**Suspend and clock changes.** Reset instants and the retry, grace and
+verification deadlines are wall-clock times; only the approval, keep-model and
+whip timers use the monotonic clock. When the two clocks disagree by more than
+:data:`TIME_JUMP_THRESHOLD_SECONDS` across a tick, the machine was suspended or
+the clock was corrected; every in-memory schedule is discarded and every session
+is revalidated from scratch (DANGER 9 and 10). A smaller correction shifts those
+deadlines by its own size.
 """
 
 import hashlib
@@ -143,13 +145,25 @@ class Observation:
     provider: ProviderAdapter | None
     recognition: Recognition | None
     quota: QuotaSnapshot
-    #: The screen was actually read. A failed read recognises as an empty
-    #: screen, which is not evidence that anything left it.
+    #: The screen was read and shows text. A failed or empty read carries no
+    #: recognition: it is not evidence that anything left the screen.
     screen_read: bool = False
 
     @property
     def is_agent(self) -> bool:
         return self.provider is not None
+
+    @property
+    def unread(self) -> bool:
+        """An agent holds the foreground, but its screen gave nothing to read."""
+        return self.provider is not None and not self.screen_read
+
+    @property
+    def unusable_reason(self) -> str:
+        """Why an observation without an automatable, recognised screen is refused."""
+        if self.classification.automatable and self.unread:
+            return "screen-unreadable"
+        return f"not-automatable:{self.classification.blocker or 'unknown'}"
 
 
 @dataclass(slots=True)
@@ -167,7 +181,6 @@ class SupervisedSession:
     state: SessionState = SessionState.DISCOVERED
     reset_at: datetime | None = None
     next_check_at: datetime | None = None
-    unsafe_reason: str | None = None
     last_reason: str = ""
     decision_at: datetime | None = None
     observed_at: datetime | None = None
@@ -210,14 +223,17 @@ class SupervisedSession:
     #: there after :data:`APPROVAL_RECHECK_SECONDS` is it answered once more.
     approved_fingerprint: str = ""
     #: Monotonic time of the last Enter sent onto ``approved_fingerprint``.
+    #: ``None`` when that send failed: the key may have landed, so the box
+    #: stays answered, but it never earns the extra Enter.
     approved_at: float | None = None
     #: That box has had its one extra Enter; it never gets a third.
     approval_resent: bool = False
-    #: The box outlived the extra Enter too, and that was reported once.
+    #: The box outlived its last Enter or its send failed; reported once.
     approval_stuck: bool = False
     #: The model-switch dialog this watcher answered with "Keep current model",
-    #: when, and whether it outlived that keypress (reported once, never
-    #: pressed again). Cleared once a real read shows no such dialog.
+    #: when (``None`` if that send failed), and whether it is the operator's
+    #: now (reported once, never pressed again). Cleared once a real read shows
+    #: no such dialog.
     kept_model_fingerprint: str = ""
     kept_model_at: float | None = None
     keep_model_stuck: bool = False
@@ -227,10 +243,6 @@ class SupervisedSession:
     quota: QuotaSnapshot = field(
         default_factory=lambda: unknown("unknown", "none", "not-observed-yet")
     )
-
-    @property
-    def marked_unsafe(self) -> bool:
-        return self.unsafe_reason is not None
 
     def describe_process(self) -> str:
         return self.identity.key()
@@ -310,9 +322,6 @@ class Supervisor:
             tty=identity.tty,
         )
 
-    def deselect(self, key: str) -> None:
-        self.sessions.pop(key, None)
-
     # -- observation -------------------------------------------------------
 
     def observe(self, ref: SessionRef, *, now: datetime | None = None) -> Observation:
@@ -354,15 +363,13 @@ class Supervisor:
         recognition = None
         screen_read = False
         if provider is not None:
-            try:
-                lines = self.terminal.read_visible_text(ref, self.config.visible_lines)
-                screen_read = True
-            except TerminalError:
-                lines = []
-            recognition = provider.recognise(lines, now=moment)
+            lines = self._read_screen(ref, self.config.visible_lines)
+            screen_read = bool(lines)
+            recognition = provider.recognise(lines, now=moment) if screen_read else None
             if (
                 provider.name == "claude"
                 and classification.automatable
+                and recognition is not None
                 and recognition.state is SessionState.APPROVAL_PENDING
                 and not recognition.approval_prompt
                 and self.config.visible_lines < CLAUDE_APPROVAL_CAPTURE_ROWS
@@ -372,12 +379,8 @@ class Supervisor:
                 # A 40-row transport tail can therefore clip a valid frame.
                 # Reread once with bounded headroom; never widen the grammar or
                 # retain an older prompt/veto when the new screen differs.
-                try:
-                    lines = self.terminal.read_visible_text(ref, CLAUDE_APPROVAL_CAPTURE_ROWS)
-                    screen_read = bool(lines)
-                except TerminalError:
-                    lines = []
-                    screen_read = False
+                lines = self._read_screen(ref, CLAUDE_APPROVAL_CAPTURE_ROWS)
+                screen_read = bool(lines)
                 try:
                     fresh_pid = self.terminal.foreground_pid(ref)
                 except TerminalError:
@@ -421,6 +424,14 @@ class Supervisor:
             screen_read=screen_read,
         )
 
+    def _read_screen(self, ref: SessionRef, rows: int) -> list[str]:
+        """The visible rows, or none at all when the read failed or shows no text."""
+        try:
+            lines = self.terminal.read_visible_text(ref, rows)
+        except TerminalError:
+            return []
+        return lines if any(line.strip() for line in lines) else []
+
     def _quota(self, provider: ProviderAdapter | None, pid: int) -> QuotaSnapshot:
         if provider is None:
             return unknown("unknown", "none", "not-an-agent")
@@ -453,7 +464,12 @@ class Supervisor:
                     "declined-by-user",
                     "send-failed",
                     "keep-model-awaiting-transition",
+                    "screen-unreadable",
                 }
+                # A keypress whose send failed was reported when it failed.
+                and not (
+                    decision.reason == "keep-model-unanswered" and session.kept_model_at is None
+                )
                 and not decision.reason.startswith(("revalidation-failed:", "verify:"))
                 and session.observed_state not in {"ACTIVE", "LIMIT_WARNING", "APPROVAL_PENDING"}
                 else ""
@@ -468,7 +484,8 @@ class Supervisor:
                     episode=session.retry_episode_key,
                     attempt=self._retry_attempt(session),
                 )
-            session.reported_refusal = refusal
+            if decision.reason != "screen-unreadable":
+                session.reported_refusal = refusal
             decisions.append(decision)
             self.between_steps()
         return decisions
@@ -515,6 +532,15 @@ class Supervisor:
             if now < session.verify_after:
                 return self._skip(session, "verifying")
             return self._verify(session, now)
+        sent = self.store.records.get(session.pending_key)
+        if (
+            sent is not None
+            and sent.state is ActionState.SENT
+            and self.config.mode is not Mode.OBSERVE
+        ):
+            # A clock jump or an observe period dropped the deadline, not the
+            # action: until it is settled, everything else refuses this tab.
+            return self._verify(session, now)
 
         previous_deadline = session.next_check_at
         observation = self._anchor_reset(session, self.observe(session.ref, now=now))
@@ -533,6 +559,12 @@ class Supervisor:
         ):
             session.pending_key = capacity_key
             return self._verify(session, now)
+        if observation.unread and observation.identity == session.identity:
+            # Nothing was seen: only the displayed evidence is cleared. The
+            # state, answered prompts and an earlier attempt's backoff stay.
+            self._remember_observation(session, observation)
+            session.retry_active_since = None
+            return self._skip(session, "screen-unreadable")
         if (
             observation.recognition is not None
             and observation.recognition.state is SessionState.CAPACITY_BLOCKED
@@ -596,11 +628,7 @@ class Supervisor:
 
     def _decide(self, session: SupervisedSession, observation: Observation) -> Decision:
         if observation.recognition is None or observation.provider is None:
-            reason = (
-                "process-gone"
-                if observation.identity is None
-                else f"not-automatable:{observation.classification.blocker or 'unknown'}"
-            )
+            reason = "process-gone" if observation.identity is None else observation.unusable_reason
             return Decision(allowed=False, reason=reason)
         decision = evaluate(self._request(session, observation))
         if observation.recognition.state is SessionState.CAPACITY_BLOCKED:
@@ -747,10 +775,18 @@ class Supervisor:
     def _retry_activity_confirmed(
         self, session: SupervisedSession, observation: Observation
     ) -> bool:
-        """Require two working observations before settling a retry budget."""
+        """Require two working observations before settling a retry budget.
+
+        A reset anchor without an episode counts too: outside full-auto a limit
+        leaves only its first sighting, which would misdate tomorrow's banner.
+        """
         recognition = observation.recognition
         if not (
-            (session.retry_episode_key or session.pending_key.startswith("capacity-"))
+            (
+                session.retry_episode_key
+                or session.reset_first_seen is not None
+                or session.pending_key.startswith("capacity-")
+            )
             and observation.screen_read
             and observation.identity == session.identity
             and recognition is not None
@@ -766,7 +802,8 @@ class Supervisor:
         ).total_seconds() >= RETRY_ACTIVITY_CONFIRM_SECONDS
 
     def _finish_episode(self, session: SupervisedSession) -> None:
-        if session.retry_episode_key and self.config.mode is Mode.AUTO:
+        # Ask mode still holds the input lock; only an observer must not write.
+        if session.retry_episode_key and self.config.mode is not Mode.OBSERVE:
             episode = self.store.get_episode(session.retry_episode_key)
             self.store.update_episode(
                 session.retry_episode_key,
@@ -878,7 +915,6 @@ class Supervisor:
                 and record.key == capacity_idempotency_key(session.ref, session.identity)
                 and record.state is ActionState.VERIFIED
             ),
-            marked_unsafe=session.marked_unsafe,
             timed_retry=timed,
             retry_state_valid=self.store.retry_state_valid,
             reset_anchored=not timed or episode is not None,
@@ -890,12 +926,6 @@ class Supervisor:
     ) -> None:
         self._remember_observation(session, observation)
         previous = session.state
-        if session.marked_unsafe:
-            # An unsafe session stays unsafe until a human clears it; a later
-            # screen reading must not quietly promote it back.
-            session.last_reason = decision.reason
-            session.next_check_at = decision.retry_at
-            return
         if observation.identity is None:
             session.state = SessionState.PROCESS_GONE
         elif _unsupported_environment(observation.classification):
@@ -962,6 +992,13 @@ class Supervisor:
             session.kept_model_fingerprint = ""
             session.kept_model_at = None
             session.keep_model_stuck = False
+        # The next capacity error is a new one with its own initial wait.
+        if (
+            observation.screen_read
+            and recognition is not None
+            and recognition.state is not SessionState.CAPACITY_BLOCKED
+        ):
+            session.capacity_first_seen = None
 
     def act(
         self, session: SupervisedSession, observation: Observation, decision: Decision
@@ -1047,9 +1084,11 @@ class Supervisor:
         try:
             self.terminal.send_text(session.ref, action.keystrokes())
         except TerminalError as exc:
-            if capacity:
-                # A transport failure is an attempted send, not proof that no
-                # bytes landed. Spend it rather than minting unlimited retries.
+            # A transport failure is an attempted send, not proof that no
+            # bytes landed. Spend it rather than minting unlimited retries; an
+            # episode already spent its own when it reserved the attempt.
+            session.attempts_since_success += 1
+            if episode is None:
                 self.store.records[key].attempts += 1
             self.store.mark(key, ActionState.FAILED, result=f"send-failed:{type(exc).__name__}")
             session.state = (
@@ -1064,8 +1103,7 @@ class Supervisor:
                 episode=session.retry_episode_key,
                 attempt=self._retry_attempt(session),
             )
-            if episode is not None:
-                self._schedule_retry(session, fresh.at)
+            self._back_off(session, key, fresh.at)
             return Decision(allowed=False, reason="send-failed")
 
         self.store.mark(key, ActionState.SENT)
@@ -1102,7 +1140,7 @@ class Supervisor:
         fresh = self._anchor_reset(session, self.observe(session.ref))
         self._remember_observation(session, fresh)
         if fresh.recognition is None:
-            return Decision(False, "process-gone")
+            return Decision(False, fresh.unusable_reason if fresh.unread else "process-gone")
         request = self._request(session, fresh)
         episode = self.store.get_episode(session.retry_episode_key)
         if reserved and episode is not None and episode.next_retry_at:
@@ -1141,6 +1179,16 @@ class Supervisor:
         ):
             return "process-classification-changed"
         return ""
+
+    def action_in_flight(self, session: SupervisedSession) -> bool:
+        """A sent or planned resume has no settled result yet.
+
+        ``pending_key`` outlives a failed or cancelled attempt, so only an
+        unsettled record or a pending verification counts. The deadline alone
+        is not enough: a clock jump clears it while the record stays unsettled.
+        """
+        pending = self.store.records.get(session.pending_key)
+        return session.verify_after is not None or (pending is not None and not pending.is_settled)
 
     # -- the whip ----------------------------------------------------------
 
@@ -1198,7 +1246,7 @@ class Supervisor:
         Called by the dashboard after a scan, only while it holds input control
         and is not paused. Every attempt runs the whole whip gate again; a tab
         that is still busy keeps waiting silently, anything else (another
-        process, observe mode, an unsafe mark, expiry) drops the reminder.
+        process, observe mode, expiry) drops the reminder.
         """
         results: dict[str, WhipOutcome] = {}
         now = self.monotonic_fn()
@@ -1266,12 +1314,7 @@ class Supervisor:
         self._whip_background = False
         if not self.config.mode.may_send_input:
             return "observe-mode"
-        if session.marked_unsafe:
-            return "session-unsafe"
-        # ``pending_key`` outlives a failed or cancelled attempt; only an
-        # unsettled persisted record, or a pending verification, is in flight.
-        pending = self.store.records.get(session.pending_key)
-        if session.verify_after is not None or (pending is not None and not pending.is_settled):
+        if self.action_in_flight(session):
             return "action-in-flight"
         observation = self.observe(session.ref)
         if observation.identity is None or observation.identity != session.identity:
@@ -1281,7 +1324,7 @@ class Supervisor:
         classification = observation.classification
         recognition = observation.recognition
         if not classification.automatable or recognition is None:
-            return f"not-automatable:{classification.blocker or 'unknown'}"
+            return observation.unusable_reason
         if recognition.matches or recognition.state is not SessionState.ACTIVE:
             return "prompt-on-screen"
         if not recognition.composer_empty:
@@ -1301,12 +1344,12 @@ class Supervisor:
         """Tell every Claude/Codex tab, watched or not, to stop work now.
 
         The operator's ``p`` key, pressed before the laptop hibernates. Unlike
-        the whip it ignores quota, drafts, work in flight, pause and unsafe
-        marks: a working agent gets the message queued, a draft gets it
-        appended. It still types only into a revalidated Claude/Codex process
-        bound to the identity seen now, never in observe mode, and never into a
-        screen showing a numbered menu or permission box, where Enter would
-        pick an item instead of sending text (such an agent is already waiting).
+        the whip it ignores quota, drafts, work in flight and pause: a working
+        agent gets the message queued, a draft gets it appended. It still types
+        only into a revalidated Claude/Codex process bound to the identity seen
+        now, never in observe mode, and never into a screen that could not be
+        read or shows a numbered menu or permission box, where Enter would pick
+        an item instead of sending text (such an agent is already waiting).
         The foreground process is re-read last, directly before ``sendText``.
 
         Returns the outcome per tab key: ``delivered`` or the refusal reason.
@@ -1350,13 +1393,12 @@ class Supervisor:
         classification = observation.classification
         recognition = observation.recognition
         if not classification.automatable or recognition is None:
-            return f"not-automatable:{classification.blocker or 'unknown'}"
+            return observation.unusable_reason
         if recognition.approval_prompt or recognition.state is SessionState.APPROVAL_PENDING:
             return "menu-on-screen"
-        try:
-            # In memory only, never logged: a numbered menu row with its cursor.
-            lines = self.terminal.read_visible_text(session.ref, self.config.visible_lines)
-        except TerminalError:
+        # In memory only, never logged: a numbered menu row with its cursor.
+        lines = self._read_screen(session.ref, self.config.visible_lines)
+        if not lines:
             return "screen-unreadable"
         if any(MENU_CURSOR.search(line) for line in lines):
             return "menu-on-screen"
@@ -1381,8 +1423,8 @@ class Supervisor:
         scan reports ``unanswered-after-resend`` once and leaves it to the operator.
         """
         # Ask mode promises a confirmation per action, so auto-yes is a
-        # full-auto switch. An unsafe or busy session stays with its operator;
-        # offering it on every scan would only log the same refusal repeatedly.
+        # full-auto switch. A busy session stays with its operator; offering it
+        # on every scan would only log the same refusal repeatedly.
         if self.config.mode is not Mode.AUTO:
             return {}
         now = self.monotonic_fn()
@@ -1393,7 +1435,6 @@ class Supervisor:
             if not (
                 session.approval_exact
                 and session.approval_fingerprint
-                and not session.marked_unsafe
                 and session.verify_after is None
             ):
                 continue
@@ -1499,10 +1540,7 @@ class Supervisor:
             return "dashboard-paused"
         if not input_control:
             return "no-input-control"
-        if session.marked_unsafe:
-            return "session-unsafe"
-        pending = self.store.records.get(session.pending_key)
-        if session.verify_after is not None or (pending is not None and not pending.is_settled):
+        if self.action_in_flight(session):
             return "action-in-flight"
         if session.approval_stuck:
             return "unanswered-manual-required"
@@ -1543,6 +1581,11 @@ class Supervisor:
                     self.terminal.send_text(session.ref, APPROVE_KEYSTROKES)
                 except TerminalError as exc:
                     reason = f"send-failed:{type(exc).__name__}"
+                    # The Enter may have landed all the same. The box counts as
+                    # answered and is the operator's now; this is its report.
+                    session.approved_fingerprint = expected_fingerprint
+                    session.approved_at = None
+                    session.approval_stuck = True
                 else:
                     resend = expected_fingerprint == session.approved_fingerprint
                     session.approved_fingerprint = expected_fingerprint
@@ -1571,12 +1614,9 @@ class Supervisor:
             return "observe-mode"
         if self.config.mode is not Mode.AUTO:
             return "ask-mode-confirms-each"
-        if session.marked_unsafe:
-            return "session-unsafe"
         if session.provider_name not in {"claude", "codex"}:
             return "unsupported-provider"
-        pending = self.store.records.get(session.pending_key)
-        if session.verify_after is not None or (pending is not None and not pending.is_settled):
+        if self.action_in_flight(session):
             return "action-in-flight"
         if not expected:
             return "no-exact-approval-prompt"
@@ -1591,7 +1631,7 @@ class Supervisor:
         classification = observation.classification
         recognition = observation.recognition
         if not classification.automatable or recognition is None:
-            return f"not-automatable:{classification.blocker or 'unknown'}"
+            return observation.unusable_reason
         # The permission prompt alone: a limit, paid offer or wait menu on the
         # same screen is a screen that was not understood.
         if (
@@ -1627,7 +1667,7 @@ class Supervisor:
         if fresh.identity is None or fresh.identity != session.identity:
             reason = "process-identity-changed"
         elif not fresh.classification.automatable or fresh.recognition is None:
-            reason = f"not-automatable:{fresh.classification.blocker or 'unknown'}"
+            reason = fresh.unusable_reason
         elif fresh.recognition.keep_model_fingerprint != expected:
             reason = "prompt-changed"
         else:
@@ -1637,6 +1677,10 @@ class Supervisor:
                 self.terminal.send_text(session.ref, KEEP_MODEL_KEYSTROKES)
             except TerminalError as exc:
                 reason = f"send-failed:{type(exc).__name__}"
+                # The keys may have landed all the same: never press them twice.
+                session.kept_model_fingerprint = expected
+                session.kept_model_at = None
+                session.keep_model_stuck = True
         if reason:
             self.log.warning(
                 "model_keep_refused",
@@ -1670,16 +1714,13 @@ class Supervisor:
             return "keep-model-requires-full-auto"
         if not self.config.policy.allow_keep_current_model:
             return "keep-model-disabled"
-        if session.marked_unsafe:
-            return "session-unsafe"
         if session.provider_name != "codex":
             return "unsupported-provider"
         if observation.identity is None or observation.identity != session.identity:
             return "process-identity-changed"
         if not observation.classification.automatable:
-            return f"not-automatable:{observation.classification.blocker or 'unknown'}"
-        pending = self.store.records.get(session.pending_key)
-        if session.verify_after is not None or (pending is not None and not pending.is_settled):
+            return observation.unusable_reason
+        if self.action_in_flight(session):
             return "action-in-flight"
         if expected and expected == session.kept_model_fingerprint:
             settled = (
@@ -1709,6 +1750,14 @@ class Supervisor:
             # another controller might now own; verify on reacquiring it.
             return Decision(allowed=False, reason="observe-mode")
 
+        if observation.unread and observation.identity == session.identity:
+            # A screen nobody read shows neither recovery nor failure. Look
+            # again; the action stays in flight until a real read settles it.
+            session.retry_active_since = None
+            session.verify_after = now + timedelta(seconds=RETRY_ACTIVITY_CONFIRM_SECONDS)
+            session.state = SessionState.VERIFYING
+            return Decision(allowed=False, reason="verifying", retry_at=session.verify_after)
+
         if observation.recognition is None or observation.identity != session.identity:
             # The agent is gone. That is not a failure of the keystroke, but it
             # is certainly not a verified resume either.
@@ -1723,6 +1772,10 @@ class Supervisor:
                 attempt=self._retry_attempt(session),
             )
             session.state = SessionState.PROCESS_GONE
+            # One failed process read looks the same. If the same agent is back
+            # on the next scan, its spent attempt must neither block the
+            # episode for good nor be repeated at once.
+            self._back_off(session, key, now)
             return Decision(allowed=False, reason="verify:process-gone")
 
         armed_self_resume = any(
@@ -1795,12 +1848,7 @@ class Supervisor:
         session.run_action_key = ""
         session.run_action_kind = ""
         session.state = observation.recognition.state
-        # Back off on the monotonic-derived schedule rather than retrying at
-        # once; the wall clock is not trustworthy for short intervals.
-        if session.retry_episode_key:
-            self._schedule_retry(session, now)
-        else:
-            session.next_check_at = now + timedelta(seconds=self.config.retry_delay(attempts))
+        self._back_off(session, key, now)
         self.log.warning(
             "resume_not_verified",
             provider=session.provider_name,
@@ -1815,6 +1863,14 @@ class Supervisor:
         return Decision(
             allowed=False, reason="verify:still-blocked", retry_at=session.next_check_at
         )
+
+    def _back_off(self, session: SupervisedSession, key: str, now: datetime) -> None:
+        """Wait before the next attempt; a wall-clock deadline like every retry."""
+        if session.retry_episode_key:
+            self._schedule_retry(session, now)
+        else:
+            delay = self.config.retry_delay(self.store.attempts_for(key))
+            session.next_check_at = now + timedelta(seconds=delay)
 
     def _schedule_retry(self, session: SupervisedSession, now: datetime) -> None:
         episode = self.store.get_episode(session.retry_episode_key)
@@ -1855,7 +1911,10 @@ class Supervisor:
 
         Called on every rescan. Konsole restarts, tabs close and agents get
         restarted; a selection that no longer refers to a live identity must
-        disappear rather than linger and be matched against something new.
+        disappear rather than linger and be matched against something new. One
+        failed D-Bus call also hides a tab from a listing, so a missing tab
+        loses its selection only once its bound process is gone. Until then
+        every action still revalidates the tab itself.
         """
         try:
             live = {session.ref.key() for session in self.terminal.list_sessions_brief()}
@@ -1869,26 +1928,15 @@ class Supervisor:
         if self.config.mode is not Mode.OBSERVE:
             self.store.prune_episodes(now=self.now_fn())
         for key, session in list(self.sessions.items()):
-            if key not in live:
+            if key in live:
+                continue
+            if self.inspector.identify(session.identity.pid) != session.identity:
                 self.log.info(
                     "session_disappeared",
                     provider=session.provider_name,
                     session=key,
                 )
                 del self.sessions[key]
-
-    def mark_unsafe(self, key: str, reason: str) -> None:
-        session = self.sessions.get(key)
-        if session is None:
-            return
-        session.unsafe_reason = reason
-        session.state = SessionState.UNSAFE
-        self.log.warning(
-            "session_marked_unsafe",
-            provider=session.provider_name,
-            session=key,
-            reason=reason,
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1912,7 +1960,13 @@ class WhipOutcome:
 WHIP_QUEUE_SECONDS: Final = 15 * 60
 #: Refusals that only mean "not now": the tab keeps its reminder.
 WHIP_DEFERRABLE: Final = frozenset(
-    {"composer-not-empty", "prompt-on-screen", "quota-exhausted", "action-in-flight"}
+    {
+        "composer-not-empty",
+        "prompt-on-screen",
+        "quota-exhausted",
+        "action-in-flight",
+        "screen-unreadable",
+    }
 )
 #: What the operator's ``p`` key types into every agent tab, verbatim
 #: (maintainer request 2026-12-08), before the laptop hibernates.
@@ -2003,7 +2057,3 @@ def _resend_due(session: SupervisedSession, now: float) -> bool:
 def whip_keystrokes(text: str) -> str:
     """A reminder as one bracketed paste plus Enter, like typed continuation."""
     return ResumeAction(kind=ActionKind.TEXT_THEN_ENTER, text=text).keystrokes()
-
-
-def observe_only(config: Config) -> bool:
-    return config.mode is Mode.OBSERVE

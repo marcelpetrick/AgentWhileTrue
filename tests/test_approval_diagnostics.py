@@ -134,18 +134,15 @@ def test_exact_box_with_conflicting_context_never_looks_eligible(
     assert kit.sent == []
 
 
-@pytest.mark.parametrize("condition", ["unsafe", "verifying", "stuck", "answered"])
+@pytest.mark.parametrize("condition", ["verifying", "stuck", "answered"])
 def test_cached_session_blockers_do_not_look_eligible(tmp_path: Path, condition: str) -> None:
     kit, session = _kit(tmp_path)
     expected = {
-        "unsafe": "session-unsafe",
         "verifying": "action-in-flight",
         "stuck": "unanswered-manual-required",
         "answered": "answered-awaiting-transition",
     }
-    if condition == "unsafe":
-        session.unsafe_reason = "test"
-    elif condition == "verifying":
+    if condition == "verifying":
         session.verify_after = kit.clock.wall
     elif condition == "stuck":
         session.approval_stuck = True

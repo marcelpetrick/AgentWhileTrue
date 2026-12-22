@@ -303,7 +303,11 @@ REPORTS: dict[str, tuple[str, ...]] = {
         "about      DANGER 1: the PID is recycled by an unrelated process.",
         "expects    the identity mismatch is caught and nothing is typed",
         "",
-        "   1. same PID, different process                  -> process-identity-changed (sent=0)",
+        (
+            "   1. limit reached, waiting                       -> "
+            "no-unambiguous-action-for-prompt (sent=0)"
+        ),
+        "   2. same PID, different process                  -> process-identity-changed (sent=0)",
         "",
         "keystrokes none",
         "result     PASS",
@@ -331,7 +335,11 @@ REPORTS: dict[str, tuple[str, ...]] = {
         "expects    the scrolled-away banner cannot trigger anything",
         "",
         (
-            "   1. an old reset banner has scrolled far up the screen -> "
+            "   1. limit reached, waiting                       -> "
+            "no-unambiguous-action-for-prompt (sent=0)"
+        ),
+        (
+            "   2. an old reset banner has scrolled far up the screen -> "
             "no-recognised-blocking-prompt:ACTIVE (sent=0)"
         ),
         "",
@@ -385,11 +393,11 @@ REPORTS: dict[str, tuple[str, ...]] = {
         "",
         (
             "   1. limit reached; the quota source is unavailable -> "
-            "no-unambiguous-action-for-prompt (sent=0)"
+            "usage-not-confirmed-available (sent=0)"
         ),
         (
             "   2. well past the nominal reset, still no provider state -> "
-            "no-unambiguous-action-for-prompt (sent=0)"
+            "usage-not-confirmed-available (sent=0)"
         ),
         "",
         "keystrokes none",
@@ -501,7 +509,11 @@ REPORTS: dict[str, tuple[str, ...]] = {
         "expects    nothing is typed until the user opts in explicitly",
         "",
         (
-            "   1. Codex is blocked and its window has reset    -> "
+            "   1. Codex is blocked until its printed reset     -> "
+            "action-requires-policy:allow_codex_auto_resume (sent=0)"
+        ),
+        (
+            "   2. Codex is blocked and its window has reset    -> "
             "action-requires-policy:allow_codex_auto_resume (sent=0)"
         ),
         "",
@@ -942,6 +954,37 @@ REPORTS: dict[str, tuple[str, ...]] = {
         "   6. the operator has not answered yet (2)        -> nothing-to-approve (sent=2)",
         "",
         "keystrokes [('/Sessions/1', '\\r'), ('/Sessions/1', '\\r')]",
+        "result     PASS",
+    ),
+    "unread-screen-changes-nothing": (
+        "scenario   unread-screen-changes-nothing",
+        "about      One screen read fails while an answered permission menu is still open.",
+        (
+            "expects    an unread screen is not an empty one: "
+            "no second Enter and no hibernate message"
+        ),
+        "",
+        "   1. exact permission menu, auto-yes on           -> approved (sent=1)",
+        "   2. Konsole did not deliver the screen           -> nothing-to-approve (sent=1)",
+        "   3. p: a menu could be on the unread screen      -> screen-unreadable (sent=1)",
+        "   4. the same box is read again                   -> nothing-to-approve (sent=1)",
+        "",
+        "keystrokes [('/Sessions/1', '\\r')]",
+        "result     PASS",
+    ),
+    "failed-send-is-not-repeated": (
+        "scenario   failed-send-is-not-repeated",
+        "about      sendText times out, so the Enter may or may not have reached Claude.",
+        "expects    the key counts as delivered: report it once, never press that box again",
+        "",
+        (
+            "   1. Konsole does not confirm the Enter           -> "
+            "send-failed:TerminalUnavailableError (sent=0)"
+        ),
+        "   2. the same box is still open (1)               -> nothing-to-approve (sent=0)",
+        "   3. the same box is still open (2)               -> nothing-to-approve (sent=0)",
+        "",
+        "keystrokes none",
         "result     PASS",
     ),
 }

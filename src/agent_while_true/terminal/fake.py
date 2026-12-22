@@ -122,7 +122,7 @@ class FakeAdapter(TerminalAdapter):
     def read_visible_text(self, ref: SessionRef, lines: int = DEFAULT_VISIBLE_LINES) -> list[str]:
         session = self.sessions.get(ref.session_id)
         if session is None or session.closed:
-            return []
+            raise TerminalUnavailableError(f"session gone: {ref.key()}")
         visible = session.screen[-lines:]
         if self.after_read is not None:
             self.after_read(ref.session_id)

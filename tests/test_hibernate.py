@@ -97,9 +97,8 @@ def test_drafts_limits_and_busy_agents_get_it_unconditionally(
     assert len(kit.sent) == 2
 
 
-def test_spent_quota_unsafe_marks_and_actions_in_flight_do_not_block_it(tmp_path: Path) -> None:
+def test_spent_quota_and_actions_in_flight_do_not_block_it(tmp_path: Path) -> None:
     kit, claude, codex = _kit(tmp_path)
-    kit.supervisor.mark_unsafe(claude, "operator")
     kit.supervisor.store.plan("resume-1", provider="codex", session=codex, process="p")
     kit.supervisor.sessions[codex].pending_key = "resume-1"
     kit.quota["codex"].availability = Availability.EXHAUSTED

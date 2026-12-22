@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_while_true.config import Config, Mode
-from agent_while_true.fsm import SystemInspector, observe_only
+from agent_while_true.config import Mode
+from agent_while_true.fsm import SystemInspector
 from agent_while_true.proc import ProcessIdentity, ProcessInfo
 from agent_while_true.states import ActionState, SessionState
 from agent_while_true.terminal.base import TerminalUnavailableError
@@ -187,9 +187,9 @@ def test_unreadable_terminal_facts_are_observed_as_nothing(tmp_path: Path) -> No
 
     kit.supervisor.terminal = NoScreen(kit.terminal, kit.terminal.foreground_pid)
     observation = kit.supervisor.observe(ref)
-    # An unreadable screen is an empty one: nothing on it can be recognised.
-    assert observation.recognition is not None
-    assert observation.recognition.matches == ()
+    # An unreadable screen is not an empty one: it carries no recognition.
+    assert observation.unread
+    assert observation.recognition is None
 
 
 def test_a_process_that_vanished_between_reads_is_gone(tmp_path: Path) -> None:
@@ -215,15 +215,6 @@ def test_rediscovery_survives_an_unreachable_terminal(tmp_path: Path) -> None:
     kit.supervisor.prune_and_rebind()
     assert len(kit.supervisor.sessions) == 1
     assert "event=rediscovery_failed" in (tmp_path / "agent-while-true.log").read_text()
-
-
-def test_selection_housekeeping(tmp_path: Path) -> None:
-    kit, ref = _claude_session(tmp_path, screen=list(screens.CLAUDE_ACTIVE))
-    kit.supervisor.mark_unsafe("no-such-session", "test")
-    kit.supervisor.deselect(ref.key())
-    assert kit.supervisor.sessions == {}
-    assert observe_only(Config(mode=Mode.OBSERVE))
-    assert not observe_only(Config(mode=Mode.AUTO))
 
 
 def test_the_system_inspector_reads_this_process_and_nothing_gone() -> None:

@@ -223,24 +223,6 @@ def test_a_shell_in_the_foreground_is_refused(tmp_path: Path) -> None:
     assert kit.sent == []
 
 
-def test_an_unsafe_session_is_refused(tmp_path: Path) -> None:
-    kit, key = _kit(tmp_path, screens.CLAUDE_APPROVAL_YES_NO)
-    kit.supervisor.tick()
-    kit.supervisor.mark_unsafe(key, "test")
-    # An unsafe session keeps its last evidence; the gate still refuses it.
-    kit.supervisor.sessions[key].approval_exact = True
-
-    # Not even offered, so no refusal is logged on every scan.
-    for _ in range(3):
-        assert _scan(kit) == {}
-    assert "approval_refused" not in _log(tmp_path)
-    # A direct call still meets the gate's own refusal.
-    assert kit.supervisor.approve(key, kit.supervisor.sessions[key].approval_fingerprint) == (
-        "session-unsafe"
-    )
-    assert kit.sent == []
-
-
 @pytest.mark.parametrize(
     "screen",
     [screens.CODEX_APPROVAL_EXEC_0_173_0, screens.CODEX_APPROVAL_PATCH_0_173_0],
@@ -294,12 +276,15 @@ def test_a_non_provider_session_is_never_answered(tmp_path: Path) -> None:
     assert kit.sent == []
 
 
-def test_a_failed_send_is_reported_and_not_remembered(tmp_path: Path) -> None:
+def test_a_failed_send_is_reported_and_remembered_as_answered(tmp_path: Path) -> None:
     kit, key = _kit(tmp_path, screens.CLAUDE_APPROVAL_YES_NO)
     kit.terminal.send_fails = True
 
     assert _scan(kit) == {key: "send-failed:TerminalUnavailableError"}
-    assert kit.supervisor.sessions[key].approved_fingerprint == ""
+    # The Enter may have landed; forgetting the box would press it twice.
+    session = kit.supervisor.sessions[key]
+    assert session.approved_fingerprint == session.approval_fingerprint
+    assert session.approved_at is None
 
 
 def test_an_approved_session_moves_on_to_working(tmp_path: Path) -> None:

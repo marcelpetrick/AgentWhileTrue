@@ -105,10 +105,11 @@ class KonsoleAdapter(TerminalAdapter):
         """Run one call, rendered as qdbus prints it. ``None`` when it failed.
 
         Failure is routine - a tab can close between enumeration and use - so it
-        is reported as ``None`` rather than raised, and the caller drops that
-        session from the current scan. Read-only calls go over the persistent
-        bus connection when there is one; a transport failure there falls back
-        to qdbus for that call, while a D-Bus error reply is the call's answer.
+        is reported as ``None`` rather than raised, and the caller decides what
+        that means: a listing omits the session, a screen read or send raises.
+        Read-only calls go over the persistent bus connection when there is one;
+        a transport failure there falls back to qdbus for that call, while a
+        D-Bus error reply is the call's answer.
         """
         if self.qdbus is None:
             raise TerminalUnavailableError("no qdbus executable found")
@@ -279,7 +280,8 @@ class KonsoleAdapter(TerminalAdapter):
             "true",
         )
         if raw is None:
-            return []
+            # Not an empty screen: nothing is known about what it shows.
+            raise TerminalUnavailableError(f"cannot read the screen of {ref.key()}")
         rows = raw.splitlines()
         # Konsole returns every row of the window. A screen shorter than the
         # window sits on the top rows with blank padding below it, and a tail

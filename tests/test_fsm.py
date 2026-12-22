@@ -545,17 +545,9 @@ def test_prune_removes_a_selection_whose_tab_is_gone(tmp_path: Path) -> None:
     # DANGER 20: a selection must not survive its tab and transfer to a new one.
     kit, _ = _claude_session(tmp_path)
     kit.terminal.close(SESSION)
+    kit.inspector.remove(PID)
     kit.supervisor.prune_and_rebind()
     assert kit.supervisor.sessions == {}
-
-
-def test_marking_a_session_unsafe_stops_it(tmp_path: Path) -> None:
-    kit, ref = _claude_session(tmp_path)
-    kit.supervisor.mark_unsafe(ref.key(), "manual")
-    decisions = kit.supervisor.tick()
-    assert decisions[0].reason == "session-marked-unsafe"
-    assert kit.sent == []
-    assert kit.supervisor.sessions[ref.key()].state is SessionState.UNSAFE
 
 
 @pytest.mark.parametrize("screen_name", ["CLAUDE_SELF_HEALING", "CLAUDE_SPEND_LIMIT"])

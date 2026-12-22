@@ -25,10 +25,10 @@ class TerminalError(RuntimeError):
 
 
 class TerminalUnavailableError(TerminalError):
-    """The terminal application is not reachable at all.
+    """The terminal did not answer, for one session or at all.
 
-    Distinct from a per-session failure: it means rediscovery should be
-    attempted rather than the session being marked unsafe.
+    It says nothing about the session itself: a screen that could not be read
+    is not an empty one, and a send that failed may still have been delivered.
     """
 
 
@@ -74,7 +74,8 @@ class TerminalAdapter(ABC):
         """Enumerate every session this adapter can see.
 
         Must not raise for a session that vanished mid-scan; such sessions are
-        simply omitted.
+        simply omitted. One failed call looks the same, so absence from a single
+        listing does not prove that a session is gone.
         """
 
     def list_sessions_brief(self) -> list[TerminalSession]:
@@ -95,6 +96,9 @@ class TerminalAdapter(ABC):
     def read_visible_text(self, ref: SessionRef, lines: int = DEFAULT_VISIBLE_LINES) -> list[str]:
         """Return at most ``lines`` of the currently displayed text.
 
+        Raises :class:`TerminalError` when the screen could not be read; an
+        empty list would claim that it was read and shows nothing.
+
         The result is bounded on purpose. Callers must never persist it; only
         its fingerprint may be logged.
         """
@@ -105,5 +109,6 @@ class TerminalAdapter(ABC):
 
         The adapter performs no interpretation: a caller that wants a newline
         includes ``\\r`` in ``text``. Callers are responsible for having
-        revalidated process identity immediately beforehand.
+        revalidated process identity immediately beforehand. A
+        :class:`TerminalError` does not prove that nothing was typed.
         """
