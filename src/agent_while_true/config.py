@@ -239,6 +239,23 @@ _KEYS: dict[str, tuple[str, str]] = {
 }
 
 
+def _coerce_path(raw: str, key: str) -> Path:
+    """Expand a path setting and refuse one that would depend on the start directory.
+
+    ``Path("")`` is the current directory. Two processes started in different
+    places would then each hold their own "single instance" lock and attempt
+    budgets, and could both type into one session.
+    """
+    expanded = os.path.expandvars(raw.strip())
+    if not expanded:
+        needed = "a path" if key == "LOG_FILE" else "an absolute path"
+        raise ConfigError(f"{key}: needs {needed}, got {raw!r}")
+    path = Path(expanded).expanduser()
+    if key != "LOG_FILE" and not path.is_absolute():
+        raise ConfigError(f"{key}: needs an absolute path, got {raw!r}")
+    return path
+
+
 def _coerce(kind: str, raw: str, key: str) -> float | tuple[float, ...] | bool | int | Path | Mode:
     if kind == "duration":
         return parse_duration(raw, field_name=key)
@@ -252,7 +269,7 @@ def _coerce(kind: str, raw: str, key: str) -> float | tuple[float, ...] | bool |
         except ValueError as exc:
             raise ConfigError(f"{key}: cannot parse integer {raw!r}") from exc
     if kind == "path":
-        return Path(os.path.expandvars(raw.strip())).expanduser()
+        return _coerce_path(raw, key)
     if kind == "mode":
         try:
             return Mode(raw.strip().lower())

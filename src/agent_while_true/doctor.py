@@ -139,6 +139,8 @@ def check_konsole(adapter: KonsoleAdapter) -> tuple[Check, Check, Check]:
         )
     try:
         services = adapter.services()
+        # Listing sessions asks the bus again, which may be gone by then.
+        sessions = adapter.list_sessions() if services else []
     except Exception as exc:  # a broken bus must not crash the diagnostic
         return (
             Check("Konsole D-Bus", Status.FAIL, type(exc).__name__),
@@ -151,7 +153,6 @@ def check_konsole(adapter: KonsoleAdapter) -> tuple[Check, Check, Check]:
             Check("Konsole sessions", Status.WARN, "0 found"),
             Check("Konsole input", Status.WARN, "no session to probe"),
         )
-    sessions = adapter.list_sessions()
     input_check = Check("Konsole input", Status.WARN, "no session to probe")
     if sessions:
         try:
@@ -233,7 +234,7 @@ def check_claude_bridge(
         document = json.loads(settings.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return Check("Claude quota bridge", Status.WARN, "not configured")
-    except OSError, json.JSONDecodeError:
+    except OSError, ValueError:  # also covers settings that are not UTF-8
         return Check("Claude quota bridge", Status.WARN, "settings unreadable or malformed")
     if not isinstance(document, dict):
         return Check("Claude quota bridge", Status.WARN, "settings are not an object")

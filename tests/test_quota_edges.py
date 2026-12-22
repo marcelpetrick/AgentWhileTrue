@@ -17,7 +17,6 @@ from agent_while_true.quota import (
     Availability,
     ClaudeStatuslineSource,
     CodexRolloutSource,
-    NullSource,
     QuotaSnapshot,
     QuotaWindow,
 )
@@ -66,9 +65,6 @@ def test_staleness_boundaries_are_inclusive_of_the_limits() -> None:
 def test_unknown_carries_provider_source_and_note() -> None:
     assert quota.unknown("codex", "src", "why") == QuotaSnapshot(
         provider="codex", availability=Availability.UNKNOWN, source="src", note="why"
-    )
-    assert NullSource().snapshot(pid=3) == QuotaSnapshot(
-        "unknown", Availability.UNKNOWN, "null", note="disabled"
     )
 
 
@@ -254,8 +250,7 @@ def test_mtime_fallback_prefers_newer_file_then_larger_path(tmp_path, monkeypatc
 def test_invalid_utf8_inside_a_string_is_replaced_not_skipped() -> None:
     raw = json.dumps(_event(plan_type="PLAN")).encode().replace(b"PLAN", b"\xff")
     found = quota._parse_rate_limits(raw)
-    assert found is not None
-    assert found[0]["plan_type"] == "�"
+    assert found[0][0]["plan_type"] == "�"
 
 
 def test_malformed_newer_lines_do_not_hide_older_usable_state() -> None:
@@ -263,8 +258,7 @@ def test_malformed_newer_lines_do_not_hide_older_usable_state() -> None:
     broken_json = b'{"rate_limits": \n'
     no_payload = json.dumps({"payload": [], "note": "rate_limits"}).encode() + b"\n"
     found = quota._parse_rate_limits(older + broken_json + no_payload)
-    assert found is not None
-    assert found[1] == datetime(2026, 9, 5, 20, tzinfo=UTC)
+    assert [at for _, at in found] == [datetime(2026, 9, 5, 20, tzinfo=UTC)]
 
 
 def test_codex_windows_scope_resets_and_skipped_entries() -> None:
@@ -277,6 +271,8 @@ def test_codex_windows_scope_resets_and_skipped_entries() -> None:
     assert windows == [
         QuotaWindow("weekly", 5.0, datetime.fromtimestamp(1788776333, tz=UTC)),
     ]
+    # What was skipped is still reported, so the rest cannot mean available.
+    assert quota._codex_unreadable({"primary": "not-an-object"}) is True
     windows = quota._codex_windows(
         {
             "primary": {"used_percent": None},
@@ -284,6 +280,8 @@ def test_codex_windows_scope_resets_and_skipped_entries() -> None:
         }
     )
     assert windows == [QuotaWindow("session", 1.0, None)]
+    assert quota._codex_unreadable({"primary": {"used_percent": None}}) is True
+    assert quota._codex_unreadable({"primary": None, "secondary": {"used_percent": 1}}) is False
     windows = quota._codex_windows({"primary": {"used_percent": 3, "window_minutes": 10080}})
     assert windows == [QuotaWindow("weekly", 3.0, None)]
 
@@ -346,6 +344,7 @@ def test_only_a_known_account_and_named_limit_share_quota(
 ) -> None:
     rollout = _account_rollout(tmp_path, account=account)
     monkeypatch.setattr(quota, "find_codex_rollout", lambda pid: rollout)
+    monkeypatch.setattr(quota, "read_start_time", lambda pid: pid)
     source = CodexRolloutSource()
     rollout.write_bytes(_line(_event("2026-09-05T20:50:00Z", limit_id=limit_id)))
     assert source.snapshot(pid=1).observed_at == NOW
@@ -390,11 +389,11 @@ def test_claude_document_windows_fields_and_errors() -> None:
     assert document.invalid_timestamp is False
     assert document.snapshot == QuotaSnapshot(
         "claude",
-        Availability.AVAILABLE,
+        Availability.UNKNOWN,
         "s",
         observed_at=datetime(1970, 1, 1, 0, 0, 1, tzinfo=UTC),
         windows=(QuotaWindow("weekly", 10.0, datetime.fromtimestamp(1788674400, tz=UTC)),),
-        note="",
+        note="unreadable-window",
     )
     failed = quota._claude_document(
         {"source": "claude", "updated_at": 1, "five_hour": {"used_percentage": -1}},
@@ -587,11 +586,12 @@ def test_prune_runs_again_exactly_at_the_interval(tmp_path, monkeypatch) -> None
     assert len(calls) == 2
 
 
-def test_default_sources_paths_and_daemon_fallback(tmp_path) -> None:
+def test_default_sources_paths_and_daemon_fallback(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
     sources = quota.default_sources(tmp_path)
     codex = sources["codex"]
     claude = sources["claude"]
     assert isinstance(codex, CodexRolloutSource)
     assert isinstance(codex.fallback, CodexDaemonSource)
     assert isinstance(claude, ClaudeStatuslineSource)
-    assert claude.path == tmp_path / "quota" / "claude.json"
+    assert claude.path == tmp_path / "xdg/agent-while-true/quota/claude.json"

@@ -31,7 +31,10 @@ def test_summary_counts_safe_event_categories_and_provider_wait(tmp_path: Path) 
         + _line("2026-09-10T10:03:00+00:00", "event=resume_refused provider=claude"),
     )
     text = render_summary(path, now=NOW, days=2)
-    assert "Last 2 days: sent=1 verified=1 provider-wait=1 failures=1 refusals=1" in text
+    assert (
+        "Last 2 days: sent=1 verified=1 provider-wait=1 capacity-recovered=0 failures=1 refusals=1"
+        in text
+    )
     assert "/private" not in text
 
 
@@ -44,7 +47,10 @@ def test_summary_reads_rotated_logs_and_ignores_future_or_malformed_lines(tmp_pa
         + _line("2026-09-11T09:00:00+00:00", "event=resume_sent provider=codex")
     )
     text = render_summary(path, now=NOW, days=2)
-    assert "Last 2 days: sent=1 verified=0 provider-wait=0 failures=1 refusals=0" in text
+    assert (
+        "Last 2 days: sent=1 verified=0 provider-wait=0 capacity-recovered=0 failures=1 refusals=0"
+        in text
+    )
 
 
 def test_summary_measures_clipped_session_time_and_marks_partial_coverage(tmp_path: Path) -> None:

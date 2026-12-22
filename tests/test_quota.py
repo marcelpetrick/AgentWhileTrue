@@ -21,7 +21,6 @@ from agent_while_true.quota import (
     Availability,
     ClaudeStatuslineSource,
     CodexRolloutSource,
-    NullSource,
     QuotaSnapshot,
     QuotaWindow,
 )
@@ -444,6 +443,7 @@ def test_codex_uses_fresh_quota_from_the_same_account(tmp_path: Path, monkeypatc
     fresh = _write_account_rollout(tmp_path / "codex-b", "same-account", fresh_event)
     paths = {1: stale, 2: fresh}
     monkeypatch.setattr(quota, "find_codex_rollout", paths.get)
+    monkeypatch.setattr(quota, "read_start_time", lambda pid: pid)
     source = CodexRolloutSource()
 
     assert source.snapshot(pid=1).observed_at == datetime(2026, 9, 5, 18, 0, tzinfo=UTC)
@@ -463,6 +463,7 @@ def test_codex_never_shares_quota_between_accounts(tmp_path: Path, monkeypatch) 
     fresh = _write_account_rollout(tmp_path / "codex-b", "account-b", fresh_event)
     paths = {1: stale, 2: fresh}
     monkeypatch.setattr(quota, "find_codex_rollout", paths.get)
+    monkeypatch.setattr(quota, "read_start_time", lambda pid: pid)
     source = CodexRolloutSource()
 
     first = source.snapshot(pid=1)
@@ -482,6 +483,7 @@ def test_codex_never_shares_quota_between_rate_limit_identities(
     second = _write_account_rollout(tmp_path / "codex-b", "same-account", second_event)
     paths = {1: first, 2: second}
     monkeypatch.setattr(quota, "find_codex_rollout", paths.get)
+    monkeypatch.setattr(quota, "read_start_time", lambda pid: pid)
     source = CodexRolloutSource()
 
     original = source.snapshot(pid=1)
@@ -641,11 +643,8 @@ def test_a_snapshot_far_in_the_future_is_stale() -> None:
     assert snapshot.is_stale(NOW)
 
 
-def test_null_source_is_always_unknown() -> None:
-    assert NullSource().snapshot(pid=1).availability is Availability.UNKNOWN
-
-
-def test_default_sources_cover_both_providers(tmp_path: Path) -> None:
+def test_default_sources_cover_both_providers(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
     sources = quota.default_sources(tmp_path)
     assert set(sources) == {"codex", "claude"}
 
@@ -729,7 +728,7 @@ def test_a_vanished_candidate_is_skipped_by_mtime(tmp_path: Path, monkeypatch) -
 
 
 def test_an_unreadable_rollout_has_no_rate_limits(tmp_path: Path) -> None:
-    assert quota._last_rate_limits(tmp_path / "missing.jsonl") is None
+    assert quota._last_rate_limits(tmp_path / "missing.jsonl") == ()
 
 
 def test_the_tail_cache_stays_bounded(tmp_path: Path, monkeypatch) -> None:
@@ -754,7 +753,7 @@ def test_unusable_rate_limit_lines_are_skipped() -> None:
             {"payload": {"rate_limits": {"primary": {"used_percent": 5.0}}}, "timestamp": "x"}
         ).encode(),
     ]
-    limits, observed_at = quota._parse_rate_limits(b"\n".join(lines))
+    ((limits, observed_at),) = quota._parse_rate_limits(b"\n".join(lines))
     # Only the last line is usable; without a timestamp it is the fallback.
     assert observed_at is None
     assert quota._codex_windows(limits)[0].scope == "session"

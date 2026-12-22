@@ -12,6 +12,7 @@ import json
 import threading
 import urllib.error
 import urllib.request
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -221,6 +222,9 @@ class StatusPageClient:
         except (
             OSError,
             ValueError,
+            # A truncated or corrupt gzip body raises neither of the above.
+            EOFError,
+            zlib.error,
             http.client.HTTPException,
             urllib.error.URLError,
             json.JSONDecodeError,

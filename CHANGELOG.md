@@ -13,6 +13,26 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.31] - 2026-12-23
+
+### Fixed
+
+- A quota window that is present but unreadable no longer leaves the answer at
+  available; a spent window still counts as spent.
+- A spent Codex limit is no longer hidden by a newer event for another limit in
+  the same rollout; it counts until its own reset or a newer report.
+- Codex quota is no longer shared under a different account after a login
+  switch, an event written while the clock ran ahead no longer blocks other
+  sessions, and quota is found when the Codex home is a symlink.
+- A custom `STATE_DIR` no longer disconnects the Claude quota bridge.
+- An unresponsive Codex daemon costs one timeout per login, not one per session.
+- Empty or relative `STATE_DIR` and `RUNTIME_DIR` are configuration errors: they
+  gave processes started in different directories separate input locks.
+- A damaged status-page response no longer stops provider health polling,
+  `doctor` reports unreadable settings and a lost bus instead of crashing, and
+  `summary` counts capacity recoveries.
+- Removed the unused `NullSource`.
+
 ## [0.83.30] - 2026-12-22
 
 ### Fixed

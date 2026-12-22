@@ -54,6 +54,8 @@ def test_complete_report_counts_every_category_exactly(tmp_path: Path) -> None:
         "event=resume_verified result=resumed",
         "event=resume_verified result=armed-provider-wait",
         "event=resume_verified result=armed-provider-wait",
+        "event=resume_verified result=capacity-recovered",
+        "event=resume_verified result=capacity-recovered",
         "event=resume_send_failed",
         "event=resume_not_verified",
         "event=resume_verification_failed",
@@ -89,7 +91,8 @@ def test_complete_report_counts_every_category_exactly(tmp_path: Path) -> None:
     assert text == "\n".join(
         [
             "Operational summary (last 24 hours)",
-            "Last 24 hours: sent=2 verified=2 provider-wait=2 failures=3 refusals=4",
+            "Last 24 hours: sent=2 verified=2 provider-wait=2 capacity-recovered=2 "
+            "failures=3 refusals=4",
             "Retry episodes: scheduled=2 gave-up=2",
             "Auto-yes: approved=2 resent=2 refused=2 sessions=2",
             "Whip: cracks=2 reminders=2",
@@ -106,7 +109,8 @@ def test_report_without_evidence_names_the_window_and_unavailable_time(tmp_path:
     assert text == "\n".join(
         [
             "Operational summary (last 7 days)",
-            "Last 7 days: sent=0 verified=0 provider-wait=0 failures=0 refusals=0",
+            "Last 7 days: sent=0 verified=0 provider-wait=0 capacity-recovered=0 "
+            "failures=0 refusals=0",
             "Retry episodes: scheduled=0 gave-up=0",
             "Auto-yes: approved=0 resent=0 refused=0 sessions=0",
             "Whip: cracks=0 reminders=0",

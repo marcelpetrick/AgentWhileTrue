@@ -136,23 +136,26 @@ def _snapshot(document: dict[str, object], account: str, observed: datetime) -> 
 
 
 class CodexDaemonSource(QuotaSource):
-    """Bounded account reads cached by live process, profile and account identity."""
+    """Bounded account reads cached per profile and account.
+
+    The answer is the same for every session of a login, so a daemon that does
+    not reply costs one timeout, not one per session. Each caller's own process
+    binding is still checked before and after, on cache hits too.
+    """
 
     provider = "codex"
     name = "codex-app-server"
 
     def __init__(self) -> None:
-        self._cache: OrderedDict[tuple[int, int, Path, str], tuple[float, QuotaSnapshot]] = (
-            OrderedDict()
-        )
+        self._cache: OrderedDict[tuple[Path, str], tuple[float, QuotaSnapshot]] = OrderedDict()
 
     def snapshot(self, *, pid: int | None = None) -> QuotaSnapshot:
         if pid is None:
             return unknown(self.provider, self.name, "process identity required")
         try:
             identity = _bound_identity(pid)
-            start, home, account = identity
-            key = (pid, start, home, account)
+            _, home, account = identity
+            key = (home, account)
             cached = self._cache.get(key)
             now = time.monotonic()
             if cached is not None and now < cached[0]:

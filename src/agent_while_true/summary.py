@@ -178,6 +178,8 @@ def render_summary(path: Path, *, now: datetime, days: int, whip_totals: Path | 
                 counts["verified"] += 1
             elif result == "armed-provider-wait":
                 counts["verified_wait"] += 1
+            elif result == "capacity-recovered":
+                counts["capacity_recovered"] += 1
         elif item.name in _FAILURES:
             counts["failures"] += 1
         elif item.name in _REFUSALS:
@@ -196,8 +198,9 @@ def render_summary(path: Path, *, now: datetime, days: int, whip_totals: Path | 
     lines = [f"Operational summary ({label.lower()})"]
     lines.append(
         f"{label}: sent={counts['sent']} verified={counts['verified']} "
-        f"provider-wait={counts['verified_wait']} failures={counts['failures']} "
-        f"refusals={counts['refusals']}"
+        f"provider-wait={counts['verified_wait']} "
+        f"capacity-recovered={counts['capacity_recovered']} "
+        f"failures={counts['failures']} refusals={counts['refusals']}"
     )
     lines.append(f"Retry episodes: scheduled={counts['scheduled']} gave-up={counts['gave_up']}")
     lines.append(

@@ -212,8 +212,8 @@ def test_cache_success_ttl_and_capacity(setup, monkeypatch):
     source.snapshot(pid=77)
     assert len(calls) == 2
     assert first.observed_at <= datetime.now(UTC)
-    for start in range(70):
-        monkeypatch.setattr(daemon, "read_start_time", lambda pid, value=start: value)
+    for index in range(70):
+        monkeypatch.setattr(daemon, "codex_account_key", lambda value=str(index), **_: value)
         source.snapshot(pid=77)
     assert len(source._cache) == 64
 

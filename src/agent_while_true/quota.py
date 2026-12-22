@@ -35,12 +35,13 @@ import math
 import os
 import time
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from itertools import islice
 from pathlib import Path
 from typing import cast
 
+from agent_while_true.config import default_state_dir
 from agent_while_true.identity import codex_account_key
 from agent_while_true.proc import PROC, ProcessGoneError, read_start_time
 
@@ -126,13 +127,20 @@ def unknown(provider: str, source: str, note: str) -> QuotaSnapshot:
     )
 
 
-def _availability(windows: Iterable[QuotaWindow]) -> Availability:
+def _availability(windows: Iterable[QuotaWindow], *, unreadable: bool = False) -> Availability:
+    """Judge the reported windows; ``unreadable`` says one more could not be read."""
     materialised = list(windows)
-    if not materialised:
-        return Availability.UNKNOWN
     if any(window.exhausted for window in materialised):
         return Availability.EXHAUSTED
+    # The window that could not be read may be the spent one.
+    if unreadable or not materialised:
+        return Availability.UNKNOWN
     return Availability.AVAILABLE
+
+
+def _plausible(observed_at: datetime | None, now: datetime) -> bool:
+    """Whether an observation time could be real; a clock may have run ahead."""
+    return observed_at is None or observed_at <= now + timedelta(seconds=_MAX_CLOCK_SKEW_SECONDS)
 
 
 def _timestamp(value: object) -> datetime | None:
@@ -194,6 +202,15 @@ def _process_codex_home(pid: int) -> Path | None:
     return None
 
 
+def _resolved_home(home: Path) -> Path:
+    """Resolve symlinks as the kernel does for descriptor targets.
+
+    A relative home belongs to the provider's working directory, not to this
+    process, so it is left alone and matches no rollout.
+    """
+    return Path(os.path.realpath(home)) if home.is_absolute() else home
+
+
 def _codex_home_from_rollout(rollout: Path) -> Path | None:
     for parent in rollout.parents:
         if parent.name == "sessions":
@@ -244,7 +261,7 @@ def _find_codex_rollouts(pid: int) -> tuple[Path, ...]:
     """Return every profile-matching rollout open in the process tree."""
     found: list[Path] = []
     found_set: set[Path] = set()
-    selected_home = _process_codex_home(pid) or Path.home() / ".codex"
+    selected_home = _resolved_home(_process_codex_home(pid) or Path.home() / ".codex")
     pending = [pid]
     queued = {pid}
     seen: set[int] = set()
@@ -253,7 +270,7 @@ def _find_codex_rollouts(pid: int) -> tuple[Path, ...]:
         current = pending.pop(0)
         seen.add(current)
         process_home = _process_codex_home(current)
-        profile_matches = process_home is None or process_home == selected_home
+        profile_matches = process_home is None or _resolved_home(process_home) == selected_home
         fd_dir = PROC / str(current) / "fd"
         try:
             entries = list(fd_dir.iterdir())
@@ -268,7 +285,11 @@ def _find_codex_rollouts(pid: int) -> tuple[Path, ...]:
             if not ("/sessions/" in text and text.endswith(".jsonl") and "rollout-" in text):
                 continue
             rollout_home = _codex_home_from_rollout(target)
-            if not profile_matches or rollout_home != selected_home:
+            if (
+                not profile_matches
+                or rollout_home is None
+                or _resolved_home(rollout_home) != selected_home
+            ):
                 continue
             if target not in found_set:
                 found.append(target)
@@ -293,11 +314,11 @@ def find_codex_rollout(pid: int) -> Path | None:
     """
     candidates = _find_codex_rollouts(pid)
     evidence: list[tuple[datetime, Path]] = []
-    newest_plausible = datetime.now(UTC) + timedelta(seconds=_MAX_CLOCK_SKEW_SECONDS)
+    now = datetime.now(UTC)
     for path in candidates:
-        found = _last_rate_limits(path)
-        if found is not None and found[1] is not None and found[1] <= newest_plausible:
-            evidence.append((found[1], path))
+        for _, observed_at in _last_rate_limits(path):
+            if observed_at is not None and _plausible(observed_at, now):
+                evidence.append((observed_at, path))
     if evidence:
         return max(evidence, key=lambda item: (item[0], str(item[1])))[1]
 
@@ -311,7 +332,8 @@ def find_codex_rollout(pid: int) -> Path | None:
 
 
 _JsonObject = dict[str, object]
-_RateLimits = tuple[_JsonObject, datetime | None] | None
+#: The last windowed event of each limit in a rollout tail, latest line first.
+_RateLimits = tuple[tuple[_JsonObject, datetime | None], ...]
 
 #: Parsed tails keyed by file identity and version. A tick used to parse every
 #: rollout tail at least four times; an unchanged file is now parsed once.
@@ -320,7 +342,7 @@ _TAIL_CACHE_LIMIT = 64
 
 
 def _last_rate_limits(path: Path) -> _RateLimits:
-    """Return the newest ``rate_limits`` object in a rollout file."""
+    """Return the last ``rate_limits`` object of each limit in a rollout file."""
     try:
         with path.open("rb") as handle:
             status = os.fstat(handle.fileno())
@@ -336,7 +358,7 @@ def _last_rate_limits(path: Path) -> _RateLimits:
             handle.seek(max(0, status.st_size - _ROLLOUT_TAIL_BYTES))
             tail = handle.read(_ROLLOUT_TAIL_BYTES)
     except OSError:
-        return None
+        return ()
     found = _parse_rate_limits(tail)
     if len(_TAIL_CACHE) >= _TAIL_CACHE_LIMIT:
         _TAIL_CACHE.clear()
@@ -345,9 +367,14 @@ def _last_rate_limits(path: Path) -> _RateLimits:
 
 
 def _parse_rate_limits(tail: bytes) -> _RateLimits:
-    """Return the newest usable ``rate_limits`` object in a rollout tail."""
-    fallback: tuple[_JsonObject, None] | None = None
-    newest: tuple[_JsonObject, datetime] | None = None
+    """Return the last usable ``rate_limits`` object of each limit in a tail.
+
+    The file is append-only, so within one limit the later line is the newer
+    state even when the clock was corrected in between. An event without a
+    timestamp only stands in for a limit that has no dated one.
+    """
+    dated: dict[str, tuple[_JsonObject, datetime | None]] = {}
+    undated: dict[str, tuple[_JsonObject, datetime | None]] = {}
     # A partial first line is expected after seeking; it simply fails to parse.
     for raw in reversed(tail.split(b"\n")):
         if b"rate_limits" not in raw:
@@ -367,11 +394,24 @@ def _parse_rate_limits(tail: bytes) -> _RateLimits:
         # allowing that transient shape to erase known provider state.
         if isinstance(limits, dict) and _codex_windows(limits):
             observed_at = _timestamp(event.get("timestamp"))
-            if observed_at is None:
-                fallback = fallback or (limits, None)
-            elif newest is None or observed_at > newest[1]:
-                newest = limits, observed_at
-    return newest or fallback
+            known = undated if observed_at is None else dated
+            known.setdefault(_limit_id(limits), (limits, observed_at))
+    return tuple((undated | dated).values())
+
+
+def _limit_id(limits: _JsonObject) -> str:
+    """The provider's name for a limit, or an empty string when it gave none."""
+    identifier = limits.get("limit_id")
+    return identifier if isinstance(identifier, str) else ""
+
+
+def _codex_unreadable(limits: _JsonObject) -> bool:
+    """Whether a window is present without a percentage; null means not reported."""
+    entries = [limits.get(key) for key in ("primary", "secondary")]
+    return any(
+        entry is not None and (not isinstance(entry, dict) or entry.get("used_percent") is None)
+        for entry in entries
+    )
 
 
 def _codex_windows(limits: _JsonObject) -> list[QuotaWindow]:
@@ -414,6 +454,40 @@ def _newer_snapshot(first: QuotaSnapshot, second: QuotaSnapshot) -> QuotaSnapsho
     return first if first_at >= second_at else second
 
 
+def _still_blocks(snapshot: QuotaSnapshot, now: datetime) -> bool:
+    """Whether another limit's last report still rules out calling usage available.
+
+    A spent limit counts until its own reset. Without a full window the report
+    does not say which one was reached, so all of them have to pass; a missing
+    reset never passes.
+    """
+    if snapshot.availability is not Availability.EXHAUSTED:
+        return snapshot.availability is Availability.UNKNOWN
+    spent = [window for window in snapshot.windows if window.exhausted] or snapshot.windows
+    return any(window.resets_at is None or window.resets_at > now for window in spent)
+
+
+def _with_other_limits(
+    newest: QuotaSnapshot, others: Iterable[QuotaSnapshot], now: datetime
+) -> QuotaSnapshot:
+    """Overlay the limits that still block onto the newest report.
+
+    The blocking windows come first, so the display shows what is spent.
+    """
+    blocking = [other for other in others if _still_blocks(other, now)]
+    if not blocking:
+        return newest
+    found = {newest.availability, *(other.availability for other in blocking)}
+    return replace(
+        newest,
+        availability=(
+            Availability.EXHAUSTED if Availability.EXHAUSTED in found else Availability.UNKNOWN
+        ),
+        windows=(*(window for other in blocking for window in other.windows), *newest.windows),
+        note=newest.note or next((other.note for other in blocking if other.note), ""),
+    )
+
+
 @dataclass(slots=True)
 class CodexRolloutSource(QuotaSource):
     """Read Codex's own rate-limit reporting out of its session rollout."""
@@ -424,6 +498,60 @@ class CodexRolloutSource(QuotaSource):
     _account_snapshots: dict[tuple[str, str], QuotaSnapshot] = field(
         default_factory=dict, init=False, repr=False
     )
+    #: Per PID: its start time and the account first seen for that process, or
+    #: None once the login changed. An entry is replaced when the PID is reused.
+    _accounts: dict[int, tuple[int, str | None]] = field(
+        default_factory=dict, init=False, repr=False
+    )
+
+    def _producing_account(self, pid: int, rollout: Path) -> str | None:
+        """The account whose quota this process reports, or None when unsure.
+
+        ``auth.json`` names the current login, not the one behind an event
+        already written. After a switch the two cannot be told apart, so the
+        process stops sharing for good, even if the first login returns.
+        """
+        auth_file = _codex_auth_file(rollout)
+        account = codex_account_key(auth_file=auth_file) if auth_file is not None else None
+        if account is None:
+            return None
+        try:
+            start_time = read_start_time(pid)
+        except ProcessGoneError:
+            return None
+        pinned = self._accounts.get(pid)
+        if pinned is None or pinned[0] != start_time:
+            pinned = (start_time, account)
+        elif pinned[1] != account:
+            pinned = (start_time, None)
+        self._accounts[pid] = pinned
+        return pinned[1]
+
+    def _limit_snapshot(self, limits: _JsonObject, observed_at: datetime | None) -> QuotaSnapshot:
+        # _parse_rate_limits only returns limits that yield windows.
+        windows = _codex_windows(limits)
+        reached = limits.get("rate_limit_reached_type")
+        availability = _availability(windows, unreadable=_codex_unreadable(limits))
+        return QuotaSnapshot(
+            provider=self.provider,
+            availability=Availability.EXHAUSTED if reached else availability,
+            source=self.name,
+            observed_at=observed_at,
+            windows=tuple(windows),
+            note=str(reached) if reached else "",
+        )
+
+    def _shared(
+        self, account: str, limit_id: str, own: QuotaSnapshot, now: datetime
+    ) -> QuotaSnapshot:
+        """Exchange one limit's observation with the account's other sessions."""
+        # A future-dated event would win here until real time caught up.
+        if not _plausible(own.observed_at, now):
+            return own
+        known = self._account_snapshots.get((account, limit_id), own)
+        freshest = _newer_snapshot(own, known) if _plausible(known.observed_at, now) else own
+        self._account_snapshots[(account, limit_id)] = freshest
+        return freshest
 
     def snapshot(self, *, pid: int | None = None) -> QuotaSnapshot:
         if pid is None:
@@ -435,32 +563,24 @@ class CodexRolloutSource(QuotaSource):
                     return self.fallback.snapshot(pid=pid)
                 return unknown(self.provider, self.name, "no-rollout-file")
             found = _last_rate_limits(path)
-            if found is None:
+            if not found:
                 return unknown(self.provider, self.name, "no-rate-limit-event")
-            limits, observed_at = found
-            # _parse_rate_limits only returns limits that yield windows.
-            windows = _codex_windows(limits)
-            reached = limits.get("rate_limit_reached_type")
-            availability = _availability(windows)
-            if reached:
-                availability = Availability.EXHAUSTED
-            snapshot = QuotaSnapshot(
-                provider=self.provider,
-                availability=availability,
-                source=self.name,
-                observed_at=observed_at,
-                windows=tuple(windows),
-                note=str(reached) if reached else "",
+            now = datetime.now(UTC)
+            oldest = datetime.min.replace(tzinfo=UTC)
+            newest_first = sorted(
+                found,
+                key=lambda item: (_plausible(item[1], now), item[1] or oldest),
+                reverse=True,
             )
-            auth_file = _codex_auth_file(path)
-            account = codex_account_key(auth_file=auth_file) if auth_file is not None else None
-            limit_id = limits.get("limit_id")
-            if account is None or not isinstance(limit_id, str) or not limit_id:
-                return snapshot
-            cache_key = (account, limit_id)
-            freshest = _newer_snapshot(snapshot, self._account_snapshots.get(cache_key, snapshot))
-            self._account_snapshots[cache_key] = freshest
-            return freshest
+            account = self._producing_account(pid, path)
+            snapshots = []
+            for limits, observed_at in newest_first:
+                snapshot = self._limit_snapshot(limits, observed_at)
+                limit_id = _limit_id(limits)
+                if account is not None and limit_id:
+                    snapshot = self._shared(account, limit_id, snapshot, now)
+                snapshots.append(snapshot)
+            return _with_other_limits(snapshots[0], snapshots[1:], now)
         except Exception as exc:  # a source must never break the supervision loop
             return unknown(self.provider, self.name, f"error:{type(exc).__name__}")
 
@@ -518,22 +638,28 @@ def _claude_document(document: object, provider: str, source: str) -> _ClaudeQuo
         )
     try:
         windows = []
+        unreadable = False
         for key, scope in _CLAUDE_SCOPES.items():
             entry = document.get(key)
-            if not isinstance(entry, dict):
+            if entry is None:
                 continue
-            used = _percent(entry.get("used_percentage"))
+            used = None
+            if isinstance(entry, dict):
+                used = _percent(entry.get("used_percentage"))
+                if used is None:
+                    used = _percent(entry.get("utilization"))
             if used is None:
-                used = _percent(entry.get("utilization"))
-            if used is not None:
+                unreadable = True
+            else:
                 windows.append(QuotaWindow(scope, used, _timestamp(entry.get("resets_at"))))
+        note = "unreadable-window" if unreadable else ""
         snapshot = QuotaSnapshot(
             provider,
-            _availability(windows),
+            _availability(windows, unreadable=unreadable),
             source,
             observed_at=observed_at,
             windows=tuple(windows),
-            note="" if windows else "no-usable-windows",
+            note=note if windows else "no-usable-windows",
         )
     except Exception as exc:
         snapshot = QuotaSnapshot(
@@ -704,29 +830,19 @@ class ClaudeStatuslineSource(QuotaSource):
             return unknown(self.provider, self.name, f"error:{type(exc).__name__}")
 
 
-@dataclass(slots=True)
-class NullSource(QuotaSource):
-    """A source that always answers UNKNOWN.
+def default_sources(state_dir: Path | None = None) -> dict[str, QuotaSource]:
+    """Build the standard source per provider.
 
-    Used when a provider integration is disabled, so the rest of the system
-    exercises the same fail-closed path as a broken source would.
+    ``state_dir`` has no effect: the status-line proxy runs inside Claude Code,
+    knows nothing of the ``STATE_DIR`` setting and always writes below the XDG
+    state directory, so that is where its files have to be read.
     """
-
-    provider: str = "unknown"
-    name: str = "null"
-
-    def snapshot(self, *, pid: int | None = None) -> QuotaSnapshot:
-        del pid
-        return unknown(self.provider, self.name, "disabled")
-
-
-def default_sources(state_dir: Path) -> dict[str, QuotaSource]:
-    """Build the standard source per provider."""
+    del state_dir
     # Loaded here to keep the quota data model independent of the optional
     # local-daemon transport. Direct rollout readers remain usable on their own.
     from agent_while_true.codex_daemon_quota import CodexDaemonSource
 
     return {
         "codex": CodexRolloutSource(fallback=CodexDaemonSource()),
-        "claude": ClaudeStatuslineSource(path=state_dir / "quota" / "claude.json"),
+        "claude": ClaudeStatuslineSource(path=default_state_dir() / "quota" / "claude.json"),
     }
