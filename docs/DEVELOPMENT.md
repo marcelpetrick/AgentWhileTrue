@@ -54,7 +54,8 @@ Actions runs on Python 3.14. It checks, in order:
    provisioned if anything is missing or differs.
 2. `scripts/quality.sh`: REUSE SPDX licensing, Ruff lint and format, strict
    mypy checking of the complete runtime package, ShellCheck on every tracked
-   shell script, the worktree whitespace check, pytest with a 100% combined
+   shell script, the whitespace check (staged and unstaged changes against
+   `HEAD`, plus the pushed or pull-request commits in CI), pytest with a 100% combined
    statement/branch coverage floor, separate 100% line and 100% branch gates,
    and version/changelog consistency.
 3. Every built-in safety simulation (`simulate --all`).
@@ -75,7 +76,9 @@ The pipeline calls these; each also runs on its own from the repository root.
 
 - `scripts/quality.sh [--fix] [--no-cov]` - the quality stage above. `--fix`
   applies Ruff lint and format fixes first; `--no-cov` skips the coverage
-  floor for a faster inner loop. Reads the worktree; writes only tool caches
+  floor for a faster inner loop. `AGENT_WHILE_TRUE_DIFF_BASE=<commit>` also
+  checks the whitespace of the commits since it; a commit absent from the clone
+  is reported and skipped. Reads the worktree; writes only tool caches
   and coverage data. Exit status is the first failing check's.
 - `python3 scripts/quality_metrics.py coverage coverage.json --line-min 100
   --branch-min 100 --out artifacts/quality-metrics.json` gates line and branch
@@ -141,7 +144,8 @@ runs it when Docker is reachable, `require` fails if it cannot run, and `skip`
 omits it. `AGENT_WHILE_TRUE_CONTAINER_ENGINE` selects another compatible
 engine. The reusable `scripts/container-smoke.sh` builds from the exact
 versioned wheel in `dist/`, then proves the image is non-root, has no qdbus,
-runs every scenario offline and refuses an operational `run` command.
+answers `--version` and `--help`, runs every scenario offline and refuses
+`doctor` and an operational `run` command.
 
 The official image is a simulation artifact, not a containerized supervisor.
 Release tags alone publish `linux/amd64` and `linux/arm64` manifests to
@@ -202,12 +206,14 @@ refusal reason, a boundary, a rendered line - never with a test that only
 executes it. A mutant no observable behaviour can tell apart is equivalent;
 leave it and say so in review rather than contorting a test.
 
-The faster inner loop is the required pre-commit set from AGENTS.md:
+Before every commit, AGENTS.md requires the full pipeline,
+`./localPipeline.sh --noRun`. These faster checks are only for the inner loop
+while developing:
 
 ```bash
 ruff check . && ruff format --check . && shellcheck --severity=style *.sh scripts/*.sh
 python3 -m pytest -q
-git --no-pager diff --check
+git --no-pager diff --check HEAD
 ```
 
 `--no-pager` matters in a script: Git pages `diff` output, and a `LESS` value
@@ -289,9 +295,11 @@ python3 -m pip_audit --progress-spinner off
 
 ## Continuous integration
 
+Every job runs on `ubuntu-26.04`.
+
 | Workflow | Trigger | Does |
 | --- | --- | --- |
-| `quality.yml` | push/PR to `master` | Complete Python 3.14 pipeline, including required container smoke; uploads dist, coverage and profile |
+| `quality.yml` | push/PR to `master` | Complete Python 3.14 pipeline on the pushed commit or pull-request branch head (not the merge commit), including required container smoke and a whitespace check of the new commits; uploads dist, coverage and profile |
 | `mutation.yml` | push to `master`, release, manual | mutmut over the whole package in eight shards; fails below an 80% mutation score |
 | `security.yml` | push/PR, weekly | `pip-audit` over the installed development, build and mutation tooling |
 | `release.yml` | tag `agentwhiletrue-vX.Y.Z` | Runs the mutation gate, verifies the version, reruns the pipeline, and publishes distributions, SBOMs, `quality-metrics.json` and the attested multi-architecture GHCR image |

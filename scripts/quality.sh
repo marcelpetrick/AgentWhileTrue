@@ -12,6 +12,9 @@
 #   scripts/quality.sh            # lint, format check, shellcheck, tests
 #   scripts/quality.sh --fix      # apply lint and format fixes first
 #   scripts/quality.sh --no-cov   # skip coverage (faster inner loop)
+#
+# AGENT_WHILE_TRUE_DIFF_BASE=<commit> also checks the whitespace of the commits
+# since it. CI sets it, because a clean checkout has no diff of its own.
 
 set -euo pipefail
 
@@ -27,7 +30,7 @@ for argument in "$@"; do
         --fix) FIX=1 ;;
         --no-cov) COVERAGE=0 ;;
         -h | --help)
-            sed -n '2,12p' "$0"
+            sed -n '7,17p' "$0"
             exit 0
             ;;
         *)
@@ -117,7 +120,16 @@ step "git diff --check"
 if git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
     # --no-pager: a developer's LESS setting (anything without -F) otherwise
     # leaves the pager waiting for a keypress and the gate hangs forever.
-    git --no-pager diff --check || fail "git diff --check"
+    # Against HEAD, so staged changes are checked as well as unstaged ones.
+    git --no-pager diff --check HEAD || fail "git diff --check"
+    base="${AGENT_WHILE_TRUE_DIFF_BASE:-}"
+    if [ -n "$base" ]; then
+        if git cat-file -e "$base^{commit}" 2> /dev/null; then
+            git --no-pager diff --check "$base...HEAD" || fail "git diff --check"
+        else
+            printf 'commit range not checked: %s is not in this clone\n' "$base"
+        fi
+    fi
 else
     printf 'source archive: no Git diff to check\n'
 fi

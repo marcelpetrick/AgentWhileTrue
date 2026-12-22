@@ -68,11 +68,32 @@ if [ "$reported" != "Agent While True $version" ]; then
     exit 1
 fi
 
-scenario_output="$(run_image)"
+help_status=0
+help_output="$(run_image --help 2>&1)" || help_status=$?
+if [ "$help_status" -ne 0 ] || [[ "$help_output" != *simulate* ]]; then
+    printf 'container --help failed (exit %s):\n%s\n' "$help_status" "$help_output" >&2
+    exit 1
+fi
+
+# The host diagnosis cannot work in here, so doctor has to say so, not report.
+doctor_status=0
+doctor_output="$(run_image doctor 2>&1)" || doctor_status=$?
+if [ "$doctor_status" -ne 64 ] \
+    || [[ "$doctor_output" != *"Container terminal supervision is unsupported"* ]]; then
+    printf 'container doctor was not refused (exit %s):\n%s\n' \
+        "$doctor_status" "$doctor_output" >&2
+    exit 1
+fi
+
+# Keep the status and the output: a failing scenario is what needs reading.
+scenario_status=0
+scenario_output="$(run_image)" || scenario_status=$?
 expected_scenarios="$(PYTHONPATH=src "$PYTHON_BIN" -c \
     'from agent_while_true.simulate import SCENARIOS; print(len(SCENARIOS))')"
-passed_scenarios="$(grep -Ec '^[a-z0-9-]+[[:space:]]+PASS$' <<< "$scenario_output")"
-if [ "$passed_scenarios" -ne "$expected_scenarios" ] \
+# grep -c exits 1 on a count of zero, which is a result to report, not an abort.
+passed_scenarios="$(grep -Ec '^[a-z0-9-]+[[:space:]]+PASS$' <<< "$scenario_output" || true)"
+if [ "$scenario_status" -ne 0 ] \
+    || [ "$passed_scenarios" -ne "$expected_scenarios" ] \
     || grep -Eq '^[a-z0-9-]+[[:space:]]+FAIL$' <<< "$scenario_output"; then
     printf '%s\n' "$scenario_output" >&2
     printf 'container scenarios: %s passed, expected %s\n' \

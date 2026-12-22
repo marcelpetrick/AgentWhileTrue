@@ -13,13 +13,13 @@ sections as a reference rather than reading the whole manual in order.
 
 | Situation | Next action | Confirm before leaving |
 | --- | --- | --- |
-| First launch | `doctor`, `quota`, then `run --observe --all` | Intended agents selected; missing quota stays unknown. |
-| Ready for continuation | Press `A` | Full-auto, input control and intended sessions. |
-| Want tool requests answered | Press `y` separately | Exact one-time permissions only; dangerous or cut-off commands stay with you. |
+| First launch | `doctor`, `quota`, then `run --standalone --observe --all` | Intended agents selected; missing quota stays unknown. |
+| Ready for continuation | Press `A` if the header is not already in full-auto | Full-auto, input control and intended sessions. |
+| Want tool requests answered | In full-auto, check the header shows auto-yes ON; press `y` only if it is off | Exact one-time permissions only; dangerous or cut-off commands stay with you. |
 | Something is waiting | Press `d`; read `logs -n 20` | Reason and freshness, not just a reset countdown. |
 | Need to stop input | Press `s` to suspend, or return to observe with `A` | Paused/observe indicator. |
 | About to hibernate | Press `p` | Every agent tab is told to stop; menus are skipped. |
-| Just upgraded | Restart service and dashboard | Loaded version matches release; deliberately re-enable A/y. |
+| Just upgraded | Restart service and dashboard | Loaded version matches release; header shows the intended A/y state (press a key only if one is wrong). |
 
 Unknown questions, paid choices and model switches remain manual.
 
@@ -110,7 +110,7 @@ or the dashboard's `d` panel; missing data never becomes an available budget.
 ## 3. Choose sessions and a mode
 
 ```bash
-agent-while-true run --observe --all   # run the full detection path; never type
+agent-while-true run --standalone --observe --all   # run the full detection path; never type
 agent-while-true run --ask             # select sessions and confirm each action
 agent-while-true run --auto            # select sessions; resume policy-approved prompts
 agent-while-true run --once            # one tick, plain text, exit (for scripts)
@@ -139,10 +139,11 @@ fallback stands by cheaply, checking the input lock once per second instead of
 duplicating terminal/quota scans. It arms as soon as the incumbent lets go,
 reloads durable action state and freshly rediscovers/scans before acting.
 Thus a user service stays startable while a dashboard is open. A watcher
-can also be started read-only outright:
+can also be started read-only outright; `--standalone` matters, because without
+it an interactive `run` attaches to a running service and ignores `--observe`:
 
 ```bash
-agent-while-true run --observe --all  # Shift+A arms full auto (with auto-yes)
+agent-while-true run --standalone --observe --all  # Shift+A arms full auto (with auto-yes)
 ```
 
 `Shift+A` in the dashboard switches to full auto and, pressed again, back to the
@@ -198,8 +199,9 @@ observe mode.
 The header shows both automation switches side by side with their keys:
 `[A] auto-resume on limit: OFF | ASK each | ON (Claude) | ON (Claude + Codex)`
 and `[y] auto-yes on permission prompts: OFF | ON - approves all but dangerous |
-ON, inert: ...` (inert outside full-auto, with the reason), followed by the
-number of sessions waiting for approval.
+ON, inert: ...` (inert outside full-auto or while paused, with the reason, which
+is left out where the line would not fit), followed by the number of sessions
+waiting for approval.
 
 Like btop, `+` makes the interval number larger and therefore refreshes more
 slowly. Selected sessions use that interval; full Konsole rediscovery runs every
@@ -441,7 +443,7 @@ environment < command line. Durations accept `ms`, `s`, `m`, `h`.
 | `STATUS_POLL_INTERVAL` | `1s` | Accepted configuration field; currently has no runtime effect |
 | `SERVICE_STATUS_INTERVAL` | `5m` | Real requests to the public status APIs (1s–24h) |
 | `RESET_GRACE` | `60s` | Extra wait after a nominal reset |
-| `MAX_RESUME_ATTEMPTS` | `3` | Attempt budget per prompt outside Codex timed retries |
+| `MAX_RESUME_ATTEMPTS` | `3` | Attempt budget per prompt outside Codex and Claude timed retries |
 | `RETRY_DELAYS` | `5s 30s 60s` | Back-off between those attempts |
 | `RETRY_SCHEDULE` | `60,120,300,600,900,1800,1800,3600,3600,3600,3600` | Timed-retry backoff for exact Codex/Claude limit composers (11 attempts) |
 | `VISIBLE_LINES` | `40` | Screen lines read per observation |
@@ -459,7 +461,9 @@ environment < command line. Durations accept `ms`, `s`, `m`, `h`.
 ### How quickly will a session continue?
 
 Selected sessions are scanned every half second by default, so an exact
-permission box is normally answered within a second. The dashboard's
+permission box is normally answered within a second. `init` writes that default
+and never overwrites an existing file, so an older configuration may still say
+`SCAN_INTERVAL=2s`; change it to `0.5s` there. The dashboard's
 `-` / `+` keys change that interval; pending reset and verification deadlines
 can wake the loop earlier. With `--all`, newly started sessions are discovered
 within roughly 30 seconds, or on an operator rescan. Quota snapshots are read
@@ -981,7 +985,10 @@ scripts/install-claude-bridge.sh
 
 The installer copies the proxy, backs up `~/.claude/settings.json`, preserves
 the existing status-line command and other status-line settings, and configures
-a 60-second refresh so quota stays current while Claude is idle.
+a 60-second refresh so quota stays current while Claude is idle. Run it again
+after upgrading Agent While True: the installed proxy is a copy, and only the
+installer replaces it. A chained command it cannot read back whole (for example
+a hand-quoted one) is refused and left unchanged.
 
 To do it by hand, install the one supplied file and point Claude's `statusLine`
 at it, passing the previous command (if any) through
@@ -1028,8 +1035,8 @@ scripts/install-user-service.sh
 systemctl --user status agent-while-true.service
 ```
 
-The shipped service is observe-only: it discovers new agent tabs but can never
-send input. After validating `doctor`, `quota`, observe mode and the
+The shipped service is observe-only: it discovers new agent tabs and sends no
+input unless you arm it with `A` from an attached dashboard. After validating `doctor`, `quota`, observe mode and the
 simulations, install the managed auto-mode drop-in — optionally with the
 separate Codex composer opt-in:
 
@@ -1038,13 +1045,14 @@ scripts/install-user-service.sh --auto
 scripts/install-user-service.sh --auto --allow-codex-auto-resume
 ```
 
-Both forms enable and start `agent-while-true.service` immediately and on
-future desktop logins. An `--auto` service starts with auto-yes on (see
+Both forms enable `agent-while-true.service` for future desktop logins and start
+it immediately. An `--auto` service starts with auto-yes on (see
 [Permission prompts](#permission-prompts)), and `agent-while-true run` in any
 terminal attaches to it (see
 [Opening the dashboard while the service runs](#opening-the-dashboard-while-the-service-runs)). Running the installer without `--auto` restores the
-managed observe-only configuration; `--uninstall` removes the service and its
-drop-in.
+managed observe-only configuration. Every install run restarts a running
+service, so a changed mode or Codex opt-in takes effect at once and runtime
+`A`/`y` choices are reset. `--uninstall` removes the service and its drop-in.
 
 The service runs `~/.local/bin/agent-while-true` and keeps the code and
 interpreter it started with. Recreate the pipx environment explicitly so an
@@ -1073,8 +1081,8 @@ top row naming the service PID and version, and sends its keys there: `A`, `y`,
 service's own gates, exactly as at its keyboard. `q` or `Ctrl+C` closes the view
 only; the service keeps watching. The attached process reads no terminal
 session, quota or log and never types anywhere. Display preferences (`t`, `e`,
-`l`, `d`, `h`) are the service's and are saved by it; a headless service shows
-account labels as `unavailable`. A busy or restarting service (a scan of many
+`l`, `d`, `h`) are the service's and are saved by it; a headless service looks up
+account labels after the first dashboard attaches. A busy or restarting service (a scan of many
 tabs, a stalled D-Bus call, a `systemctl --user restart`) shows `waiting for the
 background watcher` for up to 30 seconds and the view reattaches when it
 answers, with the last frame kept on screen under that notice; keys pressed
@@ -1128,10 +1136,13 @@ view socket gets one as well. A standalone watcher has two options:
 
 From a checkout, the launcher runs the complete release gate, installs that
 verified wheel with `pipx`, creates the default configuration if needed,
-requires `doctor` to pass, shows live status and quota, and opens the auto-mode
-dashboard for all eligible sessions. Invoking it explicitly opts Codex into
-composer continuation; paid, upgrade, reset-credit and model-downgrade actions
-remain forbidden. If another input-capable watcher already owns the lock it
+requires `doctor` to pass, shows live status and quota, and opens a dashboard
+for all eligible sessions, asking for auto mode. Invoking it explicitly opts
+Codex into composer continuation; paid, upgrade, reset-credit and
+model-downgrade actions remain forbidden. A running background service of any
+mode, the shipped observe-only one included, is attached to instead and keeps
+its own mode and policy: the requested auto mode and Codex opt-in do not reach
+it. Check the header, and press `A` to arm it. If another input-capable watcher already owns the lock it
 stays in control and the launcher attaches the dashboard to it (see
 [Opening the dashboard while the service runs](#opening-the-dashboard-while-the-service-runs)).
 

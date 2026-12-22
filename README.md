@@ -41,8 +41,10 @@ terminal bot, a way around provider limits, or a task-completion guarantee.
 
 1. **Install:** follow the [tagged installation](#install), then run
    `agent-while-true doctor` and `agent-while-true quota`.
-2. **Observe:** `agent-while-true run --observe --all`. Confirm the intended
-   sessions and quota evidence. Nothing is typed in this mode.
+2. **Observe:** `agent-while-true run --standalone --observe --all`. Confirm the
+   intended sessions and quota evidence. Nothing is typed in this mode.
+   (Without `--standalone`, a running background service is attached to and
+   keeps its own mode.)
 3. **Arm deliberately:** enable Konsole input as described in the
    [flight manual](docs/USAGE.md#1-enable-konsole-input-once), then press `A`
    for full-auto. Auto-yes for one-time tool permissions comes on with it
@@ -95,9 +97,9 @@ is reproducible with `scripts/record_demo.py --still`.*
 - **Keeps company accounts moving** — on a Claude Code account that
   cannot switch permission prompts off (managed settings, no bypass mode),
   every "Do you want to proceed?", "... overwrite this file?" or "... create
-  this file?" used to park the agent until you came back. Press `y` in
-  full-auto and auto-yes answers `1. Yes` on the exact tested two-, three- or
-  four-choice permission menu, once per prompt (plus a single re-sent Enter if
+  this file?" used to park the agent until you came back. While the header
+  shows auto-yes ON in full-auto, it answers `1. Yes` on the exact tested
+  two-, three- or four-choice permission menu, once per prompt (plus a single re-sent Enter if
   that exact box is still there 3 s later), after the same revalidation as
   every other input. Full-window command previews and both background-agent
   footer states are covered. The same switch covers Codex 0.173.0's exact
@@ -134,10 +136,12 @@ rules so supported sessions can continue unattended. We aim to cover every
 known, safely automatable blocker; this is not a promise to answer every
 question or support an unseen screen immediately.
 
-Enable `A` for auto-resume after five-hour or weekly limits, and `y` separately
-for supported one-time tool permissions. A five-hour reset does not clear an
-exhausted weekly budget. Arbitrary decisions, persistent permission changes,
-paid choices and requests with hidden previews still need the operator.
+`A` switches auto-resume after five-hour or weekly limits. The separate `y` key
+switches answers to supported one-time tool permissions, and starts on in
+full-auto. Check both in the header before pressing either, since each key is a
+toggle. A five-hour reset does not clear an exhausted weekly budget. Arbitrary
+decisions, persistent permission changes, paid choices and requests with hidden
+previews still need the operator.
 
 The detail view explains why an approval is waiting (for example auto-yes off,
 paused, no input control or an unsupported layout). New structured events
@@ -159,9 +163,10 @@ account before accepting the response. Unknown allowance remains unknown.
 
 Use the [latest public release](https://github.com/marcelpetrick/AgentWhileTrue/releases/latest)
 and run `agent-while-true doctor` after updating either provider. Restart the
-dashboard after updating Agent While True so it loads the new code, and enable
-`y` again if wanted; that switch is never saved. The [changelog](CHANGELOG.md)
-records which blockers each version addresses.
+dashboard after updating Agent While True so it loads the new code, and check
+the header's switches: a `y` choice is never saved, so a restarted full-auto
+watcher starts with auto-yes on again unless `AUTO_YES_AT_START=false`. The
+[changelog](CHANGELOG.md) records which blockers each version addresses.
 
 If a session still waits, [report the blocker](https://github.com/marcelpetrick/AgentWhileTrue/issues)
 with the Agent While True/provider versions and a privacy-redacted screenshot
@@ -289,7 +294,7 @@ start-time and TTY identity that make terminal input safe.
 agent-while-true doctor              # is this environment supported? can auto mode work?
 agent-while-true status              # which Konsole sessions are agents, and why not?
 agent-while-true quota               # what do the providers say about usage and resets?
-agent-while-true run --observe --all # watch everything; never type
+agent-while-true run --standalone --observe --all # watch everything; never type
 ```
 
 Ask and auto mode need Konsole's input D-Bus API enabled once
@@ -310,7 +315,8 @@ every key.
 
 A dashboard started while the background service runs attaches to it: one
 watcher, its keys acting on the service, `q` closing only the view
-(`--standalone` starts a second watcher instead), see
+(`--standalone` starts a second watcher instead, which is what makes
+`run --standalone --observe` read-only while an `--auto` service runs), see
 [docs/USAGE.md §9](docs/USAGE.md#opening-the-dashboard-while-the-service-runs).
 The background user service, the Claude quota bridge, configuration
 keys, Codex timed retries and the full dashboard reference are all in

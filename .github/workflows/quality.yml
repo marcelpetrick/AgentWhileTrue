@@ -21,7 +21,7 @@ concurrency:
 jobs:
   pipeline:
     name: Python 3.14
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -29,6 +29,9 @@ jobs:
         with:
           # The project-history chart check measures every commit and release tag.
           fetch-depth: 0
+          # The branch head, not the synthetic merge commit, whose extra commit
+          # would not match the committed chart. Empty outside pull requests.
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -43,6 +46,7 @@ jobs:
       - name: Run canonical local pipeline
         env:
           AGENT_WHILE_TRUE_CONTAINER: require
+          AGENT_WHILE_TRUE_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: ./localPipeline.sh --noRun
       - name: Upload distributions and coverage
         if: always()

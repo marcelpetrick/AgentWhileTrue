@@ -23,6 +23,9 @@ Builds and launches a verified Agent While True installation:
   6. Require a passing environment doctor and show live status/quota
   7. Open the auto-mode dashboard for every eligible agent session
 
+A running background service of any mode is attached to instead of being
+replaced: it keeps its own mode, which the dashboard header shows.
+
 Codex auto-resume is explicitly enabled by this full-auto entry point. Paid,
 upgrade, reset-credit, and model-downgrade actions remain forbidden.
 
@@ -109,7 +112,10 @@ fi
 
 printf '\n%s\n' '[4/6] Initializing configuration and checking the environment'
 "$cli" init
-doctor_output="$("$cli" doctor)"
+doctor_output="$("$cli" doctor)" || {
+    printf '%s\n' "$doctor_output"
+    exit 1
+}
 printf '%s\n' "$doctor_output"
 
 printf '\n%s\n' '[5/6] Checking live sessions and provider quota'
@@ -127,6 +133,8 @@ if grep -Eq '^Single instance[[:space:]]+WARN' <<< "$doctor_output"; then
     exec "$cli" run --observe --all --no-fzf
 fi
 
-printf '\n%s\n' '[6/6] Opening the full auto-mode dashboard'
+printf '\n%s\n' '[6/6] Opening the dashboard with auto mode requested'
+printf '%s\n' '      If a background service is running, the dashboard attaches to it and it'
+printf '%s\n' '      keeps its own mode: check the header, press A only if it is not full auto.'
 export AGENT_WHILE_TRUE_ALLOW_CODEX_AUTO_RESUME=true
 exec "$cli" run --auto --all --no-fzf

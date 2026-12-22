@@ -13,6 +13,27 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.36] - 2026-12-23
+
+### Fixed
+
+- `install-user-service.sh` restarts a running service, so going back to observe
+  mode or dropping the Codex opt-in takes effect; before, the old process kept
+  typing.
+- The Claude status-line proxy no longer imports Python modules from the project
+  directory it is rendered in. Run `scripts/install-claude-bridge.sh` again to
+  replace the installed copy.
+- Repairing the bridge keeps a chained status-line command that contains a space.
+- The pipeline hands its pinned interpreter to the quality gate, the whitespace
+  check covers staged and pushed changes, and pull requests are checked at their
+  branch head. All workflows run on `ubuntu-26.04`.
+- The container smoke test also proves `--help` and the refused `doctor`, and
+  prints the output of a failing scenario. `fullAutoMode.sh` prints a failing
+  `doctor` report.
+- README and USAGE: read-only watching needs `--standalone` beside a running
+  service, `A` and `y` are toggles to check before pressing, and the full
+  pipeline is required before every commit.
+
 ## [0.83.35] - 2026-12-23
 
 ### Fixed

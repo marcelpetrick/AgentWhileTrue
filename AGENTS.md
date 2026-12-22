@@ -334,7 +334,7 @@ ruff check .
 ruff format --check .
 shellcheck --severity=style *.sh scripts/*.sh
 python3 -m pytest -q
-git --no-pager diff --check
+git --no-pager diff --check HEAD
 ```
 
 Before tagging, and as final release diagnostics:

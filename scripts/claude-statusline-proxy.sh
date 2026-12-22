@@ -47,7 +47,9 @@ capture() {
     chmod 700 -- "$quota_dir" 2> /dev/null || true
     command -v python3 > /dev/null 2>&1 || return 0
 
-    QUOTA_DIR="$quota_dir" CLAUDE_PID="$CLAUDE_PID" python3 -c '
+    # -I: the status line renders inside the open project, whose own hashlib.py
+    # or json.py must never be imported here.
+    QUOTA_DIR="$quota_dir" CLAUDE_PID="$CLAUDE_PID" python3 -I -c '
 import hashlib, json, os, sys, tempfile, time
 from pathlib import Path
 

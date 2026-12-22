@@ -234,7 +234,7 @@ These are deliberate limits, not pending implementation bugs:
   True minimizes the remaining race by making the last external check a fresh
   process-identity read and performing no persistence between it and `sendText`.
 - Auto-yes answers only tested permission-menu shapes: Claude's bounded
-  `Do you want to ...?` grammar and Codex 0.162.1's complete supported tool
+  `Do you want to ...?` grammar and Codex 0.173.0's complete supported tool
   overlays, always with the cursor on the one-turn first item. A moved cursor,
   unknown/reworded choice, MCP elicitation, user verification or arbitrary
   question stays with the operator until exact evidence is transcribed into a fixture.

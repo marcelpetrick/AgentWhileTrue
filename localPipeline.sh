@@ -31,8 +31,8 @@ Runs the same complete gate used by GitHub Actions:
 A fresh clone has none of the pinned tools, so step 1 provisions them once in
 .venv (override with AGENT_WHILE_TRUE_TOOLCHAIN_VENV). An environment that
 already provides exactly the pinned versions, such as CI after
-`pip install .[dev]`, is used unchanged; any other version of a tool, on PATH
-or installed, is reported and the pinned .venv is used instead.
+`pip install .[dev]`, is used unchanged; any other installed version of a tool
+is reported and the pinned .venv is used instead.
 
 AGENT_WHILE_TRUE_CONTAINER controls the image gate: auto (the default) runs it
 when the configured engine is reachable, require fails when it is not, and
@@ -87,8 +87,9 @@ REQUIREMENTS
 }
 
 # Present is not enough: a stray ~/.local/bin/ruff 0.15.20 once linted every
-# local run while the pin said 0.16.9. Every installed tool and every command
-# on PATH must report exactly the pinned version.
+# local run while the pin said 0.16.9. Every installed tool must have exactly
+# the pinned version; quality.sh runs them as modules of that interpreter, so
+# same-named commands elsewhere take no part.
 toolchain_complete() {
     "$PYTHON_BIN" "$PROJECT_ROOT/scripts/check_toolchain.py" "$PROJECT_ROOT/pyproject.toml"
 }
@@ -185,6 +186,9 @@ PY
 PIPELINE_RESULTS+=("Python baseline  : PASS (3.14 only)")
 
 ensure_toolchain
+# quality.sh and the tools it starts read PYTHON, which may still name the
+# interpreter whose tools did not match the pins.
+export PYTHON="$PYTHON_BIN"
 
 # The project-history chart in the README is generated from Git history, so it
 # is checked only in a complete clone; the source archive below has no history.

@@ -520,10 +520,10 @@ The implemented baseline includes:
   revalidation; only in full-auto, never in ask or observe mode, while paused
   or without input control. Claude's full-window company-policy
   explanations are exact-matched and their visible previews fingerprinted.
-  Codex 0.162.1 command, patch, terminal-input, one-time-network and
+  Codex 0.173.0 command, patch, terminal-input, one-time-network and
   turn-permission overlays are covered but never re-sent; persistent choices,
   MCP elicitation, user verification and arbitrary questions remain manual.
-- Codex CLI 0.162.1 is the sole verified Codex release. Its percentage-free
+- Codex CLI 0.173.0 is the sole verified Codex release. Its percentage-free
   `model reasoning · directory` composer footer is accepted once, while model
   switches, admin requests, spend-cap increases and free trials remain vetoes.
 - Codex recovery survives transient Working redraws and watcher restarts without
@@ -679,18 +679,19 @@ read-only inspection, evidence, regression and handoff procedure now lives in
 2. Make one logical change with tests or evidence proportional to its risk.
 3. Bump `src/agent_while_true/version.py` and add the newest matching
    `CHANGELOG.md` section.
-4. Run the required pre-commit checks:
+4. Before every commit, run `./localPipeline.sh --noRun`, and again before a
+   push. The faster checks below are only for the inner loop while developing:
 
    ```bash
    ruff check .
    ruff format --check .
    shellcheck --severity=style *.sh scripts/*.sh
    python3 -m pytest -q
-   git --no-pager diff --check
+   git --no-pager diff --check HEAD
    ```
 
 5. Commit with the established conventional subject style.
-6. Before pushing or tagging, run `./localPipeline.sh`, all CLI diagnostics and
+6. Before tagging, run `./localPipeline.sh`, all CLI diagnostics and
    simulations, and the opt-in live Konsole test when KDE Konsole is available.
 7. Build and install the wheel in isolation; smoke-test the canonical command.
 8. Push only when requested. Tag only a fully verified release and confirm the

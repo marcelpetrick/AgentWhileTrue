@@ -50,7 +50,10 @@ if [[ "$current" == *"$TARGET"* ]] \
 fi
 
 if [[ "$current" == *claude-statusline-proxy.sh* ]]; then
-    chain_assignment='(^|[[:space:]])[[:alnum:]_]+_STATUSLINE_CHAIN=([^[:space:]]+)'
+    # One whole shell word, backslash escapes included (how %q writes a chain),
+    # followed by nothing but the proxy path. Quoted forms do not fit and are
+    # refused instead of being cut at their first space.
+    chain_assignment='(^|[[:space:]])[[:alnum:]_]+_STATUSLINE_CHAIN=((\\.|[^[:space:]\\])+)[[:space:]]+[^[:space:]]*claude-statusline-proxy\.sh[[:space:]]*$'
     if [[ "$current" =~ $chain_assignment ]]; then
         replacement="$pid_marker AGENT_WHILE_TRUE_STATUSLINE_CHAIN=${BASH_REMATCH[2]} $TARGET"
     elif [[ "$current" == *_STATUSLINE_CHAIN=* ]]; then

@@ -243,7 +243,7 @@ def test_service_installer_enables_observe_mode_by_default(tmp_path: Path) -> No
     unit_dir = Path(environment["HOME"]) / ".config/systemd/user"
     assert (unit_dir / "agent-while-true.service").read_text() == USER_SERVICE.read_text()
     assert not (unit_dir / "agent-while-true.service.d").exists()
-    assert "--user enable --now agent-while-true.service" in calls.read_text()
+    assert "--user restart agent-while-true.service" in calls.read_text()
     assert "observe mode" in result.stdout
 
 
@@ -264,7 +264,7 @@ def test_service_installer_creates_explicit_auto_mode_dropin(tmp_path: Path) -> 
     assert "run --auto --all --no-fzf" in dropin
     assert "Environment=AGENT_WHILE_TRUE_ALLOW_CODEX_AUTO_RESUME=true" in dropin
     assert "Description=Agent While True budget babysitter (auto, Codex enabled)" in dropin
-    assert "--user enable --now agent-while-true.service" in calls.read_text()
+    assert "--user restart agent-while-true.service" in calls.read_text()
     assert "auto mode" in result.stdout
 
 

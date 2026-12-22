@@ -93,6 +93,9 @@ else
 fi
 
 systemctl --user daemon-reload
-systemctl --user enable --now agent-while-true.service
+systemctl --user enable agent-while-true.service
+# `enable --now` leaves a running unit alone, so an --auto process would keep
+# typing after a downgrade; restart replaces it, and starts a stopped unit.
+systemctl --user restart agent-while-true.service
 printf 'Installed %s\n' "$UNIT_TARGET"
 printf 'Enabled agent-while-true.service in %s mode.\n' "$MODE"
