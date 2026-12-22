@@ -13,6 +13,19 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
 
 ## Current status
 
+### Work plan — 2026-12-22
+
+- [x] A Codex 0.179.0 tab stayed idle from its 02:39 reset until 07:07 although
+  its continuation was armed: about two seconds after the reset the refusal
+  became `unsupported-codex-limit-prompt`. Codex hides its usage notice while
+  a limit is reached and paints it into the gap row above the composer once
+  the limit clears and another window is at least 75 % used, so the row
+  separated the banner from the composer exactly when the retry fell due. The
+  exact notice now reads as the blank row it replaces (fixture
+  `CODEX_0_179_LIMIT_USAGE_NOTICE`, simulation `codex-usage-notice`,
+  0.83.28). The wording comes from the rust-v0.179.0 source and snapshots;
+  confirm it from a live screen at the next opportunity.
+
 ### Work plan — 2026-12-21
 
 - [x] A Codex 0.179.0 tab sat at its usage limit with no continuation armed:

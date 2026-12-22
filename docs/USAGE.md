@@ -705,7 +705,11 @@ shape; recap text that reads like any recognised prompt, or any other row,
 keeps the screen manual. Codex 0.179.0's `N background terminals running ·
 /ps to view · /stop to close` row, set apart by blank rows directly above the
 composer, its padded composer and its full status line wrapped before a
-separator and ending in `Main [default]` are accepted the same way.
+separator and ending in `Main [default]` are accepted the same way. So is its
+right-aligned usage notice (`⚠ weekly limit: 8% left · /status`), which Codex
+paints above the composer once a limit clears while the five-hour or weekly
+window is at least 75 % used. A notice reporting `<1% left`, any other window
+or a provider spend limit keeps the screen manual.
 
 `RETRY_SCHEDULE=60,120,300,600,900,1800,1800,3600,3600,3600,3600` configures
 11 attempts with a delayed backoff: the first trial one minute after the

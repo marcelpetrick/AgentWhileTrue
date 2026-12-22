@@ -34,7 +34,7 @@ from agent_while_true.providers.base import (
 )
 
 NAME: Final = "codex"
-PATTERNS_VERSION: Final = "codex-0.167-keep-model/14"
+PATTERNS_VERSION: Final = "codex-0.179-usage-notice/15"
 #: The latest release whose screens and strings were read. Only the newest
 #: Codex CLI release is supported; older ones are not tracked.
 VERIFIED_VERSIONS: Final = ("0.173.0",)
@@ -422,6 +422,54 @@ _BACKGROUND_TERMINALS = re.compile(
 )
 
 
+#: Codex 0.179.0's usage notice, right-aligned in the gap row above the composer
+#: (``chatwidget/usage_notice.rs`` and its snapshots at rust-v0.179.0). Codex
+#: hides it while a limit is reached and paints it once the limit clears, so it
+#: appears exactly when a continuation falls due. ``<1%`` left is excluded: a
+#: window that is itself spent contradicts a renewed budget.
+_USAGE_NOTICE = re.compile(
+    r"^\s+⚠ (?:5h|weekly) (?:limit: (?:only )?[1-9]\d?% left"
+    r"(?: · resets at \d{1,2}:\d{2}(?: [AP]M)?(?: on \d{1,2} [A-Z][a-z]{2})?)?"
+    r"(?: · /status)?|[1-9]\d?% left)$"
+)
+
+
+def _composer_row(lines: list[str]) -> int:
+    """Index of the last row starting with Codex's composer glyph, or -1."""
+    return next(
+        (
+            index
+            for index in range(len(lines) - 1, -1, -1)
+            if lines[index].strip().startswith(_MENU_GLYPH)
+        ),
+        -1,
+    )
+
+
+def _without_usage_notice(lines: list[str]) -> list[str]:
+    """Blank Codex's exact usage notice in the gap row above an empty composer.
+
+    The notice replaces the blank row between transcript and composer, so the
+    row is blanked, not removed. Only blank rows and the exact
+    background-terminals row may separate it from the composer; any other
+    wording, position or a draft leaves the screen unchanged.
+    """
+    composer = _composer_row(lines)
+    if composer < 1:
+        return lines
+    body = " ".join(lines[composer].split(_MENU_GLYPH, 1)[1].split())
+    if body not in CODEX_PLACEHOLDERS:
+        return lines
+    row = composer - 1
+    while row > 0 and (
+        not lines[row].strip() or _BACKGROUND_TERMINALS.fullmatch(lines[row].rstrip())
+    ):
+        row -= 1
+    if not _USAGE_NOTICE.fullmatch(lines[row].rstrip()):
+        return lines
+    return [*lines[:row], "", *lines[row + 1 :]]
+
+
 def _without_background_terminals(lines: list[str]) -> list[str]:
     """Drop Codex's exact background-terminals row directly above the composer.
 
@@ -429,14 +477,7 @@ def _without_background_terminals(lines: list[str]) -> list[str]:
     to the composer; any other position or wording leaves the screen unchanged,
     so it keeps the banner from reading as the exact limit composer.
     """
-    composer = next(
-        (
-            index
-            for index in range(len(lines) - 1, -1, -1)
-            if lines[index].strip().startswith("\N{SINGLE RIGHT-POINTING ANGLE QUOTATION MARK}")
-        ),
-        -1,
-    )
+    composer = _composer_row(lines)
     row = composer - 1
     while row > 0 and not lines[row].strip():
         row -= 1
@@ -457,14 +498,7 @@ def _without_recap(lines: list[str]) -> list[str]:
     that reads like any recognised prompt - leaves the screen unchanged, so the
     recap keeps the limit banner out of the live window and nothing is typed.
     """
-    composer = next(
-        (
-            index
-            for index in range(len(lines) - 1, -1, -1)
-            if lines[index].strip().startswith("\N{SINGLE RIGHT-POINTING ANGLE QUOTATION MARK}")
-        ),
-        -1,
-    )
+    composer = _composer_row(lines)
     if composer < 0:
         return lines
     end = composer
@@ -517,7 +551,7 @@ class CodexAdapter(ProviderAdapter):
         live_lines: int = CODEX_LIVE_LINES,
     ) -> Recognition:
         """Restrict Codex decisions to its immediate prompt area."""
-        original_lines = _without_recap(_without_background_terminals(lines))
+        original_lines = _without_recap(_without_background_terminals(_without_usage_notice(lines)))
         lines = _without_particles(original_lines)
         dialog = _keep_model_dialog(original_lines)
         if dialog is not None:

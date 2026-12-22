@@ -363,6 +363,27 @@ CODEX_0_179_LIMIT_BACKGROUND_TERMINALS = [
     "  ← for agents · ? for shortcuts" + " " * 104 + "⚠ 4 warnings · f2 to view",
 ]
 
+# Codex 0.179.0 after the five-hour limit cleared while the weekly window is at
+# least 75 % used. The banner, padding, composer and footers are the live
+# 2026-12-22 screen (path and thread title redacted, 138 columns); the
+# right-aligned usage notice in the gap row above the composer is the exact text
+# of the rust-v0.179.0 snapshots ``composer_usage_notice`` and
+# ``weekly_usage_notice_widths``. Codex hides that row while a limit is reached
+# and paints it once the limit clears, which is when the continuation is due.
+CODEX_0_179_LIMIT_USAGE_NOTICE = [
+    "    ▸ Ran 8 commands",
+    "",
+    "■ You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit "
+    "https://chatgpt.com/settings/usage to purchase more",
+    "credits or try again at 10:09 PM.",
+    " " * 97 + "⚠ weekly limit: 8% left · /status",
+    "",
+    "› Ask Codex to do anything",
+    "",
+    "  GPT-6.2-Sol medium · ~/repos/project · Redacted thread title · Main [default]",
+    "  ← for agents · ? for shortcuts" + " " * 80 + "⚠ 4 warnings · f2 to view",
+]
+
 # Redacted from the 2026-10-16 16:14 screenshot: repeated failed continuations
 # retained the exact same 12:45 banner, with a brief Working redraw between
 # retries. The account/project/model status is omitted; the limit and composer

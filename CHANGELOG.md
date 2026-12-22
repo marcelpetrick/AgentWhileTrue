@@ -13,6 +13,20 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.28] - 2026-12-22
+
+### Fixed
+
+- An armed Codex CLI 0.179.0 continuation was refused seconds after the reset it
+  had waited for, and the tab stayed idle (2026-12-22, 02:39 to 07:07). Codex
+  paints a right-aligned usage notice such as
+  `⚠ weekly limit: 8% left · /status` above the composer once a limit clears
+  while the five-hour or weekly window is at least 75 % used, and that row
+  separated the limit banner from the composer. The exact notice now reads as
+  the blank row it replaces. A spent window (`<1% left`), other windows,
+  provider spend and any rewording still fail closed. Fixture
+  `CODEX_0_179_LIMIT_USAGE_NOTICE` and simulation `codex-usage-notice`.
+
 ## [0.83.27] - 2026-12-21
 
 ### Changed

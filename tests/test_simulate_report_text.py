@@ -633,6 +633,24 @@ REPORTS: dict[str, tuple[str, ...]] = {
         ),
         "result     PASS",
     ),
+    "codex-usage-notice": (
+        "scenario   codex-usage-notice",
+        "about      Codex paints its usage notice above the composer once the limit clears.",
+        "expects    refuse a spent window; otherwise continue once through the exact notice",
+        "",
+        (
+            "   1. anchor the printed Codex reset               -> "
+            "usage-not-confirmed-available (sent=0)"
+        ),
+        (
+            "   2. the notice reports a spent weekly window     -> "
+            "unsupported-codex-limit-prompt (sent=0)"
+        ),
+        "   3. the notice reports remaining weekly budget   -> resume-sent (sent=1)",
+        "",
+        "keystrokes [('/Sessions/1', '\\x1b[200~continue\\x1b[201~\\r')]",
+        "result     PASS",
+    ),
     "codex-keeps-model": (
         "scenario   codex-keeps-model",
         "about      Codex offers to switch to a cheaper model at its rate limit.",

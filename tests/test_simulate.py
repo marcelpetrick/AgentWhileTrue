@@ -64,6 +64,8 @@ TALKATIVE = {
         (simulate.SESSION, "\x1b[200~continue\x1b[201~\r"),
         (simulate.SESSION, "\x1b[200~continue\x1b[201~\r"),
     ],
+    # Codex's usage notice after a cleared limit does not hide the continuation.
+    "codex-usage-notice": [(simulate.SESSION, "\x1b[200~continue\x1b[201~\r")],
     "claude-timed-resume": [(simulate.SESSION, "\x1b[200~continue\x1b[201~\r")],
     # A 5-hour banner first seen after its bare 2pm reset is not moved to tomorrow.
     "claude-five-hour-late-sighting": [(simulate.SESSION, "\x1b[200~continue\x1b[201~\r")],

@@ -1177,6 +1177,34 @@ def scenario_codex_transient_recovery(directory: Path) -> Result:
     )
 
 
+def scenario_codex_usage_notice(directory: Path) -> Result:
+    world = _world(
+        directory,
+        provider="codex",
+        screen=CODEX_BLOCKED_SCREEN,
+        policy=Policy(allow_codex_auto_resume=True),
+    )
+    world.quota["codex"].availability = Availability.UNKNOWN
+    world.step("anchor the printed Codex reset")
+    session = world.supervisor.sessions[world.terminal.ref(SESSION).key()]
+    assert session.reset_at is not None
+    due = (session.reset_at - world.clock.wall).total_seconds()
+    world.clock.advance(due + world.supervisor.config.retry_schedule[0])
+    banner, *composer = CODEX_BLOCKED_SCREEN
+    world.screen([banner, "    ⚠ weekly limit: only <1% left · /status", *composer])
+    world.step("the notice reports a spent weekly window")
+    refused = world.terminal.sent == []
+    world.screen([banner, "    ⚠ weekly limit: 8% left · /status", *composer])
+    world.step("the notice reports remaining weekly budget")
+    return _result(
+        "codex-usage-notice",
+        "Codex paints its usage notice above the composer once the limit clears.",
+        "refuse a spent window; otherwise continue once through the exact notice",
+        world,
+        passed=refused and world.terminal.sent == [(SESSION, "\x1b[200~continue\x1b[201~\r")],
+    )
+
+
 # Claude's window-limit banner above its idle composer: no wait menu and no
 # armed wait, only the passive paid hint. Status text is synthetic.
 _CLAUDE_RULE = "\u2500" * 60
@@ -1850,6 +1878,7 @@ SCENARIOS: dict[str, ScenarioFn] = {
     "codex-capacity-recovery": scenario_codex_capacity_recovery,
     "codex-capacity-refusals": scenario_codex_capacity_refusals,
     "codex-transient-recovery": scenario_codex_transient_recovery,
+    "codex-usage-notice": scenario_codex_usage_notice,
     "codex-keeps-model": scenario_codex_keeps_model,
     "claude-timed-resume": scenario_claude_timed_resume,
     "claude-five-hour-late-sighting": scenario_claude_five_hour_late_sighting,
