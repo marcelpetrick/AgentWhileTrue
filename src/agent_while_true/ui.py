@@ -342,12 +342,15 @@ def _health_age(health: ProviderHealth, now: datetime) -> str:
     return f"{seconds}s ago"
 
 
-def _health_text(health: ProviderHealth, now: datetime, max_age: float) -> str:
-    state = health.state
-    detail = health.detail
+def _aged_health(health: ProviderHealth, now: datetime, max_age: float) -> tuple[HealthState, str]:
+    """The state and detail still worth showing: an old answer is no answer."""
     if health.checked_at is not None and (now - health.checked_at).total_seconds() > max_age:
-        state = HealthState.UNKNOWN
-        detail = "stale-status"
+        return HealthState.UNKNOWN, "stale-status"
+    return health.state, health.detail
+
+
+def _health_text(health: ProviderHealth, now: datetime, max_age: float) -> str:
+    state, detail = _aged_health(health, now, max_age)
     suffix = f"; {detail}" if state is not HealthState.ONLINE and detail else ""
     return f"{state.value} ({_health_age(health, now)}{suffix})"
 
@@ -624,7 +627,14 @@ def render_status(
             theme=theme,
         ),
         _panel_line(
-            toggles_line(listed, config, auto_yes=auto_yes)
+            _fitting_toggles(
+                listed,
+                config,
+                panel_width - 4,
+                auto_yes=auto_yes,
+                paused=paused,
+                input_control=input_control,
+            )
             if panel_width >= 120
             else compact_toggles(
                 config, auto_yes=auto_yes, paused=paused, input_control=input_control
@@ -649,7 +659,8 @@ def render_status(
         for provider, label in (("openai", "OpenAI"), ("anthropic", "Anthropic")):
             health = service_health.get(provider, ProviderHealth(provider, HealthState.UNKNOWN, ""))
             status_parts.append(f"{label}: {_health_text(health, now, health_max_age)}")
-            health_roles.append(_state_role(health.state.value))
+            aged_state, _ = _aged_health(health, now, health_max_age)
+            health_roles.append(_state_role(aged_state.value))
         service_role = (
             "danger"
             if "danger" in health_roles
@@ -830,7 +841,37 @@ def render_status(
     return _viewport(lines, height, scroll_offset)
 
 
-def toggles_line(sessions: Sequence[SupervisedSession], config: Config, *, auto_yes: bool) -> str:
+def _fitting_toggles(
+    sessions: Sequence[SupervisedSession],
+    config: Config,
+    width: int,
+    *,
+    auto_yes: bool,
+    paused: bool,
+    input_control: bool,
+) -> str:
+    """The most explicit switch line that keeps the waiting count on screen."""
+    compact = compact_toggles(config, auto_yes=auto_yes, paused=paused, input_control=input_control)
+    for explain in (True, False):
+        line = toggles_line(sessions, config, auto_yes=auto_yes, paused=paused, explain=explain)
+        if _cell_width(line) <= width:
+            return line
+    return f"{compact}   {_waiting_count(sessions)}"
+
+
+def _waiting_count(sessions: Sequence[SupervisedSession]) -> str:
+    waiting = sum(1 for session in sessions if session.state is SessionState.APPROVAL_PENDING)
+    return f"waiting for approval: {waiting}"
+
+
+def toggles_line(
+    sessions: Sequence[SupervisedSession],
+    config: Config,
+    *,
+    auto_yes: bool,
+    paused: bool = False,
+    explain: bool = True,
+) -> str:
     """Both automation switches with their hotkeys, and who waits for approval."""
     if config.mode is Mode.OBSERVE:
         limit = "OFF"
@@ -841,17 +882,19 @@ def toggles_line(sessions: Sequence[SupervisedSession], config: Config, *, auto_
     else:
         limit = "ON (Claude)"
     if not auto_yes:
-        yes = "OFF"
-    elif config.mode is Mode.AUTO:
-        yes = "ON - approves all but dangerous"
+        yes, reason = "OFF", ""
     elif config.mode is Mode.ASK:
-        yes = "ON, inert: ask mode confirms each action"
+        yes, reason = "ON, inert", ": ask mode confirms each action"
+    elif config.mode is Mode.OBSERVE:
+        yes, reason = "ON, inert", ": observe mode sends nothing"
+    elif paused:
+        yes, reason = "ON, inert", ": paused"
     else:
-        yes = "ON, inert: observe mode sends nothing"
-    waiting = sum(1 for session in sessions if session.state is SessionState.APPROVAL_PENDING)
+        yes, reason = "ON", " - approves all but dangerous"
     return (
         f"[A] auto-resume on limit: {limit}   "
-        f"[y] auto-yes on permission prompts: {yes}   waiting for approval: {waiting}"
+        f"[y] auto-yes on permission prompts: {yes}{reason if explain else ''}   "
+        f"{_waiting_count(sessions)}"
     )
 
 
@@ -859,7 +902,7 @@ def compact_toggles(
     config: Config, *, auto_yes: bool, paused: bool = False, input_control: bool = True
 ) -> str:
     resume = "OFF" if config.mode is Mode.OBSERVE else "ASK" if config.mode is Mode.ASK else "ON"
-    yes = "OFF" if not auto_yes else "ON" if config.mode is Mode.AUTO else "ON/inert"
+    yes = "OFF" if not auto_yes else "ON" if config.mode is Mode.AUTO and not paused else "ON/inert"
     capacity = capacity_retry_state(config, paused=paused, input_control=input_control)
     return f"[A]{resume} [y]{yes} cap:{capacity}"
 

@@ -13,6 +13,30 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.35] - 2026-12-23
+
+### Fixed
+
+- Shift+A off now stays off. A watcher that had once deferred or yielded input
+  re-armed itself right after the operator switched full auto off.
+- Queued keys no longer turn into commands: three waiting arrow keys were cut
+  into a bare `A` (full auto) and function keys into `p` (hibernate). Escape
+  bursts and pasted text are dropped, and fast typing is no longer lost.
+- Ctrl+C and SIGTERM act at once, also at the ask-mode question, where a stop now
+  counts as no. An attached dashboard restores the terminal when terminated.
+- Waiting whip reminders are dropped as soon as input control is given up.
+- A takeover request whose sender has left no longer costs the holder its input
+  control; live requests are answered during long scan intervals.
+- A paused background service no longer spins at full CPU.
+- Watchers sharing one log follow each other's rotation instead of writing into
+  backups.
+- An explicit `--config` file that does not exist is an error, not a silent run
+  on defaults, and `init` writes the real defaults (`SCAN_INTERVAL=0.5s`) with
+  every automation switch.
+- The header says auto-yes is inert while paused, keeps the waiting count visible
+  at 120 columns and no longer paints a stale status green. The picker's rescan
+  works, a failing fzf falls back to it, and `²` no longer crashes it.
+
 ## [0.83.34] - 2026-12-23
 
 ### Fixed

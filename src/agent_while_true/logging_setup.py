@@ -12,12 +12,14 @@ loggable value returns a SHA-256 fingerprint, never the text.
 """
 
 import contextlib
+import fcntl
 import hashlib
 import logging
 import logging.handlers
 import os
 import re
-from collections.abc import Mapping
+import time
+from collections.abc import Iterator, Mapping
 from datetime import datetime
 from io import TextIOWrapper
 from pathlib import Path
@@ -35,6 +37,11 @@ LOG_BACKUPS = 5
 #: supervisor controls, which is not something other local users need to read.
 LOG_FILE_MODE = 0o600
 
+#: How often, and how far apart, one record tries for the shared log lock. A
+#: writer holds it for microseconds; only a stopped process holds it longer.
+_LOCK_ATTEMPTS = 20
+_LOCK_RETRY_SECONDS = 0.005
+
 
 class OwnerOnlyRotatingFileHandler(logging.handlers.RotatingFileHandler):
     """A rotating handler whose every file is created owner-only.
@@ -44,7 +51,55 @@ class OwnerOnlyRotatingFileHandler(logging.handlers.RotatingFileHandler):
     rollover - as observed on 2026-09-20, where the live log and its backup were
     both ``-rw-r--r--`` while the file written before the rotation was not. The
     permission has to be a property of how the file is opened, not a one-off.
+
+    Several watchers share one log. Each record therefore first follows a
+    rotation another watcher made, and only the holder of a lock on the log's
+    directory rotates; the lock cannot be on a file that rotation renames.
     """
+
+    _may_rotate = False
+
+    def emit(self, record: logging.LogRecord) -> None:
+        with self._shared_lock() as self._may_rotate:
+            self._follow_rotation()
+            super().emit(record)
+
+    def shouldRollover(self, record: logging.LogRecord) -> bool:  # noqa: N802 - stdlib name
+        """Decide by the shared file's size, not by what this process wrote."""
+        if not self._may_rotate or self.maxBytes <= 0 or self.stream is None:
+            return False
+        size = os.fstat(self.stream.fileno()).st_size
+        added = len(f"{self.format(record)}{self.terminator}".encode(errors="replace"))
+        return size > 0 and size + added >= self.maxBytes
+
+    @contextlib.contextmanager
+    def _shared_lock(self) -> Iterator[bool]:
+        """Yield whether the lock is held; a record is written either way."""
+        try:
+            directory = os.open(Path(self.baseFilename).parent, os.O_RDONLY | os.O_DIRECTORY)
+        except OSError:
+            yield False
+            return
+        try:
+            yield _try_lock(directory)
+        finally:
+            os.close(directory)
+
+    def _follow_rotation(self) -> None:
+        # Without a readable log directory the open stream is all there is.
+        with contextlib.suppress(OSError):
+            if self.stream is not None and self._is_current(self.stream):
+                return
+            successor = self._open()
+            if self.stream is not None:
+                self.stream.close()
+            self.stream = successor
+
+    def _is_current(self, stream: TextIOWrapper) -> bool:
+        try:
+            return os.path.samestat(os.fstat(stream.fileno()), Path(self.baseFilename).stat())
+        except FileNotFoundError:
+            return False
 
     def _open(self) -> TextIOWrapper:
         def opener(path: str, flags: int) -> int:
@@ -60,6 +115,16 @@ class OwnerOnlyRotatingFileHandler(logging.handlers.RotatingFileHandler):
                 opener=opener,
             ),
         )
+
+
+def _try_lock(descriptor: int) -> bool:
+    for attempt in range(_LOCK_ATTEMPTS):
+        if attempt:
+            time.sleep(_LOCK_RETRY_SECONDS)
+        with contextlib.suppress(OSError):
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+    return False
 
 
 #: Field values are single-token by construction; anything with whitespace or a

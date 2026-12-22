@@ -28,6 +28,7 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from types import FrameType
 from typing import TextIO
@@ -237,6 +238,7 @@ def _select_sessions(
     watch_all: bool,
     stream: TextIO,
     reader: Callable[[str], str],
+    rescan: Callable[[], list[Candidate]] | None = None,
 ) -> list[Candidate] | None:
     if watch_all:
         return [candidate for candidate in candidates if candidate.eligible]
@@ -249,7 +251,68 @@ def _select_sessions(
         stream.write(text + "\n")
 
     picker = NumberedPicker(read=reader, write=write_line)
-    return picker.run(candidates)
+    return picker.run(candidates, rescan=rescan)
+
+
+class _StopRequested(Exception):  # noqa: N818 - a request, not an error
+    """A stop signal arrived during a call that may be abandoned."""
+
+
+class _StopRequest:
+    """A stop asked for by signal, noticed at once but acted on only when safe.
+
+    The handler normally just records the request and writes to a pipe that the
+    idle waits select on. It raises only inside :meth:`interruptible`, which
+    never wraps anything that types: a send is never split from its persistence.
+    """
+
+    def __init__(self) -> None:
+        self.requested = False
+        self._may_raise = False
+        self._wake: tuple[int, int] | None = os.pipe()
+
+    def handle(self, signum: int, frame: FrameType | None) -> None:
+        if not self.requested:
+            self.requested = True
+            if self._wake is not None:
+                os.write(self._wake[1], b"\0")
+        if self._may_raise:
+            # Once only: a repeated signal must not interrupt the unwinding.
+            self._may_raise = False
+            raise _StopRequested
+
+    def descriptors(self) -> list[int]:
+        """What becomes readable, and stays so, once a stop is requested."""
+        return [] if self._wake is None else [self._wake[0]]
+
+    def interruptible[Result](self, call: Callable[[], Result]) -> Result:
+        """Run one blocking call; a stop before or during it raises."""
+        self._may_raise = True
+        try:
+            # Checked after arming, so no signal can fall between the two.
+            if self.requested:
+                raise _StopRequested
+            return call()
+        finally:
+            self._may_raise = False
+
+    def declining(self, confirm: ConfirmCallback) -> ConfirmCallback:
+        """Let a stop count as "no", also when it overtakes the answer."""
+
+        def ask(observation: Observation, decision: Decision) -> bool:
+            try:
+                agreed = self.interruptible(lambda: confirm(observation, decision))
+            except _StopRequested:
+                return False
+            return agreed and not self.requested
+
+        return ask
+
+    def close(self) -> None:
+        # Cleared first: a late signal must not write to a reused descriptor.
+        wake, self._wake = self._wake, None
+        for descriptor in wake or ():
+            os.close(descriptor)
 
 
 def _confirmer(stream: TextIO, reader: Callable[[str], str]) -> ConfirmCallback:
@@ -346,7 +409,14 @@ def command_run(
     if not candidates:
         stream.write("No agent sessions yet; waiting because --all was specified.\n")
 
-    chosen = _select_sessions(config, candidates, watch_all=args.all, stream=stream, reader=reader)
+    chosen = _select_sessions(
+        config,
+        candidates,
+        watch_all=args.all,
+        stream=stream,
+        reader=reader,
+        rescan=lambda: discover(supervisor.terminal, inspector),
+    )
     if chosen is None:
         stream.write("Nothing selected.\n")
         return EXIT_OK
@@ -435,6 +505,14 @@ class _InputControl:
         self._match_socket_to_lock()
         return self.config, self.note
 
+    def cancel_rearm(self) -> None:
+        """Forget what to re-arm with: the operator took input control directly.
+
+        From here Shift+A decides. A leftover would arm this instance again the
+        moment the operator switches full auto off.
+        """
+        self.rearm = None
+
     def close(self) -> None:
         self.server.close()
 
@@ -472,6 +550,8 @@ class _InputControl:
         previous = self.config
         self.config = replace(previous, mode=Mode.OBSERVE)
         self.supervisor.config = self.config
+        # No scan may follow before this instance re-arms, so drop them here.
+        self.supervisor.whip_queue.clear()
         self.lock.release()
         self.rearm = previous
         self.rearm_not_before = self.supervisor.monotonic_fn() + HANDOVER_GRACE_SECONDS
@@ -560,6 +640,8 @@ def _toggle_runtime_mode(
             return updated, "full auto disabled; ask mode confirms every action"
         updated = replace(before or config, mode=Mode.OBSERVE)
         supervisor.config = updated
+        # While paused no scan would drop the waiting reminders.
+        supervisor.whip_queue.clear()
         lock.release()
         supervisor.log.info("mode_changed", previous="full-auto", new="observe", source="tui")
         return updated, "full auto disabled; observe mode cannot send input"
@@ -764,9 +846,13 @@ def _attach(config: Config, args: argparse.Namespace, stream: TextIO) -> int | N
     #: Monotonic time of the first unanswered request in the current outage.
     silent_since: float | None = None
     last_frame = ""
+    # The default action would end this process without restoring the terminal.
+    stop = _StopRequest()
+    keys.watch = stop.descriptors
+    previous_handlers = _install_handler(stop, (signal.SIGTERM, signal.SIGHUP))
     stream.write(HIDE_CURSOR)
     try:
-        while True:
+        while not stop.requested:
             size = shutil.get_terminal_size((168, 24))
             payload: dict[str, object] = {
                 "keys": pending,
@@ -778,7 +864,7 @@ def _attach(config: Config, args: argparse.Namespace, stream: TextIO) -> int | N
             # its keys are never sent twice: a toggle must not flip back.
             pending = []
             try:
-                reply = request_view(runtime_dir, payload)
+                reply = stop.interruptible(partial(request_view, runtime_dir, payload))
             except ControlError as exc:
                 if not attached:
                     return None
@@ -822,11 +908,31 @@ def _attach(config: Config, args: argparse.Namespace, stream: TextIO) -> int | N
                 _animate_whip(stream, color=color, theme=str(reply.get("theme", "plain")))
             if key:
                 pending.append(key)
+        return EXIT_INTERRUPTED
+    except _StopRequested:
+        return EXIT_INTERRUPTED
     except KeyboardInterrupt:
         return EXIT_OK
     finally:
-        stream.write(SHOW_CURSOR)
-        stream.flush()
+        # After a hangup there is no terminal left to restore.
+        with contextlib.suppress(OSError):
+            stream.write(SHOW_CURSOR)
+            stream.flush()
+        for received, handler in previous_handlers.items():
+            signal.signal(received, handler)
+        stop.close()
+
+
+def _install_handler(
+    stop: _StopRequest, signals: Iterable[signal.Signals]
+) -> dict[signal.Signals, Callable[[int, FrameType | None], object] | int | None]:
+    """Route ``signals`` to ``stop``; return the handlers they had before."""
+    previous = {}
+    for received in signals:
+        # Not the main thread: there is nothing to install, and nothing to do.
+        with contextlib.suppress(ValueError):
+            previous[received] = signal.signal(received, stop.handle)
+    return previous
 
 
 def _deliver_queued_whips(
@@ -847,7 +953,12 @@ def _deliver_queued_whips(
 
 
 def _auto_yes_note(
-    supervisor: Supervisor, enabled: bool, config: Config, lock: SingleInstanceLock
+    supervisor: Supervisor,
+    enabled: bool,
+    config: Config,
+    lock: SingleInstanceLock,
+    *,
+    paused: bool = False,
 ) -> str:
     """Log the auto-yes switch and say what it will do from now on."""
     supervisor.log.info("auto_yes_toggled", enabled=enabled)
@@ -857,6 +968,8 @@ def _auto_yes_note(
         return "auto-yes on, but observe mode sends nothing (Shift+A arms input)"
     if config.mode is not Mode.AUTO:
         return "auto-yes on, but ask mode confirms each action (Shift+A for full auto)"
+    if paused:
+        return "auto-yes on, but paused: nothing is answered (s resumes)"
     return "auto-yes on: exact Claude/Codex one-turn permission prompts are answered"
 
 
@@ -889,17 +1002,10 @@ def _loop(
     lock: SingleInstanceLock,
     deferred: Config | None = None,
 ) -> int:
-    stop = {"requested": False}
-
-    def request_stop(  # pragma: no cover - signal path
-        signum: int, frame: FrameType | None
-    ) -> None:
-        stop["requested"] = True
-
-    for received in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        # Not the main thread: there is nothing to install, and nothing to do.
-        with contextlib.suppress(ValueError):
-            signal.signal(received, request_stop)
+    stop = _StopRequest()
+    _install_handler(stop, (signal.SIGINT, signal.SIGTERM, signal.SIGHUP))
+    if supervisor.confirm is not None:
+        supervisor.confirm = stop.declining(supervisor.confirm)
 
     interactive = bool(
         not args.once and hasattr(stream, "isatty") and stream.isatty() and sys.stdin.isatty()
@@ -945,6 +1051,12 @@ def _loop(
     view = ControlServer.in_directory(config.resolved_runtime_dir(), VIEW_SOCKET_FILENAME)
     if not interactive and not args.once:
         _start_view(view, supervisor)
+
+    def wakers() -> list[int]:
+        """What must not wait for the next key, scan or attached request."""
+        return [*control.server.descriptors(), *stop.descriptors()]
+
+    keys.watch = view.watch = wakers
     history_read_at = -math.inf
     #: When an attached dashboard last asked; health polling stops when idle.
     viewed_at: float | None = None
@@ -1048,7 +1160,9 @@ def _loop(
                 config.resolved_log_file(), limit=MAX_HISTORY_ENTRIES
             )
         if dashboard.consume_auto_yes_toggle():
-            last_event = _auto_yes_note(supervisor, dashboard.auto_yes, config, lock)
+            last_event = _auto_yes_note(
+                supervisor, dashboard.auto_yes, config, lock, paused=dashboard.paused
+            )
             next_scan = 0.0
             event_history = read_activity_history(
                 config.resolved_log_file(), limit=MAX_HISTORY_ENTRIES
@@ -1058,6 +1172,7 @@ def _loop(
             config, last_event = _toggle_runtime_mode(supervisor, config, lock, before=before_auto)
             if config.mode is Mode.AUTO and previous_config.mode is not Mode.AUTO:
                 before_auto = previous_config
+                control.cancel_rearm()
                 if (
                     not dashboard.auto_yes
                     and not dashboard.auto_yes_chosen
@@ -1142,7 +1257,7 @@ def _loop(
 
     standby = False
     try:
-        while not stop["requested"]:
+        while not stop.requested:
             previously_owned_input = lock.held
             config, control_note = control.tick(config)
             last_event = control_note or last_event
@@ -1236,23 +1351,23 @@ def _loop(
                         stream.write(line + "\n")
             stream.flush()
             if args.once:
-                return EXIT_OK
+                return EXIT_INTERRUPTED if stop.requested else EXIT_OK
+            # Nothing advances next_scan while paused.
+            timeout = (
+                dashboard.interval if dashboard.paused else max(0.0, next_scan - time.monotonic())
+            )
             if interactive:
-                timeout = (
-                    dashboard.interval
-                    if dashboard.paused
-                    else max(0.0, next_scan - time.monotonic())
-                )
                 key = keys.read(timeout)
                 if apply_key(key):
                     return EXIT_OK
             else:
                 # A service wakes early for an attached dashboard's request.
-                view.wait(max(0.0, next_scan - time.monotonic()))
+                view.wait(timeout)
         return EXIT_INTERRUPTED
     finally:
         control.close()
         view.close()
+        stop.close()
         if interactive and unsaved_preference_fields:
             save_preferences(preferences_path, dashboard, unsaved_preference_fields)
         metrics.reset()
@@ -1392,7 +1507,7 @@ DEFAULT_CONFIG_TEMPLATE = """\
 # observe | ask | auto
 MODE=ask
 
-SCAN_INTERVAL=2s
+SCAN_INTERVAL=0.5s
 # Accepted fields with no runtime effect. Quota is reread during scans and
 # before actions; cached service health is redrawn with the dashboard.
 USAGE_POLL_INTERVAL=60s
@@ -1414,8 +1529,14 @@ RETRY_DELAYS=5s 30s 60s
 # retains MAX_RESUME_ATTEMPTS above.
 RETRY_SCHEDULE=60,120,300,600,900,1800,1800,3600,3600,3600,3600
 
-# Nothing below costs money or changes model quality unless you turn it on.
+# Full-auto only: start with auto-yes on, which answers exact one-turn
+# permission prompts. The y key switches it for the running watcher.
+AUTO_YES_AT_START=true
+
 RESUME_AFTER_RESET=true
+
+# Paid choices and model changes are human-only. These four must stay false;
+# any other value is a configuration error.
 AUTO_ACCEPT_MODEL_DOWNGRADE=false
 AUTO_USE_PAID_CREDITS=false
 AUTO_BUY_CREDITS=false
@@ -1428,6 +1549,9 @@ ALLOW_CODEX_AUTO_RESUME=false
 # Full-auto only: type continue into Claude's exact limit composer after its
 # printed reset, on the RETRY_SCHEDULE backoff. Paid hints are never selected.
 ALLOW_CLAUDE_TIMED_RESUME=true
+# Full-auto only: continue with the same model after Codex's exact capacity
+# error, while fresh quota is available and within a bounded attempt budget.
+ALLOW_CODEX_CAPACITY_RETRY=true
 # Full-auto only: on Codex's exact rate-limit "switch model?" dialog choose
 # "Keep current model". The switch itself is never selected.
 ALLOW_KEEP_CURRENT_MODEL=true
@@ -1511,6 +1635,10 @@ def main(
         # and a broken config file must not stop them.
         return command_simulate(args, out)
 
+    if args.config is not None and args.command != "init" and not args.config.is_file():
+        # Defaults instead would drop every opt-out the named file holds.
+        out.write(f"Configuration error: {args.config}: no such file\n")
+        return EXIT_ERROR
     try:
         config = load(config_path=args.config, overrides=_overrides(args))
     except ConfigError as exc:

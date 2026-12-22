@@ -321,6 +321,7 @@ def test_toggles_line(config: Config, auto_yes: bool, text: str) -> None:
         (Mode.ASK, True, False, True, "[A]ASK [y]ON/inert cap:ON/inert"),
         (Mode.AUTO, True, False, True, "[A]ON [y]ON cap:ON"),
         (Mode.AUTO, False, True, True, "[A]ON [y]OFF cap:ON/inert"),
+        (Mode.AUTO, True, True, True, "[A]ON [y]ON/inert cap:ON/inert"),
         (Mode.AUTO, False, False, False, "[A]ON [y]OFF cap:ON/inert"),
     ],
 )

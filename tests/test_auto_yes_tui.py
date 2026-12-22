@@ -126,7 +126,8 @@ def test_pressing_y_answers_the_waiting_prompt(tmp_path: Path, monkeypatch) -> N
     log = (tmp_path / "agent-while-true.log").read_text(encoding="utf-8")
     assert "auto_yes_toggled enabled=true" in log.lower()
     assert "approval_sent" in log
-    assert "ON - approves all but dangerous" in output
+    # At 120 columns the explanation makes room for the waiting count.
+    assert "auto-yes on permission prompts: ON   waiting for approval: " in output
 
 
 def test_a_prompt_that_stays_gets_one_more_enter_then_waits(tmp_path: Path, monkeypatch) -> None:
@@ -267,7 +268,7 @@ def test_without_input_control_auto_yes_stays_inert(tmp_path: Path, monkeypatch)
 
     assert kit.sent == []
     assert "auto-yes on, but observe mode sends nothing" in output
-    assert "ON, inert: observe mode sends nothing" in output
+    assert "auto-yes on permission prompts: ON, inert   waiting for approval: 1" in output
 
 
 @pytest.mark.e2e
@@ -290,7 +291,7 @@ def test_the_real_dashboard_toggles_auto_yes_with_y(tmp_path: Path) -> None:
     dashboard.press("y")
     dashboard.read_until(
         lambda text: (
-            "ON, inert: observe mode sends nothing" in text[start:]
+            "auto-yes on permission prompts: ON, inert   waiting" in text[start:]
             and "auto-yes on, but observe mode sends nothing" in text[start:]
         )
     )
@@ -316,7 +317,7 @@ def test_shift_a_starts_full_auto_with_auto_yes_on(tmp_path: Path) -> None:
     dashboard.read_until(
         lambda text: (
             "[A] auto-resume on limit: ON (Claude + Codex)" in text[start:]
-            and "auto-yes on permission prompts: ON - approves all but dangerous" in text[start:]
+            and "auto-yes on permission prompts: ON   waiting for approval" in text[start:]
         )
     )
     assert dashboard.quit() == 0

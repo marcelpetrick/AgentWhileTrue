@@ -4,17 +4,28 @@
 
 """Interactive terminal controls for the Agent While True dashboard."""
 
+import collections
 import os
 import select
 import sys
 import termios
 import tty
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 INTERVALS = (0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 30.0, 60.0)
 THEMES = ("dark", "vivid", "cga", "amber", "plain")
 HISTORY_LENGTHS = (5, 10, 20, 50)
 MAX_HISTORY_ENTRIES = max(HISTORY_LENGTHS)
+
+#: More keys than this waiting at once is a paste, not a person typing.
+MAX_BURST_KEYS = 16
+#: How long to wait for the rest of a burst that arrives in pieces. Terminals
+#: write an escape sequence or a paste at once; a slow link may split it.
+KEY_SETTLE_SECONDS = 0.02
+#: Bounds one read against input that never pauses.
+_MAX_BURST_READS = 64
+_READ_BYTES = 4096
 
 
 def nearest_interval_index(value: float) -> int:
@@ -142,19 +153,44 @@ class TerminalKeys:
 
     def __init__(self, enabled: bool) -> None:
         self.enabled = enabled
+        #: Descriptors that also end the wait, asked for anew on every read.
+        self.watch: Callable[[], Sequence[int]] = tuple
+        self._queued: collections.deque[str] = collections.deque()
 
     def read(self, timeout: float) -> str:
+        """Return one typed key, or an empty string when there is none."""
         if not self.enabled:
             return ""
+        if self._queued:
+            return self._queued.popleft()
         descriptor = sys.stdin.fileno()
         previous = termios.tcgetattr(descriptor)
         try:
             # TCSANOW, not the default TCSAFLUSH: flushing would discard every
             # key typed while the dashboard was redrawing or animating.
             tty.setcbreak(descriptor, termios.TCSANOW)
-            ready, _, _ = select.select([descriptor], [], [], timeout)
-            if not ready:
-                return ""
-            return os.read(descriptor, 8).decode(errors="ignore")[:1]
+            ready, _, _ = select.select([descriptor, *self.watch()], [], [], timeout)
+            if descriptor in ready:
+                self._queued.extend(_read_burst(descriptor))
         finally:
             termios.tcsetattr(descriptor, termios.TCSADRAIN, previous)
+        return self._queued.popleft() if self._queued else ""
+
+
+def _read_burst(descriptor: int) -> str:
+    """Drain the waiting input; return its keys, or nothing if nobody typed it.
+
+    The last byte of an arrow key is ``A``, which alone switches full auto, and
+    pasted text is full of command letters. A burst holding an escape sequence
+    or too long to be typing is therefore dropped whole, including what is
+    still arriving: its tail would otherwise look like fresh keys.
+    """
+    burst = b""
+    for _ in range(_MAX_BURST_READS):
+        chunk = os.read(descriptor, _READ_BYTES)
+        burst += chunk
+        if not chunk or not select.select([descriptor], [], [], KEY_SETTLE_SECONDS)[0]:
+            break
+    if b"\x1b" in burst or len(burst) > MAX_BURST_KEYS:
+        return ""
+    return burst.decode(errors="ignore")

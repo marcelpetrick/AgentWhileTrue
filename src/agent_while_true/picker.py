@@ -36,6 +36,8 @@ COMMANDS = (
 )
 
 _FZF_DELIMITER = "\t"
+#: fzf's exit codes for "no match" and "cancelled by the user".
+_FZF_NOTHING_CHOSEN = frozenset({1, 130})
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,7 +195,8 @@ def pick_with_fzf(candidates: Sequence[Candidate]) -> list[Candidate] | None:
     """Offer the eligible candidates through fzf.
 
     Returns ``None`` when fzf is unavailable or failed, so the caller falls back
-    to the built-in picker. fzf stays strictly optional.
+    to the built-in picker. fzf stays strictly optional. Leaving fzf without a
+    choice is an answer, not a failure: an empty list.
     """
     eligible = [candidate for candidate in candidates if candidate.eligible]
     if not eligible or not fzf_available():
@@ -209,12 +212,14 @@ def pick_with_fzf(candidates: Sequence[Candidate]) -> list[Candidate] | None:
         )
     except OSError:
         return None
-    if completed.returncode != 0:
+    if completed.returncode in _FZF_NOTHING_CHOSEN:
         return []
+    if completed.returncode != 0:
+        return None
     chosen: list[Candidate] = []
     for line in completed.stdout.splitlines():
         head = line.split(_FZF_DELIMITER, 1)[0]
-        if head.isdigit() and 1 <= int(head) <= len(eligible):
+        if head.isdecimal() and 1 <= int(head) <= len(eligible):
             chosen.append(eligible[int(head) - 1])
     return chosen
 
@@ -257,5 +262,5 @@ class NumberedPicker:
                     state.selected &= {candidate.key for candidate in state.candidates}
                 continue
             for token in raw.replace(",", " ").split():
-                if token.isdigit():
+                if token.isdecimal():
                     state.toggle(int(token))

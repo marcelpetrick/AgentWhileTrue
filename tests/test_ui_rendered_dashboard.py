@@ -249,7 +249,7 @@ def test_card_dashboard_text() -> None:
             100,
         ),
         _box("RUN unblocks:0 approvals:0 budget:0 capacity:0 waits:0", 100),
-        _box("[A]ON [y]ON cap:ON/inert", 100),
+        _box("[A]ON [y]ON/inert cap:ON/inert", 100),
         _box(
             "2026-09-05 20:00:00  p hibernate  s suspend  w whip  y auto-yes  A "
             "auto-resume  + slower  - fast",

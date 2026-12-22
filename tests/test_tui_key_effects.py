@@ -148,7 +148,7 @@ def test_terminal_keys_passes_exact_arguments(monkeypatch) -> None:
 
     def select(*args):
         calls.append(("select", *args))
-        return [7], [], []
+        return ([7] if args[-1] == 0.25 else []), [], []
 
     def read(fd, size):
         calls.append(("read", fd, size))
@@ -160,14 +160,19 @@ def test_terminal_keys_passes_exact_arguments(monkeypatch) -> None:
 
     keys = tui.TerminalKeys(True)
     assert keys.enabled is True
+    keys.watch = lambda: [8, 9]
     assert keys.read(0.25) == "x"
     assert calls == [
         ("get", 7),
         ("cbreak", 7, tui.termios.TCSANOW),
-        ("select", [7], [], [], 0.25),
-        ("read", 7, 8),
+        ("select", [7, 8, 9], [], [], 0.25),
+        ("read", 7, 4096),
+        ("select", [7], [], [], tui.KEY_SETTLE_SECONDS),
         ("set", 7, tui.termios.TCSADRAIN, ["m"]),
     ]
+    # The rest of the burst is delivered without touching the terminal again.
+    assert [keys.read(0.25), keys.read(0.25)] == ["y", "z"]
+    assert len(calls) == 6
 
 
 def test_a_disabled_reader_touches_no_terminal(monkeypatch) -> None:

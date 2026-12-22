@@ -18,7 +18,9 @@ def test_terminal_keys_restores_mode(monkeypatch, ready):
     monkeypatch.setattr(tui.sys.stdin, "fileno", lambda: 42)
     monkeypatch.setattr(tui.termios, "tcgetattr", lambda fd: ["original"])
     monkeypatch.setattr(tui.tty, "setcbreak", lambda fd, when=None: None)
-    monkeypatch.setattr(tui.select, "select", lambda *args: ([42] if ready else [], [], []))
+    # One key is waiting; nothing follows it while the burst settles.
+    waiting = iter([[42] if ready else [], []])
+    monkeypatch.setattr(tui.select, "select", lambda *args: (next(waiting), [], []))
     monkeypatch.setattr(tui.os, "read", lambda *args: b"d")
     monkeypatch.setattr(tui.termios, "tcsetattr", lambda *args: restored.append(args))
     assert tui.TerminalKeys(True).read(0.5) == ("d" if ready else "")

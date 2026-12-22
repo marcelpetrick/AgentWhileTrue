@@ -36,7 +36,7 @@ import json
 import select
 import socket
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -85,6 +85,8 @@ class ControlServer:
     path: Path
     _sock: socket.socket | None = field(default=None, repr=False)
     _inode: int | None = field(default=None, repr=False)
+    #: Descriptors that also end :meth:`wait`, asked for anew on every wait.
+    watch: Callable[[], Sequence[int]] = field(default=tuple, repr=False)
 
     @classmethod
     def in_directory(cls, directory: Path, filename: str = SOCKET_FILENAME) -> ControlServer:
@@ -93,6 +95,10 @@ class ControlServer:
     @property
     def active(self) -> bool:
         return self._sock is not None
+
+    def descriptors(self) -> list[int]:
+        """What to select on to notice a client; empty while not serving."""
+        return [] if self._sock is None else [self._sock.fileno()]
 
     def start(self) -> None:
         """Bind and listen, or raise :class:`ControlError`.
@@ -146,11 +152,12 @@ class ControlServer:
 
     def wait(self, timeout: float) -> bool:
         """Sleep up to ``timeout`` seconds, waking early when a client connects."""
-        if self._sock is None:
+        waiting = [*self.descriptors(), *self.watch()]
+        if not waiting:
             time.sleep(max(0.0, timeout))
             return False
         try:
-            ready, _, _ = select.select([self._sock], [], [], max(0.0, timeout))
+            ready, _, _ = select.select(waiting, [], [], max(0.0, timeout))
         except OSError, ValueError:
             return False
         return bool(ready)
@@ -179,7 +186,8 @@ class ControlServer:
 def _serve_one(connection: socket.socket, handler: Handler) -> bool:
     """Read one request line, hand it to ``handler`` and write the reply."""
     try:
-        line = _read_line(connection)
+        line = _read_line(connection, deadline=time.monotonic() + _SERVE_TIMEOUT_SECONDS)
+        connection.settimeout(_SERVE_TIMEOUT_SECONDS)
     except OSError, ControlError:
         return False
     try:
@@ -190,15 +198,37 @@ def _serve_one(connection: socket.socket, handler: Handler) -> bool:
     except ValueError, KeyError, TypeError:
         _send(connection, {"ok": False, "reason": "malformed-request"})
         return False
+    if op == OP_YIELD_INPUT and _peer_left(connection):
+        # The request waited in the backlog longer than its sender did. Yielding
+        # now would give input control to nobody.
+        _send(connection, {"ok": False, "reason": "requester-gone"})
+        return False
     reply = handler(op, request)
     _send(connection, reply)
     return bool(reply.get("ok"))
 
 
-def _read_line(connection: socket.socket, limit: int = _MAX_REQUEST_BYTES) -> str:
+def _peer_left(connection: socket.socket) -> bool:
+    """Whether the client stopped waiting for its reply.
+
+    A waiting client sends nothing after its one request line, so anything to
+    read here is the end of the connection.
+    """
+    return bool(select.select([connection], [], [], 0)[0])
+
+
+def _read_line(
+    connection: socket.socket, limit: int = _MAX_REQUEST_BYTES, *, deadline: float | None = None
+) -> str:
+    """Read one line; ``deadline`` bounds the whole line, not each received piece."""
     chunks: list[bytes] = []
     size = 0
     while True:
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ControlError("request too slow")
+            connection.settimeout(remaining)
         chunk = connection.recv(65536 if limit > _MAX_REQUEST_BYTES else 1024)
         if not chunk:
             break
