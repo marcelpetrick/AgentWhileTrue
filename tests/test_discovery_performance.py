@@ -48,7 +48,7 @@ def test_text_diagnostics_do_not_fetch_unused_titles(tmp_path, monkeypatch, comm
     monkeypatch.setattr(FakeAdapter, "list_sessions_brief", brief)
     monkeypatch.setattr(cli, "KonsoleAdapter", lambda: terminal)
     monkeypatch.setattr(cli, "SystemInspector", lambda: inspector)
-    monkeypatch.setattr(cli, "default_sources", lambda path: {"claude": ScriptedQuota()})
+    monkeypatch.setattr(cli, "default_sources", lambda: {"claude": ScriptedQuota()})
     assert command(Config(state_dir=tmp_path), io.StringIO()) == 0
     assert brief_calls == [True]
     assert not terminal.sent

@@ -168,7 +168,7 @@ On an interactive terminal `run` opens a framed color dashboard inspired by
 btop and ollamaFarm. Dark, vivid, CGA, and amber style the whole surface; the
 plain theme, `NO_COLOR=1`, or `--no-color` produce ANSI-free output. Colors
 carry meaning: green is available/healthy, yellow is waiting or unknown, and
-red is exhausted or unsafe.
+red is exhausted, out of service or gone.
 
 Without a terminal - the user service, a pipe - a continuous `run` writes one
 plain line per session (state, quota, reset) and repeats it only when it
@@ -358,7 +358,7 @@ revalidated per session immediately before `sendText`:
   nothing is read or typed. Ask and auto mode type it; the keypress is the
   confirmation.
 - Every Konsole tab running Claude or Codex is considered; shells and other
-  programs never are. An unsafe session is skipped.
+  programs never are.
 - A tab that is only busy - your draft in its input box, a limit or other
   prompt on screen, exhausted quota, or a resume still being verified - keeps
   its reminder in memory, never on disk, for up to 15 minutes. After each scan
@@ -454,7 +454,7 @@ environment < command line. Durations accept `ms`, `s`, `m`, `h`.
 | `ALLOW_CODEX_CAPACITY_RETRY` | `true` | Full-auto only: bounded same-model retry of the exact capacity error |
 | `ALLOW_KEEP_CURRENT_MODEL` | `true` | Full-auto only: choose `2. Keep current model` on Codex's exact rate-limit model-switch dialog; never the switch or `never show again` |
 | `AUTO_ACCEPT_MODEL_DOWNGRADE`, `AUTO_USE_PAID_CREDITS`, `AUTO_BUY_CREDITS`, `AUTO_CONSUME_RESET_CREDIT` | `false` | Human-only actions: setting any to `true` is a configuration error |
-| `LOG_FILE`, `STATE_DIR`, `RUNTIME_DIR` | XDG defaults | Paths |
+| `LOG_FILE`, `STATE_DIR`, `RUNTIME_DIR` | XDG defaults | Absolute paths (`~` allowed). The Claude quota bridge always writes below `$XDG_STATE_HOME/agent-while-true` (normally `~/.local/state/agent-while-true`), whatever `STATE_DIR` says |
 | `ALLOW_ROOT`, `USE_FZF` | `false`, `true` | Diagnostics-only root; optional fzf picker |
 | `AUTO_YES_AT_START` | `true` | Full-auto starts with auto-yes on (service included); `false` starts it off |
 
@@ -692,8 +692,10 @@ start fresh`) and its turn summary between them, receives
 arming its own wait, an armed wait is left alone, and credit, spend, admin,
 reset-credit and model-change screens stay manual. A stale/unknown quota
 display stays stale/unknown; the trial is not a claim that usage returned.
-A bare reset clock that has already passed rolls to tomorrow, except on a
-banner whose only window is the five-hour one: that window cannot reset more
+A printed time zone must be a known IANA name; an unknown one gives no reset and
+the session stays manual. In the hour repeated by a time change, the later pass
+is meant. A bare Claude reset clock that has already passed rolls to tomorrow,
+except on a banner whose only window is the five-hour one: that window cannot reset more
 than five hours after it is printed (six with margin), so a clock first seen
 up to 18 hours past has passed and gets its trial. Codex's banner may carry Pro, Plus or
 `Visit .../settings/usage` purchase hints before `try again at`; the hint is
@@ -741,7 +743,10 @@ sample still veto the trial.
 Attempts are reserved persistently before sending and belong to the session,
 process identity and reset episode, not the changing screen fingerprint. An
 unsettled `PLANNED` attempt after a crash stays blocked rather than being
-replayed; corrupt retry state disables timed trials (`retry-state-unreadable`).
+replayed. If the saved action history (`state.json`) or one record in it cannot
+be read, every continuation is refused as `retry-state-unreadable`, because an
+earlier send can no longer be ruled out: continue in the tabs, stop every
+watcher, move `state.json` out of the state directory and start again.
 A banner whose printed reset cannot be anchored to an episode reports
 `reset-not-anchored` and is left for the operator. After the budget is
 exhausted the detail view reports `retry-budget-exhausted`. Manual recovery or
@@ -764,7 +769,8 @@ or an agent merely quoting the line, is refused with
 `ready-without-preceding-limit` and left for a human. Claude's exact
 three-choice limit menu may also be armed so Claude itself continues at reset:
 auto mode moves from the visibly selected first item to the exact "wait here,
-then continue automatically" item and confirms it. It never selects "upgrade
+then continue automatically" item and confirms it, and only while that menu is
+the last thing on the screen; a quotation of it is never armed. It never selects "upgrade
 your plan", and any different menu or cursor position fails closed. Set
 `ALLOW_CLAUDE_AUTO_WAIT=false` to disable arming.
 
@@ -883,8 +889,9 @@ titles, the exact footer, consecutive complete choices and the cursor already
 on item 1 (`Yes, proceed`, `Yes, just this once`, or the one-turn permission
 grant). The command, diff, path, input or permission preview is bounded and
 fingerprinted. The exact cross-thread `o to open thread` footer is supported;
-an overlay that clips its title or hides command rows behind `view all` stays
-manual because the complete request cannot be fingerprinted. Persistent/session
+an overlay that clips its title, shows no command row, contains a second title
+or hides command rows behind `view all` stays manual, because the complete
+request cannot be told or fingerprinted. Persistent/session
 choices may be visible but are never selected. MCP elicitation, user
 verification, model/account questions and
 arbitrary Yes/No forms remain manual. Codex receives no delayed resend: an
@@ -941,7 +948,7 @@ changes into a dangerous one in between gets no Enter.
 | `privilege` | `sudo`, `doas`, `pkexec`, `su -`, also called by path (`/usr/bin/sudo`) |
 | `delete-outside` | `rm`, `unlink` or `rmdir` of `/…`, `~`, `$HOME` or `..` (not below `/tmp/` or relative paths), `find / … -delete`, `shred`. Limit: the project folder is unknown to this check, so deleting without `-r` by an absolute path below `/home/` stays answerable, even outside the project |
 | `git-force-push` / `git-remote-delete` | `push --force`, `-f` (also bundled, `-uf`), `--mirror`, `+branch`, `push --delete`, `-d`, `push origin :branch` |
-| `git-history-rewrite` / `git-discard-work` | `git rebase` (not `--abort`), `commit --amend`, `filter-repo`, `filter-branch`, `reset --hard`, `clean -f`, `stash drop`, `branch -D` |
+| `git-history-rewrite` / `git-discard-work` | `git rebase` (not `--abort`), `git pull --rebase`, `commit --amend`, `filter-repo`, `filter-branch`, `reset --hard`, `clean -f`, `stash drop`, `branch -D` |
 | `download-to-shell` | `curl … \| sh`, also through `tee`, `env` or `/bin/sh`; `bash <(curl …)`, `eval "$(curl …)"`, `source <(curl …)`, `wget … \| python3` |
 | `disk` / `system-power` / `kill-all` / `fork-bomb` | `mkfs`, `dd of=/dev/…`, `reboot`, `systemctl poweroff`, `kill -9 -1`, `killall`, `pkill` |
 | `system-permissions` / `system-files` | `chmod -R` or `chown` outside the project, `chmod 777`, writes to `/etc`, `/usr`, `/boot` … by redirect, `tee`, `cp`, `mv`, `install`, `ln`, `rsync` or `sed -i` |
@@ -950,6 +957,7 @@ changes into a dangerous one in between gets no Enter.
 | `publish` / `shared-service` / `http-delete` | `npm publish`, `uv publish`, `twine upload`, `docker push`, `gh pr merge`, `glab mr merge` or `accept`, an API call to `…/pulls/1/merge`, `gh release create`, `-X DELETE`, `--method=DELETE` |
 | `database-drop` | `DROP TABLE`, `DROP DATABASE`, `TRUNCATE TABLE`, `dropdb` |
 | `command-cut-off` | a command box whose top is out of view (no top rule on screen, or Claude's "↑ N more lines" hint) |
+| `path-cut-off` | a file box whose header with the folder is out of view, unless the visible file name is an ordinary source or document name (`notes.md`, `main.py`) |
 
 A file edit ("Do you want to create/overwrite/make this edit to …?", or
 Codex's edit overlay) is judged only by where it writes, its header path and

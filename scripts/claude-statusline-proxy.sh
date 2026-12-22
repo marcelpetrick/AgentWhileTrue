@@ -115,8 +115,10 @@ captured = {
 }
 for key in ("five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet"):
     value = source.get(key)
-    if isinstance(value, dict):
-        captured[key] = value
+    # A window that is present but unusable must stay visible as unreadable:
+    # dropping it would make an exhausted limit look like an absent one.
+    if value is not None:
+        captured[key] = value if isinstance(value, dict) else {}
 quota_dir = Path(os.environ["QUOTA_DIR"])
 output = quota_dir / f"claude-{session_key}.json"
 descriptor, temporary_name = tempfile.mkstemp(prefix=f"{output.name}.tmp.", dir=quota_dir)

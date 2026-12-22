@@ -27,7 +27,6 @@ class SessionState(enum.StrEnum):
     #: not resumable, and never answered by the supervisor on its own.
     APPROVAL_PENDING = "APPROVAL_PENDING"
 
-    UNSAFE = "UNSAFE"
     UNKNOWN = "UNKNOWN"
     PROCESS_GONE = "PROCESS_GONE"
     UNSUPPORTED = "UNSUPPORTED"
@@ -35,7 +34,6 @@ class SessionState(enum.StrEnum):
     @property
     def is_terminal(self) -> bool:
         return self in {
-            SessionState.UNSAFE,
             SessionState.UNKNOWN,
             SessionState.PROCESS_GONE,
             SessionState.UNSUPPORTED,

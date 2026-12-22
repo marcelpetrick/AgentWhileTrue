@@ -27,6 +27,7 @@ from agent_while_true.control import ControlError, ControlServer
 from agent_while_true.fsm import SupervisedSession
 from agent_while_true.lock import SingleInstanceLock
 from agent_while_true.proc import ProcessIdentity
+from agent_while_true.states import ActionState
 from agent_while_true.terminal.base import SessionRef
 from tests import harness as harness_module
 
@@ -275,6 +276,33 @@ def test_a_handover_is_refused_while_an_action_waits_for_verification(tmp_path: 
     assert reply == {"ok": False, "reason": "action-in-flight"}
     assert holder_lock.held
     assert holder_config.mode is Mode.AUTO
+    holder_side.close()
+    holder_lock.release()
+
+
+def test_a_handover_is_refused_while_a_send_is_unsettled_without_a_deadline(tmp_path: Path) -> None:
+    """A clock jump clears the deadline; the sent action is still unanswered."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir(parents=True, mode=0o700)
+    _, holder_side, _, holder_lock = _holder(tmp_path, runtime)
+    session = _session_awaiting_verification()
+    session.verify_after = None
+    record = holder_side.supervisor.store.plan(
+        "pending", provider="codex", session=session.ref.key(), process=session.describe_process()
+    )
+    holder_side.supervisor.store.mark(record.key, ActionState.SENT)
+    session.pending_key = record.key
+    holder_side.supervisor.sessions["pending"] = session
+
+    reply = _ask(
+        holder_side.server,
+        runtime / control.SOCKET_FILENAME,
+        control.OP_YIELD_INPUT,
+        holder_side._handle,
+    )
+
+    assert reply == {"ok": False, "reason": "action-in-flight"}
+    assert holder_lock.held
     holder_side.close()
     holder_lock.release()
 

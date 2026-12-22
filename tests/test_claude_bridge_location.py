@@ -10,7 +10,7 @@ from agent_while_true.quota import ClaudeStatuslineSource
 
 def test_a_custom_state_dir_does_not_move_the_claude_bridge(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-    claude = quota.default_sources(tmp_path / "custom")["claude"]
+    claude = quota.default_sources()["claude"]
     assert isinstance(claude, ClaudeStatuslineSource)
     assert claude.path == tmp_path / "xdg" / "agent-while-true" / "quota" / "claude.json"
 

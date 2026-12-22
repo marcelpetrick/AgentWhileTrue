@@ -70,7 +70,6 @@ class ResumeRequest:
     quota: QuotaSnapshot
     attempts: int = 0
     actioned_fingerprints: frozenset[str] = frozenset()
-    marked_unsafe: bool = False
     #: Set only for a supervisor-bound persistent timed-retry episode on an
     #: exact Codex or Claude limit composer.
     timed_retry: bool = False
@@ -144,12 +143,6 @@ _ACTIONABLE_STATES = frozenset(
 def _check_selected(request: ResumeRequest) -> str | None:
     if not request.selected:
         return "session-not-selected-by-user"
-    return None
-
-
-def _check_not_unsafe(request: ResumeRequest) -> str | None:
-    if request.marked_unsafe:
-        return "session-marked-unsafe"
     return None
 
 
@@ -408,7 +401,6 @@ def _expired_codex_windows(request: ResumeRequest) -> bool:
 
 _CONDITIONS: tuple[Callable[[ResumeRequest], str | None], ...] = (
     _check_selected,
-    _check_not_unsafe,
     _check_same_session,
     _check_same_process,
     _check_is_agent,

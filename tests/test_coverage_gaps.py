@@ -29,7 +29,6 @@ from tests.test_picker import _candidates
 @pytest.mark.parametrize("state", list(SessionState))
 def test_only_the_bottom_states_are_terminal(state: SessionState) -> None:
     bottom = {
-        SessionState.UNSAFE,
         SessionState.UNKNOWN,
         SessionState.PROCESS_GONE,
         SessionState.UNSUPPORTED,

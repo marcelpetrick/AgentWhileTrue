@@ -346,7 +346,7 @@ def _build_supervisor(
         terminal=KonsoleAdapter(),
         config=config,
         store=StateStore.in_directory(config.resolved_state_dir()).load(),
-        quota_sources=default_sources(config.resolved_state_dir()),
+        quota_sources=default_sources(),
         log=log,
         inspector=SystemInspector(),
         confirm=_confirmer(stream, reader) if config.mode is Mode.ASK else None,
@@ -543,7 +543,7 @@ class _InputControl:
     def _yield_input(self) -> dict[str, object]:
         if not self.lock.held:
             return {"ok": False, "reason": "no-input-control"}
-        if any(session.verify_after is not None for session in self.supervisor.sessions.values()):
+        if any(map(self.supervisor.action_in_flight, self.supervisor.sessions.values())):
             # Handing over between a keystroke and its verification would leave
             # that result unverified. Refusing costs the caller one key press.
             return {"ok": False, "reason": "action-in-flight"}
@@ -1478,7 +1478,7 @@ def command_quota(config: Config, stream: TextIO) -> int:
     if not candidates:
         stream.write("No Codex or Claude sessions found.\n")
         return EXIT_OK
-    sources = default_sources(config.resolved_state_dir())
+    sources = default_sources()
     now = datetime.now(UTC)
     # First visit every process so account-bound sources can learn the freshest
     # observation regardless of Konsole enumeration order. The second pass then

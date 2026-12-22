@@ -48,6 +48,9 @@ _REASONS = {
     "unsupported-capacity-prompt": "Unrecognized capacity screen; inspect the agent tab",
     "capacity-action-unsettled": "Previous capacity continuation is still being checked",
     "capacity-recovery-verified": "Same-model capacity recovery verified",
+    "screen-unreadable": "The tab could not be read; nothing sent until a read succeeds",
+    "retry-state-unreadable": "Saved action history is damaged; continue in the tab",
+    "not-automatable:environ-unreadable": "Agent process could not be inspected; answer in its tab",
     "quota-stale": "Quota evidence is too old; waiting for a fresh sample",
     "quota-unknown": "Quota is unknown; availability is not assumed",
     "observe-mode": "Observe mode: no input is sent",
@@ -89,7 +92,6 @@ _STATES = {
     "READY_TO_RESUME": "Continuation prompt detected; safety checks still apply",
     "APPROVAL_PENDING": "Tool permission needs an answer",
     "PROCESS_GONE": "Agent exited or was replaced",
-    "UNSAFE": "Automatic input blocked by the safety gate",
 }
 _TOKEN = re.compile(r"^[A-Za-z0-9_./:-]{1,100}$")
 _ROUTINE = re.compile(r"(?:^|\s)event=supervision_interval(?:\s|$)")

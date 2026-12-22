@@ -130,7 +130,8 @@ when recognizer behavior changes.
   history rewrites, downloads into a shell, disk/power/kill commands, system
   files and permissions, credentials, the agents' own settings, publishing,
   merges, HTTP DELETE, dropped databases, and any command box whose top is out
-  of view. File edits are judged by their target path only. The veto logs a
+  of view. File edits are judged by their target path only; with
+  the folder out of view, only an ordinary source or document name is answered. The veto logs a
   rule id, never the command, and never makes an unknown layout answerable.
   Never select a "Yes, and ..." item: those change provider settings or
   session modes. For Codex, require one of the complete 0.173.0 command,

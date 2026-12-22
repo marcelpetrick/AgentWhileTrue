@@ -77,10 +77,6 @@ def test_unselected_session_is_refused() -> None:
     assert evaluate(make_request(selected=False)).reason == "session-not-selected-by-user"
 
 
-def test_session_marked_unsafe_is_refused() -> None:
-    assert evaluate(make_request(marked_unsafe=True)).reason == "session-marked-unsafe"
-
-
 def test_a_different_konsole_session_is_refused() -> None:
     other = SessionRef("konsole", "org.kde.konsole-9999", "/Sessions/1")
     assert evaluate(make_request(live_ref=other)).reason == "konsole-session-changed"

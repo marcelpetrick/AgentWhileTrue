@@ -830,14 +830,13 @@ class ClaudeStatuslineSource(QuotaSource):
             return unknown(self.provider, self.name, f"error:{type(exc).__name__}")
 
 
-def default_sources(state_dir: Path | None = None) -> dict[str, QuotaSource]:
+def default_sources() -> dict[str, QuotaSource]:
     """Build the standard source per provider.
 
-    ``state_dir`` has no effect: the status-line proxy runs inside Claude Code,
-    knows nothing of the ``STATE_DIR`` setting and always writes below the XDG
-    state directory, so that is where its files have to be read.
+    The status-line proxy runs inside Claude Code, knows nothing of the
+    ``STATE_DIR`` setting and always writes below the XDG state directory, so
+    that is where its files have to be read.
     """
-    del state_dir
     # Loaded here to keep the quota data model independent of the optional
     # local-daemon transport. Direct rollout readers remain usable on their own.
     from agent_while_true.codex_daemon_quota import CodexDaemonSource

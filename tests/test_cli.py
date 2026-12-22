@@ -408,7 +408,7 @@ def test_quota_warms_all_sessions_before_rendering(
             )
 
     source = RecordingSource()
-    monkeypatch.setattr(cli, "default_sources", lambda state_dir: {"codex": source})
+    monkeypatch.setattr(cli, "default_sources", lambda: {"codex": source})
 
     assert main(["quota"], stream=out) == EXIT_OK
     assert source.calls == [1, 2, 1, 2]

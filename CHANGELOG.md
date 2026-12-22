@@ -13,6 +13,23 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.37] - 2026-12-23
+
+### Fixed
+
+- A handover is also refused while a sent action is unsettled but its
+  verification deadline is gone, for example after a clock jump.
+- A process ancestry that ends in a vanished process, or that never reaches
+  Konsole, blocks input for that observation instead of counting as clear.
+- The status-line proxy records a usage window it cannot read as unreadable;
+  dropped, an exhausted limit in a new shape looked like no limit at all.
+- `git pull --rebase` is left to the operator like `git rebase`.
+- The session details name the Enters really sent, and unreadable screens,
+  processes and action history are explained in plain language.
+- The never-assigned `UNSAFE` state and an ignored parameter are gone, and the
+  documents describe damaged history, `path-cut-off`, reset zones and the wait
+  menu as they work now.
+
 ## [0.83.36] - 2026-12-23
 
 ### Fixed

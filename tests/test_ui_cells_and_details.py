@@ -446,7 +446,7 @@ def test_details_name_the_scheduled_check(monkeypatch) -> None:
     [
         (
             "claude",
-            {"approval_exact": True, "approval_stuck": True},
+            {"approval_exact": True, "approval_stuck": True, "approval_resent": True},
             "exact permission menu; auto-yes pressed Enter twice and it stayed - answer it in "
             "its tab",
         ),

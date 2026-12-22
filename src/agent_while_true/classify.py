@@ -212,8 +212,11 @@ def _ancestor_blocker(info: ProcessInfo) -> str | None:
             if pid == 0:
                 # The real parent is outside this PID namespace, out of sight.
                 return "ancestor-unreadable"
-            if pid == 1 or not proc.exists(pid):
+            if pid == 1:
                 return None
+            if not proc.exists(pid):
+                # It exited since its child was read; what it was stays unknown.
+                return "ancestor-unreadable"
             comm = proc.read_comm(pid)
             if not comm:
                 # A failed read; the name it hides could be a multiplexer's.
@@ -227,7 +230,8 @@ def _ancestor_blocker(info: ProcessInfo) -> str | None:
             pid = proc.read_ppid(pid)
         except OSError, LookupError, ValueError:
             return "ancestor-unreadable"
-    return None
+    # Konsole was not reached, so what lies further up is unknown.
+    return "ancestor-unreadable"
 
 
 def classify(info: ProcessInfo) -> Classification:

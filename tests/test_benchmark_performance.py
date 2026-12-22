@@ -55,7 +55,7 @@ def test_live_benchmark_only_observes_and_never_ticks_or_sends(monkeypatch) -> N
     terminal.add("/Sessions/1", shell_pid=100, foreground_pid=info.pid)
     monkeypatch.setattr(konsole, "KonsoleAdapter", lambda: terminal)
     monkeypatch.setattr(fsm, "SystemInspector", lambda: inspector)
-    monkeypatch.setattr(quota, "default_sources", lambda path: {"claude": ScriptedQuota()})
+    monkeypatch.setattr(quota, "default_sources", lambda: {"claude": ScriptedQuota()})
 
     def forbidden(*args, **kwargs):
         pytest.fail("read-only benchmark tried to advance or send")

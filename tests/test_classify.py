@@ -278,7 +278,8 @@ def _ancestry(monkeypatch, chain: dict[int, tuple[str, int]]) -> None:
         ({999: ("zsh", 998), 998: ("sshd", 1)}, "remote-ancestor=sshd"),
         ({999: ("zsh", 998), 998: ("konsole", 997), 997: ("tmux", 1)}, None),
         ({999: ("zsh", 1)}, None),
-        ({}, None),
+        ({}, "ancestor-unreadable"),
+        ({999: ("zsh", 998)}, "ancestor-unreadable"),
     ],
 )
 def test_the_ancestry_walk(info_factory, monkeypatch, chain, expected) -> None:
@@ -289,4 +290,4 @@ def test_the_ancestry_walk(info_factory, monkeypatch, chain, expected) -> None:
 def test_an_endless_ancestry_stops_at_the_depth_limit(info_factory, monkeypatch) -> None:
     # A cycle can only come from a corrupted read; the walk still terminates.
     _ancestry(monkeypatch, {999: ("zsh", 999)})
-    assert _REAL_ANCESTOR_BLOCKER(info_factory(ppid=999)) is None
+    assert _REAL_ANCESTOR_BLOCKER(info_factory(ppid=999)) == "ancestor-unreadable"

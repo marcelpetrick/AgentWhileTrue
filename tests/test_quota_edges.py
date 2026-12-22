@@ -588,7 +588,7 @@ def test_prune_runs_again_exactly_at_the_interval(tmp_path, monkeypatch) -> None
 
 def test_default_sources_paths_and_daemon_fallback(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-    sources = quota.default_sources(tmp_path)
+    sources = quota.default_sources()
     codex = sources["codex"]
     claude = sources["claude"]
     assert isinstance(codex, CodexRolloutSource)

@@ -294,7 +294,7 @@ def _rule(title: str, width: int, *, color: bool, theme: str) -> str:
 def _state_role(value: str) -> str:
     if value in {"ACTIVE", "AVAILABLE", "READY_TO_RESUME", "ONLINE"}:
         return "healthy"
-    if value in {"UNSAFE", "PROCESS_GONE", "EXHAUSTED", "OUTAGE"}:
+    if value in {"PROCESS_GONE", "EXHAUSTED", "OUTAGE"}:
         return "danger"
     return "warning"
 
@@ -433,14 +433,10 @@ def session_details(
         else f"next scan (every {interval:g}s)"
     )
     profile, account = account_columns(session.account_label, redact=redact_accounts)
+    presses = "twice" if session.approval_resent else "once"
     approval_detail = (
-        (
-            "exact permission menu; auto-yes pressed Enter once and it stayed -"
-            " answer it in its tab"
-            if session.provider_name == "codex"
-            else "exact permission menu; auto-yes pressed Enter twice and it stayed -"
-            " answer it in its tab"
-        )
+        f"exact permission menu; auto-yes pressed Enter {presses} and it stayed -"
+        " answer it in its tab"
         if session.approval_exact and session.approval_stuck
         else "exact permission menu; auto-yes may answer it"
         if session.approval_exact

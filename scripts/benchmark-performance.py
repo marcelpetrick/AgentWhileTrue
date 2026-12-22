@@ -89,7 +89,7 @@ def quota_benchmark(rounds: int, archived: int) -> dict[str, object]:
 
 def live_scan_benchmark(rounds: int) -> dict[str, object]:
     """Observe only: never call tick/act/approve, persist state or send input."""
-    from agent_while_true.config import Config, Mode, default_state_dir
+    from agent_while_true.config import Config, Mode
     from agent_while_true.fsm import SupervisedSession, Supervisor, SystemInspector
     from agent_while_true.picker import discover
     from agent_while_true.state_store import StateStore
@@ -103,7 +103,7 @@ def live_scan_benchmark(rounds: int) -> dict[str, object]:
             config=Config(mode=Mode.OBSERVE),
             inspector=inspector,
             store=StateStore.in_directory(Path(temporary)),
-            quota_sources=quota.default_sources(default_state_dir()),
+            quota_sources=quota.default_sources(),
         )
         for candidate in discover(terminal, inspector):
             if candidate.eligible and candidate.info is not None and candidate.provider is not None:

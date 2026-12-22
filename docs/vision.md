@@ -484,7 +484,6 @@ READY_TO_RESUME
 CONTINUE_PROMPT
 UNKNOWN_BLOCKING_PROMPT
 PROCESS_GONE
-UNSAFE
 ```
 
 Recognizers may use:
@@ -550,8 +549,6 @@ AND
 no conflicting limit is still active
 AND
 action has not already been sent
-AND
-session is not marked unsafe
 ```
 
 Only then may the watcher inject provider-specific input.
@@ -870,7 +867,6 @@ ACTIVE  LIMIT_BLOCKED
 Additional terminal states:
 
 ```text
-UNSAFE
 UNKNOWN
 PROCESS_GONE
 UNSUPPORTED

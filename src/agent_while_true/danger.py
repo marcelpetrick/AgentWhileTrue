@@ -101,6 +101,7 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
             "git-history-rewrite",
             rf"\bgit(?:\s+-{_WORD}(?:\s+(?!-|git\b){_WORD})?)*\s+rebase\b(?!\s*--abort\b)",
         ),
+        ("git-history-rewrite", _GIT + _past(r"\bpull\b") + r"\s(?:--rebase\b(?!=false)|-r\b)"),
         ("git-history-rewrite", _GIT + _past(r"\bcommit\b") + r"\s--amend\b"),
         ("git-discard-work", _GIT + _past(r"\breset\b") + r"\s--hard\b"),
         ("git-discard-work", _GIT + _past(r"\bclean\b") + r"\s-[a-z]*f"),

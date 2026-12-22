@@ -21,6 +21,9 @@ def test_human_messages_keep_outcome_distinctions() -> None:
     assert "Continuation outcome verified" in describe_event("event=resume_verified")
     assert "waiting for a fresh sample" in explain_reason("quota-stale")
     assert explain_reason("future-reason") == "future-reason"
+    assert "could not be read" in explain_reason("screen-unreadable")
+    assert "history is damaged" in explain_reason("retry-state-unreadable")
+    assert "could not be inspected" in explain_reason("not-automatable:environ-unreadable")
     assert "Budget exhausted" in describe_event("event=state_change new=LIMIT_BLOCKED")
     assert "Quota evidence is too old" in describe_event("event=resume_refused reason=quota-stale")
     assert "auto-yes ON" in describe_event("event=auto_yes_toggled enabled=true")

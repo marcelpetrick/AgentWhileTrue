@@ -645,7 +645,7 @@ def test_a_snapshot_far_in_the_future_is_stale() -> None:
 
 def test_default_sources_cover_both_providers(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-    sources = quota.default_sources(tmp_path)
+    sources = quota.default_sources()
     assert set(sources) == {"codex", "claude"}
 
 

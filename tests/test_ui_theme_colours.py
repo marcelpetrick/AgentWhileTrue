@@ -312,7 +312,6 @@ def test_usage_meter_roles(used, role) -> None:
         ("AVAILABLE", "healthy"),
         ("READY_TO_RESUME", "healthy"),
         ("ONLINE", "healthy"),
-        ("UNSAFE", "danger"),
         ("PROCESS_GONE", "danger"),
         ("EXHAUSTED", "danger"),
         ("OUTAGE", "danger"),

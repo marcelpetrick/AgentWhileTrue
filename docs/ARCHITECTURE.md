@@ -304,7 +304,9 @@ Reset clocks never turn either state into AVAILABLE.
 permission frame: Claude's `approval_danger` judges a file-edit box by its
 header path and question (`path_danger`) and every other box on all rows from
 its top rule, wherever that rule is on screen (`command_danger`); without a
-visible top rule or with a scroll hint the command is `command-cut-off`. Codex
+visible top rule or with a scroll hint the command is `command-cut-off`, and a
+file box without its header is `path-cut-off` unless the name in the question is
+an ordinary source or document name. Codex
 judges its edit overlay by its destination and every other overlay whole. A
 match clears `approval_prompt` and the fingerprint and sets
 `Recognition.approval_danger`, so `approve_pending` never offers the box and
@@ -330,8 +332,7 @@ A permission prompt is the `APPROVAL_PENDING` state and never a resume prompt:
 only way it is answered. After each scan with the switch on,
 `Supervisor.approve_pending` offers every session whose last observation was
 an exact permission menu to `Supervisor.approve`, which refuses observe and ask
-mode, an unsafe session, an unsupported provider or an action in flight, re-observes the
-session, requires that provider's `tool-approval` as the only match with the exact
+mode, an unsupported provider or an action in flight, re-observes the session, requires that provider's `tool-approval` as the only match with the exact
 shape and the same box fingerprint, re-reads the foreground process last and
 sends a single Enter. The answered fingerprint is held in memory until a scan
 sees no permission prompt, so a slow redraw cannot take a second Enter. The one
@@ -366,7 +367,7 @@ flowchart LR
     anim --> armed{"unpaused and holding the input lock?"}
     armed -->|no| air["cracked in the air; nothing read or typed"]
     armed -->|yes| each["for each Claude/Codex tab, watched or not"]
-    each --> gate{"fresh observation: not unsafe, nothing in flight,<br/>same identity, automatable, ACTIVE with no prompt matched,<br/>composer visibly empty, quota not EXHAUSTED"}
+    each --> gate{"fresh observation: screen read, nothing in flight,<br/>same identity, automatable, ACTIVE with no prompt matched,<br/>composer visibly empty, quota not EXHAUSTED"}
     gate -->|busy| wait["queued in memory; gate rerun after each scan, max 15 min"]
     gate -->|no| skip["skipped, reason logged"]
     gate -->|yes| phrase["next phrase from this crack's order"]
@@ -380,7 +381,7 @@ flowchart LR
 The dashboard's `p` key (`Supervisor.hibernate`) types the fixed
 `HIBERNATE_MESSAGE` once into every Claude/Codex tab, selected or bound at the
 keypress like the whip's unwatched tabs. It skips the whip's busy checks
-(draft, quota, action in flight, unsafe mark, pause) by design, but keeps the
+(draft, quota, action in flight, pause) by design, but keeps the
 process gate: input control, not observe mode, same identity, automatable
 classification, the final foreground re-read, and no permission box or
 numbered menu cursor row (`MENU_CURSOR`) on screen. Nothing is queued,
@@ -417,6 +418,7 @@ stateDiagram-v2
     PLANNED --> SENT: exact input sent
     SENT --> VERIFIED: expected transition observed
     SENT --> FAILED: verification or retry budget failed
+    SENT --> SENT: screen unreadable, outcome still open
     VERIFIED --> [*]
     FAILED --> [*]
 ```
@@ -438,8 +440,13 @@ matching fresh absolute provider reset distinguishes a genuinely later date.
 Unstarted, unconfirmed future episodes created by older versions cannot outrank
 an already attempted or completed anchor for the same process and prompt.
 
-Malformed retry state disables timed trials; pending `PLANNED` attempts are not
-replayed after restart. A pending `SENT` can be verified without another send.
+A failed screen read is not an empty screen: the observation is
+`screen-unreadable`, keeps the previous prompt memory and settles nothing. A
+send that raised may still have reached the terminal, so it stays unsettled and
+is never repeated blindly.
+
+Malformed action history refuses every continuation, not only timed trials;
+pending `PLANNED` attempts are not replayed after restart. A pending `SENT` can be verified without another send.
 An episode that ended in a verified resume with nothing pending is dropped 24 h
 after its reset, on load and at input-controller rediscovery; an exhausted episode is kept,
 because it is what stops the same process minting a fresh budget.
