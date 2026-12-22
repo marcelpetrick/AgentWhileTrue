@@ -234,7 +234,7 @@ def test_will_not_self_resume_alone_is_waiting_for_reset() -> None:
 # -- reset-time parsing -----------------------------------------------------
 
 
-def test_unresolvable_host_zone_falls_back_to_the_callers_clock(monkeypatch) -> None:
+def test_unresolvable_host_zone_is_no_reason_to_read_a_local_clock_as_utc(monkeypatch) -> None:
     class NoZoneinfoPath:
         def __init__(self, _value: str) -> None:
             pass
@@ -246,7 +246,11 @@ def test_unresolvable_host_zone_falls_back_to_the_callers_clock(monkeypatch) -> 
     now = datetime(2026, 9, 5, 18, 0, tzinfo=UTC)
 
     assert timeparse._local_zone() is None
-    assert timeparse.parse_reset("resets 8:10pm", now) == datetime(2026, 9, 5, 20, 10, tzinfo=UTC)
+    # The process's own zone, whatever it is, prints that very wall clock.
+    parsed = timeparse.parse_reset("resets 8:10pm", now)
+    assert parsed is not None
+    assert parsed > now
+    assert parsed.astimezone().strftime("%H:%M") == "20:10"
 
 
 def test_zero_relative_reset_is_no_reset() -> None:

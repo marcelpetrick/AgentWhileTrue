@@ -34,7 +34,7 @@ from agent_while_true.providers.base import (
 )
 
 NAME: Final = "codex"
-PATTERNS_VERSION: Final = "codex-0.179-usage-notice/15"
+PATTERNS_VERSION: Final = "codex-0.179-usage-notice/16"
 #: The latest release whose screens and strings were read. Only the newest
 #: Codex CLI release is supported; older ones are not tracked.
 VERIFIED_VERSIONS: Final = ("0.173.0",)
@@ -169,8 +169,10 @@ def _join_wrapped_status(rows: list[str]) -> list[str]:
 #: it an idle composer read as a draft and the whip skipped it.
 CODEX_PLACEHOLDERS: Final = frozenset({"", "Ask Codex to do anything", "Ask a follow-up question"})
 
+# Codex draws its error cells at column 0 and indents everything the assistant
+# writes, so an indented banner is a quotation, never the live error.
 _CAPACITY_BANNER = re.compile(
-    r"^\s*■ Selected model is at capacity\. Please try a different model\.\s*$"
+    r"^■ Selected model is at capacity\. Please try a different model\.\s*$"
 )
 # The maintainer's custom status line, read live with Codex 0.163.0. Match the
 # complete row, never merely a percentage somewhere in a possible draft.
@@ -181,6 +183,7 @@ _CAPACITY_STATUS_FOOTER = re.compile(
     re.IGNORECASE,
 )
 
+_LIMIT_BANNER_START = re.compile(r"^[▌■]\s+You've hit your usage limit\.")
 _LIMIT_BANNER = re.compile(
     r"^[▌■] You've hit your usage limit\. "
     # The passive paid hints Codex can print before the reset: Pro (read
@@ -535,6 +538,7 @@ class CodexAdapter(ProviderAdapter):
     # Codex formats a reset as a bare clock only when it falls on the day the
     # banner is printed, and with its full date otherwise.
     undated_reset_is_same_day = True
+    reset_hint_ids = frozenset({"codex/try-again-at"})
 
     @property
     def patterns(self) -> tuple[PromptPattern, ...]:
@@ -655,13 +659,13 @@ class CodexAdapter(ProviderAdapter):
                 for index in range(len(live) - 1, -1, -1)
                 # Folded like every other comparison: 0.155 writes U+2019 here,
                 # and an unfolded anchor silently disabled the bounded retry.
-                if re.match(
-                    r"^\s*[▌■]\s+You've hit your usage limit\.",
-                    normalise_typography(live[index]),
-                )
+                if _LIMIT_BANNER_START.match(normalise_typography(live[index]))
             ),
             -1,
         )
+        # The full match leaves no room for activity between banner and composer,
+        # and an empty composer admits only known footers below it. Their thread
+        # title and directory are free text and say nothing about activity.
         exact = (
             composer_empty
             and banner >= 0
@@ -677,10 +681,6 @@ class CodexAdapter(ProviderAdapter):
             )
             and result.reset_at is not None
             and {"codex/limit-usage", "codex/try-again-at"}.issubset(result.matched_ids)
-            and not any(
-                re.search(r"\b(?:Working|Explored|Ran|Thinking)\b", line)
-                for line in live[banner + 1 :]
-            )
         )
         active = not ambiguous_particles and any(
             re.match(r"^\s*[•●]\s+(?:Working|Explored|Ran|Thinking|Finished)\b", line)
@@ -756,6 +756,7 @@ class CodexAdapter(ProviderAdapter):
                 start
                 for start in (above - 1, above - 2)
                 if start >= 0
+                and _LIMIT_BANNER_START.match(normalise_typography(lines[start]))
                 and _LIMIT_BANNER.fullmatch(
                     " ".join(normalise_typography(line).strip() for line in lines[start:above])
                 )
@@ -781,6 +782,8 @@ _SELECTED_OPTION = re.compile(rf"^\s*{_MENU_GLYPH}\s*1\.\s*(?P<label>\S.*)\s*$")
 _OPTION = re.compile(r"^\s*(?P<number>[1-4])\.\s*(?P<label>\S.*)\s*$")
 _ANY_OPTION = re.compile(r"^\s*\d+\.\s")
 _MAX_APPROVAL_ROWS: Final = 40
+#: The first row of the command itself. Every command overlay shows it.
+_COMMAND_ROW = re.compile(r"^\s*\$ \S")
 _CLIPPED_APPROVAL_CONTENT = re.compile(
     r"^\s*\[…\s+\d+\s+lines\].*$",
     re.IGNORECASE,
@@ -868,11 +871,26 @@ def _approval_block(lines: list[str]) -> list[str] | None:
             return None
     if title_row < 0:
         return None
+    # A command may print this very title, in a heredoc for example. The nearest
+    # one would then hide the rows above it from the danger veto and the
+    # fingerprint, so a second title, or a command overlay without its command
+    # row, means the top of the box is not known.
+    if any(
+        _APPROVAL_TITLE.fullmatch(_joined_rows(lines[row : row + width]))
+        for row in range(max(0, selected - _MAX_APPROVAL_ROWS + 1), title_row)
+        for width in (1, 2)
+        if row + width <= title_row
+    ):
+        return None
     block = lines[title_row:end]
     if any(_CLIPPED_APPROVAL_CONTENT.fullmatch(line) for line in block):
         # The hidden command is not available to fingerprint. A changed command
         # can render the same line-count placeholder, so this cannot be bound
         # to the operator-visible prompt and must stay manual.
+        return None
+    if title == "Would you like to run the following command?" and not any(
+        _COMMAND_ROW.match(line) for line in block
+    ):
         return None
 
     exec_middle = (

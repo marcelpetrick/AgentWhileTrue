@@ -106,9 +106,8 @@ def test_unparseable_text_returns_none(text: str) -> None:
     assert parse_reset(text, NOW) is None
 
 
-def test_unknown_timezone_falls_back_to_local_rather_than_failing() -> None:
-    parsed = parse_reset("resets 8:10pm (Mars/Olympus)", NOW)
-    assert parsed == datetime(2026, 9, 5, 20, 10, tzinfo=BERLIN)
+def test_unknown_timezone_is_refused_rather_than_guessed() -> None:
+    assert parse_reset("resets 8:10pm (Mars/Olympus)", NOW) is None
 
 
 @pytest.mark.parametrize(

@@ -249,19 +249,37 @@ def normalise_typography(text: str) -> str:
     return text.translate(_TYPOGRAPHY)
 
 
+#: A row that ends in a clock, and one that starts with the clock's AM/PM. Read
+#: alone the first is a valid 24-hour time, twelve hours early for "3:36" / "PM.".
+_OPEN_CLOCK = re.compile(r"\b\d{1,2}[:.]\d{2}\s*$")
+_LEADING_MERIDIEM = re.compile(r"^\s*[AP]M\b", re.IGNORECASE)
+
+
+def _with_meridiem(text: str, following: list[str]) -> str:
+    """Append the next row when a soft wrap split a clock from its AM/PM."""
+    if following and _OPEN_CLOCK.search(text) and _LEADING_MERIDIEM.match(following[0]):
+        return f"{text.rstrip()} {following[0].strip()}"
+    return text
+
+
 def _matched_text(lines: list[str], pattern: PromptPattern) -> tuple[str, str]:
     """Return the triggering line and that line joined with its successor."""
     for index in range(len(lines) - 1, -1, -1):
         line = lines[index]
         if any(candidate.search(normalise_typography(line)) for candidate in pattern.all_of):
             successor = lines[index + 1] if index + 1 < len(lines) else ""
-            return line, f"{line.rstrip()} {successor.strip()}".strip()
+            context = f"{line.rstrip()} {successor.strip()}".strip()
+            return (
+                _with_meridiem(line, lines[index + 1 :]),
+                _with_meridiem(context, lines[index + 2 :]),
+            )
     # A phrase soft-wrapped across two rows (Codex 0.173 wraps "... or try" /
     # "again at 3:37 AM.") matched only the joined window; report the joined
     # pair so the evidence still carries its text.
     for index in range(len(lines) - 2, -1, -1):
         joined = f"{lines[index].rstrip()} {lines[index + 1].strip()}".strip()
         if any(candidate.search(normalise_typography(joined)) for candidate in pattern.all_of):
+            joined = _with_meridiem(joined, lines[index + 2 :])
             return joined, joined
     return "", ""
 
@@ -294,6 +312,9 @@ class ProviderAdapter(ABC):
     #: The provider prints a bare reset clock only for a same-day reset and a
     #: full date otherwise, so a bare clock already past has passed today.
     undated_reset_is_same_day: bool = False
+    #: Pattern ids whose rows print the reset that ends the wait. The supervisor
+    #: anchors a timed retry to these, and only these.
+    reset_hint_ids: frozenset[str] = frozenset()
 
     def undated_reset_horizon(self, matched_ids: Iterable[str]) -> timedelta | None:
         """How far ahead a bare reset clock on this screen can lie, if bounded.

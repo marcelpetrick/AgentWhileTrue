@@ -2002,17 +2002,8 @@ KEEP_MODEL_KEYSTROKES: Final = ResumeAction(kind=ActionKind.ARROW_DOWN_THEN_ENTE
 
 
 #: The banner matches whose rows carry a timed-retry episode's printed reset.
-_RESET_HINT_IDS = frozenset(
-    {
-        "codex/try-again-at",
-        "claude/limit-session",
-        "claude/limit-weekly",
-        "claude/limit-opus",
-        "claude/limit-sonnet",
-        "claude/limit-fast",
-        "claude/limit-fable",
-        "claude/limit-generic",
-    }
+_RESET_HINT_IDS = frozenset().union(
+    *(adapter.reset_hint_ids for adapter in provider_registry.all_adapters())
 )
 
 

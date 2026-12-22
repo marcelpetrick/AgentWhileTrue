@@ -371,7 +371,9 @@ def test_arming_the_wait_never_survives_a_money_or_quality_veto() -> None:
             "provider-resumes-itself:claude/self-healing-soon",
         ),
     ):
-        recognition = providers.CLAUDE.recognise([*menu, extra], now=NOW)
+        # Above the menu: a row below its footer already withholds the action.
+        recognition = providers.CLAUDE.recognise([extra, *menu], now=NOW)
+        assert recognition.action is not None
         decision = evaluate(make_request(recognition=recognition, quota=QUOTA_EXHAUSTED))
         assert not decision.allowed
         assert decision.reason == expected

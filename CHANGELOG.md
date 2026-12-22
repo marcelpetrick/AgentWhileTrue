@@ -13,6 +13,28 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.34] - 2026-12-23
+
+### Fixed
+
+- Reset times: a clock wrapped before its AM/PM is rejoined (`3:36` / `PM.` was
+  read as 03:36), every IANA zone name is read and an unknown one gives no
+  reset, a local clock is never read as UTC, and a clock in the hour repeated by
+  a time change means its later pass.
+- An indented quotation of a Codex limit or capacity banner is no longer taken
+  for the live error, and activity words in a thread title or path no longer
+  hold back the timed Codex continuation.
+- A Codex command box that contains a second approval title, or shows no command
+  row, stays with the operator.
+- Claude's automatic wait is armed only when its exact menu is the last thing on
+  the screen, never from a quotation of it.
+- A Claude file box whose folder is out of view is answered only for ordinary
+  source and document names; settings, shell, service and dot files are left to
+  the operator (`path-cut-off`). Every visible row of a tall box is now part of
+  its fingerprint.
+- "You've reached your ... limit" reads as blocked for every window. Wordings not
+  yet read from Claude itself never lead to a keypress on their own.
+
 ## [0.83.33] - 2026-12-23
 
 ### Fixed

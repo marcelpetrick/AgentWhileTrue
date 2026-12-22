@@ -11,21 +11,24 @@ time means the supervisor waits for a provider signal instead of guessing.
 """
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-#: "resets 8:10pm (Europe/Berlin)" / "Try again at 8:10 PM"
+#: "resets 8:10pm (Europe/Berlin)" / "Try again at 8:10 PM". Whatever follows the
+#: clock in parentheses is taken as its zone, so one that does not resolve - an
+#: unknown name, or a name the row end cut off - refuses the reset instead of
+#: being read in the host's zone.
 _CLOCK_RE = re.compile(
     r"(?P<hour>\d{1,2})[:.](?P<minute>\d{2})\s*(?P<meridiem>am|pm)?"
-    r"(?:\s*\((?P<tz>[A-Za-z_]+/[A-Za-z_+-]+)\))?",
+    r"(?:\s*\((?P<tz>[^()]*)(?:\)|$))?",
     re.IGNORECASE,
 )
 #: Claude drops zero minutes: "resets 8pm". Without minutes the meridiem is
 #: what makes a number a time, so it is required.
 _HOUR_RE = re.compile(
     r"\b(?P<hour>\d{1,2})\s*(?P<meridiem>am|pm)\b"
-    r"(?:\s*\((?P<tz>[A-Za-z_]+/[A-Za-z_+-]+)\))?",
+    r"(?:\s*\((?P<tz>[^()]*)(?:\)|$))?",
     re.IGNORECASE,
 )
 _MONTH_NAMES = {
@@ -52,13 +55,13 @@ _MONTH_DATE_RE = re.compile(
     r"(?P<day>\d{1,2})(?:st|nd|rd|th)?(?:,\s*|\s+(?=\d{4}\s))"
     r"(?:(?P<year>\d{4}),?\s+)?"
     r"(?P<hour>\d{1,2})(?:[:.](?P<minute>\d{2}))?\s*(?P<meridiem>am|pm)?"
-    r"(?:\s*\((?P<tz>[A-Za-z_]+/[A-Za-z_+-]+)\))?",
+    r"(?:\s*\((?P<tz>[^()]*)(?:\)|$))?",
     re.IGNORECASE,
 )
 _ISO_DATE_RE = re.compile(
     r"\b(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})"
     r"(?:[ T])(?P<hour>\d{1,2})[:.](?P<minute>\d{2})\s*(?P<meridiem>am|pm)?"
-    r"(?:\s*\((?P<tz>[A-Za-z_]+/[A-Za-z_+-]+)\))?",
+    r"(?:\s*\((?P<tz>[^()]*)(?:\)|$))?",
     re.IGNORECASE,
 )
 #: Enough to tell "this line carries a date" from "this line happens to contain
@@ -95,27 +98,44 @@ MINUTES_PER_HOUR = 60
 
 
 def _local_zone() -> ZoneInfo | None:
-    """Resolve the host's IANA zone without adding a runtime dependency."""
+    """Resolve the host's zone without adding a runtime dependency."""
     try:
         target = Path("/etc/localtime").resolve()
         parts = target.parts
-        marker = parts.index("zoneinfo")
-        return ZoneInfo("/".join(parts[marker + 1 :]))
+        if "zoneinfo" not in parts:
+            # A copy instead of a link has no name but carries the same rules.
+            with target.open("rb") as rules:
+                return ZoneInfo.from_file(rules)
+        return ZoneInfo("/".join(parts[parts.index("zoneinfo") + 1 :]))
     except OSError, ValueError, ZoneInfoNotFoundError:
         return None
 
 
-def _zone(name: str | None, fallback: datetime) -> ZoneInfo | None:
-    if not name:
+def _zone(name: str | None, fallback: datetime) -> tzinfo | None:
+    """The zone a clock was printed in, or ``None`` for an unresolvable name."""
+    if name is None:
         # The supervisor intentionally keeps its internal clock in UTC. Provider
         # prompts without a zone, however, display the user's local wall clock.
         # Preserve an explicitly supplied IANA zone in tests/callers and resolve
-        # the machine zone when the caller uses datetime.UTC.
-        return fallback.tzinfo if isinstance(fallback.tzinfo, ZoneInfo) else _local_zone()
+        # the machine zone when the caller uses datetime.UTC. Without a readable
+        # zone the system's own offset still beats reading a local clock as UTC.
+        if isinstance(fallback.tzinfo, ZoneInfo):
+            return fallback.tzinfo
+        return _local_zone() or fallback.astimezone().tzinfo
     try:
         return ZoneInfo(name)
-    except ZoneInfoNotFoundError, ValueError:
+    except OSError, ZoneInfoNotFoundError, ValueError:
         return None
+
+
+def _later_pass(clock: datetime) -> datetime:
+    """The later instant a wall clock can name.
+
+    In the hour a clock change repeats, a printed clock does not say which pass
+    it means; the earlier one could be up to an hour before the reset.
+    """
+    passes = (clock.replace(fold=0), clock.replace(fold=1))
+    return max(passes, key=lambda moment: moment.astimezone(UTC))
 
 
 def _apply_meridiem(hour: int, meridiem: str | None) -> int | None:
@@ -155,26 +175,24 @@ def _parse_explicit_date(text: str, now: datetime) -> tuple[bool, datetime | Non
     minute = int(match.group("minute") or 0)
     if hour is None or minute >= MINUTES_PER_HOUR:
         return True, None
-    zone_name = match.group("tz")
-    zone = _zone(zone_name, now)
-    if zone_name and zone is None:
+    zone = _zone(match.group("tz"), now)
+    if zone is None:
         return True, None
-    effective_zone = zone or now.tzinfo
     try:
         month_text = match.group("month")
         month = int(month_text) if month_text.isdigit() else _MONTH_NAMES[month_text[:3].lower()]
         year = match.group("year")
         candidate = datetime(
-            int(year) if year else now.astimezone(effective_zone).year,
+            int(year) if year else now.astimezone(zone).year,
             month,
             int(match.group("day")),
             hour,
             minute,
-            tzinfo=effective_zone,
+            tzinfo=zone,
         )
     except KeyError, ValueError:
         return True, None
-    return True, candidate.astimezone(now.tzinfo)
+    return True, _later_pass(candidate).astimezone(now.tzinfo)
 
 
 def parse_reset(
@@ -219,21 +237,28 @@ def parse_reset(
         return None
 
     zone = _zone(clock.group("tz"), now)
-    reference = now.astimezone(zone) if zone is not None else now
-    candidate = reference.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if zone is None:
+        return None
+    reference = now.astimezone(zone)
+    candidate = _later_pass(reference.replace(hour=hour, minute=minute, second=0, microsecond=0))
+    # Compared in UTC: within one zone Python compares wall clocks, which cannot
+    # tell the two passes of a repeated hour apart.
+    instant = now.astimezone(UTC)
+    passed = candidate.astimezone(UTC) <= instant
+    tomorrow = _later_pass(candidate + timedelta(days=1))
 
     weekday = _WEEKDAY_RE.search(text)
     if weekday is not None:
         target = _WEEKDAYS[weekday.group("weekday")[:3].lower()]
         ahead = (target - candidate.weekday()) % DAYS_PER_WEEK
-        if ahead == 0 and candidate <= reference:
+        if ahead == 0 and passed:
             ahead = DAYS_PER_WEEK
-        candidate += timedelta(days=ahead)
+        candidate = _later_pass(candidate + timedelta(days=ahead))
     elif (
-        candidate <= reference
+        passed
         and not same_day
-        and (horizon is None or candidate + timedelta(days=1) - reference <= horizon)
+        and (horizon is None or tomorrow.astimezone(UTC) - instant <= horizon)
     ):
-        candidate += timedelta(days=1)
+        candidate = tomorrow
 
     return candidate.astimezone(now.tzinfo)

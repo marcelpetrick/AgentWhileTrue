@@ -42,7 +42,7 @@ from agent_while_true.providers.base import (
 from agent_while_true.states import SessionState
 
 NAME: Final = "claude"
-PATTERNS_VERSION: Final = "claude-2.1.x/17"
+PATTERNS_VERSION: Final = "claude-2.1.x/18"
 #: The latest release whose screens and strings were read. Only the newest
 #: Claude Code release is supported; older ones are not tracked.
 VERIFIED_VERSIONS: Final = ("2.1.341",)
@@ -58,9 +58,35 @@ def _pattern(text: str) -> re.Pattern[str]:
     return re.compile(text, re.IGNORECASE)
 
 
-#: Claude renders "·" between the headline and the reset time. It is matched
-#: loosely because the separator is cosmetic and could change.
-_RESETS = r"resets?\b"
+#: Claude has worded a spent limit both ways, so either one means blocked.
+_LIMIT_VERB = r"(?:hit|reached)"
+#: The window limits whose printed reset ends the wait, with the names Claude
+#: prints for each. Credit, spend, admin and organisation caps are not windows
+#: and never reach the timed path.
+_WINDOW_NAMES: Final = {
+    # 2.1.341 names the session window "5-hour" and may append a passive
+    # "· out of usage credits" after the reset.
+    "claude/limit-session": ("session", "5-hour"),
+    "claude/limit-weekly": ("weekly",),
+    "claude/limit-opus": ("Opus",),
+    "claude/limit-sonnet": ("Sonnet",),
+    "claude/limit-fast": ("fast",),
+    "claude/limit-fable": ("Fable",),
+    # "limit" and "usage limit" only: "usage credit limit" is a cap below.
+    "claude/limit-generic": ("usage",),
+}
+_WINDOW_LIMIT_IDS: Final = frozenset(_WINDOW_NAMES)
+_WINDOW = "(?:" + "|".join(name for names in _WINDOW_NAMES.values() for name in names) + ")"
+_LIMIT_HEADLINE_TEXT = rf"You've {_LIMIT_VERB} your (?:{_WINDOW} )?limit"
+#: The wordings read from Claude itself. Another combination is a blocked
+#: screen, but only these may lead to a keypress.
+_TESTED_HEADLINE_TEXT = rf"You've (?:hit your (?:{_WINDOW} )?|reached your Fable )limit"
+
+
+def _window_limit(pattern_id: str) -> tuple[re.Pattern[str], ...]:
+    names = "|".join(_WINDOW_NAMES[pattern_id])
+    return (_pattern(rf"You've {_LIMIT_VERB} your (?:{names}) limit"),)
+
 
 PATTERNS: Final[tuple[PromptPattern, ...]] = (
     PromptPattern(
@@ -68,9 +94,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.LIMIT_BLOCKED,
         scope="session",
-        # 2.1.341 names the same window "5-hour" and may append a passive
-        # "· out of usage credits" after the reset.
-        all_of=(_pattern(r"You've hit your (?:session|5-hour) limit"),),
+        all_of=_window_limit("claude/limit-session"),
         note="Rolling five-hour window exhausted.",
         verified_against=VERIFIED_AGAINST,
     ),
@@ -79,7 +103,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.LIMIT_BLOCKED,
         scope="weekly",
-        all_of=(_pattern(r"You've hit your weekly limit"),),
+        all_of=_window_limit("claude/limit-weekly"),
         note="Seven-day window exhausted; a five-hour reset must not unblock it.",
         verified_against=VERIFIED_AGAINST,
     ),
@@ -88,7 +112,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.LIMIT_BLOCKED,
         scope="opus",
-        all_of=(_pattern(r"You've hit your Opus limit"),),
+        all_of=_window_limit("claude/limit-opus"),
         verified_against=VERIFIED_AGAINST,
     ),
     PromptPattern(
@@ -96,7 +120,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.LIMIT_BLOCKED,
         scope="sonnet",
-        all_of=(_pattern(r"You've hit your Sonnet limit"),),
+        all_of=_window_limit("claude/limit-sonnet"),
         verified_against=VERIFIED_AGAINST,
     ),
     PromptPattern(
@@ -104,7 +128,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.LIMIT_BLOCKED,
         scope="fast",
-        all_of=(_pattern(r"You've hit your fast limit"),),
+        all_of=_window_limit("claude/limit-fast"),
         verified_against=VERIFIED_AGAINST,
     ),
     PromptPattern(
@@ -112,7 +136,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.LIMIT_BLOCKED,
         scope="fable",
-        all_of=(_pattern(r"You've (?:hit|reached) your Fable limit"),),
+        all_of=_window_limit("claude/limit-fable"),
         note="The Fable model window; it resets like the weekly window.",
         verified_against=VERIFIED_AGAINST,
     ),
@@ -121,8 +145,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.LIMIT_BLOCKED,
         scope="session",
-        # "limit" and "usage limit" only: "usage credit limit" is a cap below.
-        all_of=(_pattern(r"You've hit your (?:usage )?limit\b"),),
+        all_of=(_pattern(rf"You've {_LIMIT_VERB} your (?:usage )?limit\b"),),
         note="Claude names no window when the type is unknown; it still resets.",
         verified_against=VERIFIED_AGAINST,
     ),
@@ -135,9 +158,8 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         # as blocked, never as a working screen, and never earns a timed trial.
         all_of=(
             _pattern(
-                r"You've (?:hit|reached) your "
-                r"(?!(?:session|5-hour|weekly|Opus|Sonnet|fast|Fable|usage|monthly|org's"
-                r"|channel's|team's|individual)\b)[\w'-]+ limit\b"
+                rf"You've {_LIMIT_VERB} your "
+                rf"(?!(?:{_WINDOW}|monthly|org's|channel's|team's|individual)\b)[\w'-]+ limit\b"
             ),
         ),
         note="Unknown limit kind: blocked and manual until it is transcribed.",
@@ -150,7 +172,8 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         scope="credits",
         all_of=(
             _pattern(
-                r"You've hit your usage credit limit|You're out of (?:usage credits|extra usage)"
+                rf"You've {_LIMIT_VERB} your usage credit limit"
+                r"|You're out of (?:usage credits|extra usage)"
                 r"|Fable 5 requires usage credits|\brequires usage credits\b"
                 r"|\b(?:usage credits|extra usage) (?:are|is) required\b"
             ),
@@ -165,7 +188,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         scope="admin",
         all_of=(
             _pattern(
-                r"You've hit your (?:org's|channel's|team's|individual) "
+                rf"You've {_LIMIT_VERB} your (?:org's|channel's|team's|individual) "
                 r"|Your org is out of usage|Your organization is out of usage credits"
                 r"|Your organization's usage credit cap is reached"
                 r"|Your seat type doesn't include"
@@ -311,7 +334,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         provider=NAME,
         kind=PromptKind.PAID_ACTION_REQUIRED,
         scope="spend",
-        all_of=(_pattern(r"You've hit your monthly spend limit"),),
+        all_of=(_pattern(rf"You've {_LIMIT_VERB} your monthly spend limit"),),
         note="Money. Never automated.",
         verified_against=VERIFIED_AGAINST,
     ),
@@ -374,6 +397,7 @@ class ClaudeAdapter(ProviderAdapter):
     name = NAME
     patterns_version = PATTERNS_VERSION
     verified_versions = VERIFIED_VERSIONS
+    reset_hint_ids = _WINDOW_LIMIT_IDS
 
     @property
     def patterns(self) -> tuple[PromptPattern, ...]:
@@ -486,11 +510,6 @@ class ClaudeAdapter(ProviderAdapter):
             r"^\s*\N{HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT}\s*[1-9]\.\s"
         )
         question = -APPROVAL_MENU_ROWS - 1
-        limit_headline = re.compile(
-            r"You've (?:hit|reached) your "
-            r"(?:(?:session|5-hour|weekly|Opus|Sonnet|fast|Fable|usage) )?limit",
-            re.IGNORECASE,
-        )
         for index, line in enumerate(lines):
             stripped = line.lstrip()
             if _APPROVAL_QUESTION.match(normalise_typography(line)):
@@ -505,7 +524,7 @@ class ClaudeAdapter(ProviderAdapter):
         live = lines[latest_turn:]
         latest_limit = 0
         for index, line in enumerate(live):
-            if limit_headline.search(normalise_typography(line)):
+            if _LIMIT_HEADLINE.search(normalise_typography(line)):
                 latest_limit = index
         scoped = [
             re.sub(r"/(?:upgrade|usage-credits|extra-usage)\b", "/historical-command", line)
@@ -513,29 +532,84 @@ class ClaudeAdapter(ProviderAdapter):
             else line
             for index, line in enumerate(live)
         ]
-        return super().recognise(scoped, now=now, live_lines=live_lines)
+        result = super().recognise(scoped, now=now, live_lines=live_lines)
+        untested = _only_untested_headline(live)
+        if untested:
+            # A blocked scope vouches for the reset affordance's Enter, so a
+            # wording that was never read from Claude must not fill it.
+            result = replace(
+                result,
+                blocked_scopes=frozenset(
+                    match.pattern.scope
+                    for match in result.matches
+                    if match.pattern.kind is PromptKind.LIMIT_BLOCKED
+                    and match.id not in _WINDOW_LIMIT_IDS
+                ),
+            )
+        if _wait_menu_at_bottom(lines) and not untested:
+            return result
+        # The screen stays blocked; only the keypress is withheld.
+        return replace(
+            result,
+            matches=tuple(
+                replace(match, pattern=replace(match.pattern, action=None))
+                if match.id == _WAIT_MENU_ID
+                else match
+                for match in result.matches
+            ),
+        )
 
 
-#: The window limits whose printed reset ends the wait. Credit, spend, admin
-#: and organisation caps are not windows and never reach the timed path.
-_WINDOW_LIMIT_IDS: Final = frozenset(
-    {
-        "claude/limit-session",
-        "claude/limit-weekly",
-        "claude/limit-opus",
-        "claude/limit-sonnet",
-        "claude/limit-fast",
-        "claude/limit-fable",
-        "claude/limit-generic",
-    }
+_WAIT_MENU_ID: Final = "claude/arm-automatic-wait"
+#: The wait menu's rows from its footer upwards, each a whole screen row.
+_WAIT_MENU_FOOTER = _pattern(r"^\s*Enter to confirm\s*\N{MIDDLE DOT}\s*Esc to cancel\s*$")
+_WAIT_MENU_ITEMS: Final = (
+    _pattern(r"^\s*3\.\s*Upgrade your plan\s*$"),
+    _pattern(
+        r"^\s*2\.\s*Wait here, then continue automatically (?:shortly"
+        r"|at (?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}(?:[:.]\d{2})?\s?(?:am|pm))\s*$"
+    ),
+    _pattern(
+        r"^\s*\N{HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT}"
+        r"\s*1\.\s*Stop and wait for limit to reset\s*$"
+    ),
 )
+
+
+def _wait_menu_at_bottom(lines: list[str]) -> bool:
+    """Whether the exact wait menu is the last thing on the screen.
+
+    An agent quoting the menu always has at least its composer below the quote.
+    Down-then-Enter would then land there, so words alone never earn it.
+    """
+    rows = [normalise_typography(line) for line in lines]
+    while rows and not rows[-1].strip():
+        rows.pop()
+    if not rows or not _WAIT_MENU_FOOTER.match(rows.pop()):
+        return False
+    while rows and not rows[-1].strip():
+        rows.pop()
+    items = rows[: -len(_WAIT_MENU_ITEMS) - 1 : -1]
+    return len(items) == len(_WAIT_MENU_ITEMS) and all(
+        item.match(row) for item, row in zip(_WAIT_MENU_ITEMS, items, strict=True)
+    )
+
+
+_LIMIT_HEADLINE = _pattern(_LIMIT_HEADLINE_TEXT)
+_TESTED_HEADLINE = _pattern(_TESTED_HEADLINE_TEXT)
+
+
+def _only_untested_headline(live: list[str]) -> bool:
+    """A limit is stated, but in no wording that was read from Claude itself."""
+    text = " ".join(normalise_typography(line).strip() for line in live)
+    return bool(_LIMIT_HEADLINE.search(text)) and not _TESTED_HEADLINE.search(text)
+
+
 _CREDITS_OFFER_ID: Final = "claude/usage-credits-offer"
-_LIMIT_HEADLINE_ROW = re.compile(
-    r"^\s*(?:[\u23bf\u2514]\s*)?You've (?:hit|reached) your "
-    r"(?:(?:session|5-hour|weekly|Opus|Sonnet|fast|Fable|usage) )?limit"
-    r"\s*\N{MIDDLE DOT}\s*resets?\s+\S.*$",
-    re.IGNORECASE,
-)
+_HEADLINE_ROW_START = r"^\s*(?:[\u23bf\u2514]\s*)?"
+_HEADLINE_ROW_RESET = r"\s*\N{MIDDLE DOT}\s*resets?\s+\S.*$"
+_LIMIT_HEADLINE_ROW = _pattern(_HEADLINE_ROW_START + _LIMIT_HEADLINE_TEXT + _HEADLINE_ROW_RESET)
+_TESTED_HEADLINE_ROW = _pattern(_HEADLINE_ROW_START + _TESTED_HEADLINE_TEXT + _HEADLINE_ROW_RESET)
 #: The passive paid hint Claude prints under a window limit. Typing a message
 #: into the composer cannot run either slash command.
 _LIMIT_HINT_ROW = re.compile(
@@ -609,7 +683,7 @@ def _limit_composer_headline(
     )
     for index in range(composer - 1, -1, -1):
         row = normalise_typography(lines[index])
-        if _LIMIT_HEADLINE_ROW.match(row):
+        if _TESTED_HEADLINE_ROW.match(row):
             return index
         if not (
             not row.strip()
@@ -889,10 +963,28 @@ def _approval_frame(lines: list[str]) -> tuple[list[str] | None, str]:
             # This separator closes the command or file preview. Bind the
             # visible preview itself as well as the reason and menu so a
             # changed command cannot inherit an approval from the prior scan.
-            return lines[max(0, top - APPROVAL_BOX_ROWS) : end], "exact"
+            # That is every row from the box's top rule, however far up it is,
+            # or every captured row when the rule is out of view.
+            start = None if scrolled else _top_rule(lines, top)
+            return lines[start or 0 : end], "exact"
     return None, "box-top"
 
 
+def _top_rule(lines: list[str], below: int) -> int | None:
+    """The nearest solid rule above row ``below``: the box's top, if visible."""
+    return next((row for row in range(below - 1, -1, -1) if _RULE_ROW.match(lines[row])), None)
+
+
+#: A file-edit box whose header, and with it the folder it writes to, is hidden.
+PATH_CUT_OFF: Final = "path-cut-off"
+#: Names that stay answerable without their folder: source and documents. A
+#: settings, shell or service file, a dotfile or a bare name such as "config"
+#: can be an agent's own settings, a credential or a system file somewhere.
+_ORDINARY_FILE = re.compile(
+    r"[\s/](?!\.)[^\s/]+\.(?:md|rst|txt|csv|svg|html?|css|scss|py|pyi|js|jsx|ts|tsx|vue|qml"
+    r"|c|cc|cpp|h|hh|hpp|rs|go|java|kt|swift|sql|tex)\?\s*$",
+    re.IGNORECASE,
+)
 #: A file-edit box: its preview is the file's content, not a command.
 _FILE_QUESTION = re.compile(
     r"^\s*Do you want to (?:make this edit to|create|overwrite) \S", re.IGNORECASE
@@ -907,25 +999,30 @@ def approval_danger(lines: list[str], block: list[str]) -> str:
     mention anything. Every other box - a shell command, a directory, an
     unknown kind - is judged on all its rows from the box's top rule, wherever
     that rule is on the screen. Without a visible top rule, or with Claude's
-    "more lines" hint, the command may continue out of view: it is
-    ``command-cut-off`` even if the visible part is harmless.
+    "more lines" hint, part of the box is out of view: a command may continue
+    there (``command-cut-off``), however harmless the visible part is. A file box
+    then shows only the file's name, not its folder: unless the name is that of
+    an ordinary source or document file it is ``path-cut-off``.
     """
     end = len(lines)
     while end and not lines[end - 1].strip():
         end -= 1
-    question = next(row for row in range(end - 1, -1, -1) if _APPROVAL_QUESTION.match(lines[row]))
-    top = next((row for row in range(question - 1, -1, -1) if _RULE_ROW.match(lines[row])), None)
+    # Folded as in the frame check, which accepted this very row.
+    question, asked = next(
+        (row, text)
+        for row in range(end - 1, -1, -1)
+        if _APPROVAL_QUESTION.match(text := normalise_typography(lines[row]))
+    )
+    top = _top_rule(lines, question)
     if top is None or any(_SCROLL_HINT.match(line) for line in block):
-        # The box top is out of view: a file box still has its question, a
-        # command may continue above the screen.
-        if _FILE_QUESTION.match(lines[question]):
-            return path_danger([lines[question]])
+        if _FILE_QUESTION.match(asked):
+            return path_danger([asked]) or ("" if _ORDINARY_FILE.search(asked) else PATH_CUT_OFF)
         return command_danger(block, cut_off=True)
-    if _FILE_QUESTION.match(lines[question]):
+    if _FILE_QUESTION.match(asked):
         preview = next(
             (row for row in range(top + 1, question) if _DASHED_ROW.match(lines[row])), question
         )
-        return path_danger([*lines[top:preview], lines[question]])
+        return path_danger([*lines[top:preview], asked])
     return command_danger(lines[top:end])
 
 
