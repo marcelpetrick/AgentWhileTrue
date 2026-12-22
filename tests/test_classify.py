@@ -270,7 +270,10 @@ def _ancestry(monkeypatch, chain: dict[int, tuple[str, int]]) -> None:
 @pytest.mark.parametrize(
     ("chain", "expected"),
     [
-        ({999: ("zsh", 998), 998: ("tmux: server", 1)}, None),
+        (
+            {999: ("zsh", 998), 998: ("tmux: server", 1)},
+            "nested-terminal-ancestor=tmux: server",
+        ),
         ({999: ("zsh", 998), 998: ("tmux", 1)}, "nested-terminal-ancestor=tmux"),
         ({999: ("zsh", 998), 998: ("sshd", 1)}, "remote-ancestor=sshd"),
         ({999: ("zsh", 998), 998: ("konsole", 997), 997: ("tmux", 1)}, None),

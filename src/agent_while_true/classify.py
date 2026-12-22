@@ -85,7 +85,9 @@ _SHELLS = frozenset({"zsh", "bash", "sh", "fish", "dash", "ksh", "tcsh", "csh"})
 _EDITORS = frozenset({"vim", "nvim", "vi", "emacs", "nano", "helix", "hx", "kak", "micro"})
 _NESTED_TERMINALS = {
     "tmux": ProcessClass.TMUX,
-    "tmux:server": ProcessClass.TMUX,
+    # tmux renames its processes, with a space after the colon.
+    "tmux: server": ProcessClass.TMUX,
+    "tmux: client": ProcessClass.TMUX,
     "screen": ProcessClass.SCREEN,
     "screen.real": ProcessClass.SCREEN,
 }
@@ -207,9 +209,15 @@ def _ancestor_blocker(info: ProcessInfo) -> str | None:
     pid = info.ppid
     for _ in range(MAX_ANCESTOR_DEPTH):
         try:
-            if pid <= 1 or not proc.exists(pid):
+            if pid == 0:
+                # The real parent is outside this PID namespace, out of sight.
+                return "ancestor-unreadable"
+            if pid == 1 or not proc.exists(pid):
                 return None
             comm = proc.read_comm(pid)
+            if not comm:
+                # A failed read; the name it hides could be a multiplexer's.
+                return "ancestor-unreadable"
             if comm in _NESTED_TERMINALS:
                 return f"nested-terminal-ancestor={comm}"
             if comm in _REMOTE:
@@ -238,6 +246,9 @@ def classify(info: ProcessInfo) -> Classification:
         return Classification(klass, Confidence.HIGH, (reason,), blocker=reason)
 
     blocker = _ancestor_blocker(info)
+    if blocker is None and not info.environ_readable:
+        # The SSH, multiplexer and container markers were not seen to be absent.
+        blocker = "environ-unreadable"
     child_comms = _child_comms(info.pid)
 
     claude = _claude_signals(info)

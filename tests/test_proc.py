@@ -48,19 +48,19 @@ def test_environ_keys_never_expose_values(tmp_path, monkeypatch) -> None:
     assert not any("secret" in key for key in keys)
 
 
-def test_still_the_same_rejects_a_changed_start_time() -> None:
+def test_a_reread_identity_is_equal_until_the_start_time_changes() -> None:
     me = proc.identify(os.getpid())
-    assert proc.still_the_same(me)
+    assert proc.identify(os.getpid()) == me
     recycled = proc.ProcessIdentity(
         pid=me.pid, start_time=me.start_time + 1, tty=me.tty, exe=me.exe
     )
-    assert not proc.still_the_same(recycled)
+    assert proc.identify(os.getpid()) != recycled
 
 
-def test_still_the_same_is_false_for_a_vanished_pid() -> None:
+def test_a_vanished_pid_has_no_identity() -> None:
     # PID 0 never appears in /proc.
-    gone = proc.ProcessIdentity(pid=0, start_time=1, tty="", exe="")
-    assert not proc.still_the_same(gone)
+    with pytest.raises(proc.ProcessGoneError):
+        proc.identify(0)
 
 
 def test_identity_key_is_log_safe() -> None:

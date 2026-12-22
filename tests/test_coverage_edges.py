@@ -121,13 +121,13 @@ def test_proc_readers_fail_closed_on_permissions_and_malformed_stat(
 def test_proc_tty_ppid_children_and_accessors(tmp_path: Path, monkeypatch) -> None:
     pid = tmp_path / "7"
     (pid / "fd").mkdir(parents=True)
-    (pid / "status").write_text("Name:\tx\n")
+    (pid / "status").write_text("Name:\tx\nPPid:\t3\n")
     monkeypatch.setattr(proc, "PROC", tmp_path)
     monkeypatch.setattr(
         proc, "_read_link", lambda path: "/dev/tty2" if path.name == "1" else "pipe:[1]"
     )
     assert proc.read_tty(7) == "tty2"
-    assert proc.read_ppid(7) == 0
+    assert proc.read_ppid(7) == 3
     assert proc.children(7) == ()
     info = _info()
     assert (info.pid, info.exe, info.tty) == (44, "/usr/bin/tool", "pts/2")

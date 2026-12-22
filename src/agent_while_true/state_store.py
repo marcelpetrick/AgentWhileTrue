@@ -92,7 +92,7 @@ class StateStore:
     # -- persistence -------------------------------------------------------
 
     def load(self, *, now: datetime | None = None) -> StateStore:
-        """Read compatible records; corrupted retry evidence disables timed trials."""
+        """Read compatible records; corrupted evidence disables persisted actions."""
         moment = now or datetime.now(UTC)
         try:
             document = json.loads(self.path.read_text(encoding="utf-8"))
@@ -122,6 +122,7 @@ class StateStore:
             self.retry_state_valid = False
             return self
         records: dict[str, ActionRecord] = {}
+        expired: dict[str, ActionRecord] = {}
         actions_valid = True
         for raw in raw_actions:
             try:
@@ -146,9 +147,10 @@ class StateStore:
             ):
                 actions_valid = False
                 continue
-            if not _expired(record, moment):
+            if _expired(record, moment):
+                expired[record.key] = record
+            else:
                 records[record.key] = record
-        self.records = records
         raw_episodes = document.get("episodes", [])
         episodes: dict[str, RetryEpisode] = {}
         saved_validity = document.get("retry_state_valid", True)
@@ -167,6 +169,12 @@ class StateStore:
                 if not _episode_expired(episode, moment):
                     episodes[episode.key] = episode
         self.episodes = episodes if valid else {}
+        for episode in self.episodes.values():
+            # An unsettled attempt can only be verified through its record, so
+            # that record lives as long as the episode waiting for it.
+            if episode.pending_key in expired:
+                records.setdefault(episode.pending_key, expired[episode.pending_key])
+        self.records = records
         self.retry_state_valid = valid
         return self
 
@@ -245,10 +253,6 @@ class StateStore:
             if record.state in {ActionState.PLANNED, ActionState.SENT, ActionState.VERIFIED}
         )
 
-    def forget(self, key: str) -> None:
-        if self.records.pop(key, None) is not None:
-            self.save()
-
     # -- persistent retry episodes ---------------------------------------
 
     def ensure_episode(
@@ -318,15 +322,6 @@ class StateStore:
             key=lambda item: _timestamp(item.reset_at),
             default=None,
         )
-
-    def reserve_episode_attempt(self, key: str, action_key: str) -> RetryEpisode:
-        episode = self.episodes[key]
-        if not isinstance(action_key, str) or not action_key:
-            raise ValueError("invalid pending action key")
-        episode.attempts += 1
-        episode.pending_key = action_key
-        self.save()
-        return episode
 
     def plan_episode_attempt(
         self,

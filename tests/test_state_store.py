@@ -111,13 +111,6 @@ def test_malformed_records_are_skipped_not_fatal(tmp_path: Path) -> None:
     assert _store(tmp_path).records == {}
 
 
-def test_forget_removes_a_record(tmp_path: Path) -> None:
-    store = _store(tmp_path)
-    store.plan(KEY, provider="claude", session="/Sessions/1", process="15102:987")
-    store.forget(KEY)
-    assert _store(tmp_path).records == {}
-
-
 def _episode(store: StateStore, key: str = "episode-one") -> RetryEpisode:
     return store.ensure_episode(
         key,
@@ -130,13 +123,25 @@ def _episode(store: StateStore, key: str = "episode-one") -> RetryEpisode:
     )
 
 
+def _plan(store: StateStore, episode: RetryEpisode, action_key: str) -> RetryEpisode:
+    planned, _ = store.plan_episode_attempt(
+        episode.key,
+        action_key,
+        provider=episode.provider,
+        session=episode.session,
+        process=episode.process,
+    )
+    return planned
+
+
 def test_retry_attempts_survive_restart_and_screen_action_key_changes(tmp_path: Path) -> None:
     store = _store(tmp_path)
     episode = _episode(store)
     assert episode.attempts == 0
-    store.reserve_episode_attempt(episode.key, "screen-fingerprint-one")
+    _plan(store, episode, "screen-fingerprint-one")
     reloaded = _store(tmp_path)
-    reloaded.reserve_episode_attempt(episode.key, "screen-fingerprint-two")
+    reloaded.update_episode(episode.key, pending_key="")
+    _plan(reloaded, episode, "screen-fingerprint-two")
     restarted = _store(tmp_path).get_episode(episode.key)
     assert restarted is not None
     assert restarted.attempts == 2
@@ -146,7 +151,7 @@ def test_retry_attempts_survive_restart_and_screen_action_key_changes(tmp_path: 
 def test_reservation_is_persisted_before_a_send_can_happen(tmp_path: Path) -> None:
     store = _store(tmp_path)
     episode = _episode(store)
-    reserved = store.reserve_episode_attempt(episode.key, "planned-action")
+    reserved = _plan(store, episode, "planned-action")
     assert reserved.attempts == 1
     assert reserved.pending_key == "planned-action"
     after_crash = _store(tmp_path).get_episode(episode.key)
@@ -485,10 +490,9 @@ def test_action_records_with_unusable_timestamps_are_dropped(tmp_path: Path) -> 
     assert set(store.records) == {"naive"}
 
 
-def test_marking_or_forgetting_an_unknown_key_changes_nothing(tmp_path: Path) -> None:
+def test_marking_an_unknown_key_changes_nothing(tmp_path: Path) -> None:
     store = _store(tmp_path)
     assert store.mark("nope", ActionState.SENT) is None
-    store.forget("nope")
     assert not store.path.exists()
 
 
@@ -507,8 +511,6 @@ def test_a_failed_write_leaves_no_temporary_file(tmp_path: Path, monkeypatch) ->
 def test_reservations_refuse_invalid_keys_and_settled_episodes(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _episode(store)
-    with pytest.raises(ValueError, match="invalid pending action key"):
-        store.reserve_episode_attempt("episode-one", "")
     with pytest.raises(ValueError, match="invalid episode attempt reservation"):
         store.plan_episode_attempt("episode-one", "", provider="codex", session="s", process="p")
     store.update_episode("episode-one", exhausted=True)

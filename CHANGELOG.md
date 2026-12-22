@@ -13,6 +13,24 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.30] - 2026-12-22
+
+### Fixed
+
+- Unreadable evidence now blocks instead of passing as absent: a session whose
+  environment (`environ-unreadable`) or process ancestry
+  (`ancestor-unreadable`) cannot be read is not automated, and tmux is
+  recognised by its real process names, `tmux: server` and `tmux: client`.
+- Every persisted action, not only timed retries, is refused with
+  `retry-state-unreadable` while the saved action history cannot be read, so a
+  restart on damaged history never repeats a keypress.
+- A session keeps its identity when its agent binary is replaced on disk by an
+  update; the kernel's ` (deleted)` mark used to read as another process.
+- The record of an unsettled retry attempt outlives the 24-hour expiry, so the
+  attempt can still be verified after a long pause.
+- The instance lock stays usable when its diagnostic PID cannot be written.
+- Removed the unused `still_the_same`, `reserve_episode_attempt` and `forget`.
+
 ## [0.83.29] - 2026-12-22
 
 ### Changed

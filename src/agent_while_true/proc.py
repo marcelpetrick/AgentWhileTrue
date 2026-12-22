@@ -31,7 +31,8 @@ class ProcessIdentity:
     """A handle for a process that survives PID reuse.
 
     Two identities are equal only when the PID *and* the kernel start time
-    match, which is what makes ``==`` a safe revalidation check.
+    match, along with the TTY and the executable, which is what makes ``==`` a
+    safe revalidation check.
     """
 
     pid: int
@@ -54,6 +55,9 @@ class ProcessInfo:
     cmdline: tuple[str, ...]
     cwd: str
     environ_keys: frozenset[str]
+    #: False when the kernel refused the environment, so that the absence of a
+    #: marker in ``environ_keys`` says nothing.
+    environ_readable: bool = True
 
     @property
     def pid(self) -> int:
@@ -150,10 +154,15 @@ def read_comm(pid: int) -> str:
 
 
 def read_ppid(pid: int) -> int:
+    """Return the parent of ``pid``; 0 means a parent outside this PID namespace.
+
+    :raises ProcessGoneError: if no parent could be read. Returning 0 for that
+        would pass off an unknown ancestry as a complete one.
+    """
     for line in _read_text(PROC / str(pid) / "status").splitlines():
         if line.startswith("PPid:"):
             return int(line.split()[1])
-    return 0
+    raise ProcessGoneError(f"no parent in /proc/{pid}/status")
 
 
 def read_cmdline(pid: int) -> tuple[str, ...]:
@@ -166,17 +175,29 @@ def read_cwd(pid: int) -> str:
 
 
 def read_exe(pid: int) -> str:
-    return _read_link(PROC / str(pid) / "exe")
+    """Return the executable, without the kernel's mark for an unlinked file.
+
+    Updating an agent on disk unlinks the binary its running process was
+    started from; that process is still the same one.
+    """
+    return _read_link(PROC / str(pid) / "exe").removesuffix(" (deleted)")
 
 
-def read_environ_keys(pid: int) -> frozenset[str]:
+def read_environ_keys(pid: int) -> frozenset[str] | None:
     """Return only the *names* of a process's environment variables.
 
     The values routinely hold tokens and credentials, so they are never read:
     the classifier only needs to know whether markers such as ``SSH_TTY`` or
-    ``TMUX`` are present (vision DANGER 15).
+    ``TMUX`` are present (vision DANGER 15). ``None`` means the environment
+    could not be read, which is not the same as one without markers.
     """
-    raw = _read_text(PROC / str(pid) / "environ")
+    path = PROC / str(pid) / "environ"
+    try:
+        raw = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError as exc:
+        raise ProcessGoneError(str(path)) from exc
+    except OSError:
+        return None
     return frozenset(entry.split("=", 1)[0] for entry in raw.split("\0") if "=" in entry)
 
 
@@ -210,13 +231,15 @@ def identify(pid: int) -> ProcessIdentity:
 def inspect(pid: int) -> ProcessInfo:
     """Collect the full process picture used by classification and policy."""
     identity = identify(pid)
+    environ_keys = read_environ_keys(pid)
     return ProcessInfo(
         identity=identity,
         ppid=read_ppid(pid),
         comm=read_comm(pid),
         cmdline=read_cmdline(pid),
         cwd=read_cwd(pid),
-        environ_keys=read_environ_keys(pid),
+        environ_keys=environ_keys or frozenset(),
+        environ_readable=environ_keys is not None,
     )
 
 
@@ -236,15 +259,3 @@ def children(pid: int) -> tuple[int, ...]:
             continue
         found.extend(int(part) for part in raw.split() if part.isdigit())
     return tuple(dict.fromkeys(found))
-
-
-def still_the_same(identity: ProcessIdentity) -> bool:
-    """Re-read ``/proc`` and report whether ``identity`` still describes reality.
-
-    This is the check performed immediately before any input is injected
-    (vision DANGER 2 and DANGER 18).
-    """
-    try:
-        return identify(identity.pid) == identity
-    except ProcessGoneError:
-        return False

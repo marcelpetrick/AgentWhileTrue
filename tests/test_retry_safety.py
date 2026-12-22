@@ -78,8 +78,8 @@ def test_restart_treats_planned_attempt_as_unsettled_and_never_resends(tmp_path)
     episode = kit.supervisor.store.get_episode(session.retry_episode_key)
     assert episode is not None
     action_key = f"{episode.key}-1"
-    kit.supervisor.store.reserve_episode_attempt(episode.key, action_key)
-    kit.supervisor.store.plan(
+    kit.supervisor.store.plan_episode_attempt(
+        episode.key,
         action_key,
         provider="codex",
         session=session.ref.key(),

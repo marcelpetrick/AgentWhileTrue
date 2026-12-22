@@ -13,6 +13,7 @@ The lock is held only by the modes that can send input. Observe mode does not
 take it, so a read-only watcher can run alongside an automatic one.
 """
 
+import contextlib
 import fcntl
 import os
 from dataclasses import dataclass
@@ -42,7 +43,7 @@ class SingleInstanceLock:
 
         The PID is written for diagnostics only. It is never read back to decide
         anything, because a PID file is exactly the stale-state problem
-        ``flock`` exists to avoid.
+        ``flock`` exists to avoid. Failing to write it therefore costs nothing.
         """
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
@@ -51,9 +52,10 @@ class SingleInstanceLock:
         except OSError as exc:
             os.close(fd)
             raise LockHeldError(f"another agent-while-true holds {self.path}") from exc
-        os.ftruncate(fd, 0)
-        os.write(fd, f"{os.getpid()}\n".encode())
         self._fd = fd
+        with contextlib.suppress(OSError):  # a full runtime directory, for example
+            os.ftruncate(fd, 0)
+            os.write(fd, f"{os.getpid()}\n".encode())
 
     def release(self) -> None:
         if self._fd is None:

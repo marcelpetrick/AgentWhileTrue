@@ -74,6 +74,7 @@ class ResumeRequest:
     #: Set only for a supervisor-bound persistent timed-retry episode on an
     #: exact Codex or Claude limit composer.
     timed_retry: bool = False
+    #: The persisted action records and retry episodes could be read back.
     retry_state_valid: bool = True
     #: The timed retry has a persisted episode anchored at its printed reset.
     #: False when the reset text could not be anchored (an unreadable hint),
@@ -230,8 +231,6 @@ def _check_capacity(request: ResumeRequest) -> str | None:
         return "unsupported-capacity-prompt"
     if request.config.mode is not Mode.AUTO:
         return "capacity-requires-full-auto"
-    if not request.retry_state_valid:
-        return "retry-state-unreadable"
     if request.quota.is_stale(request.now):
         return "quota-stale"
     if request.quota.availability is not Availability.AVAILABLE:
@@ -346,6 +345,13 @@ def timed_retry_allowed(config: Config, recognition: Recognition) -> bool:
     )
 
 
+def _check_action_history(request: ResumeRequest) -> str | None:
+    """Without readable records, nothing says this action was not already sent."""
+    if not request.retry_state_valid:
+        return "retry-state-unreadable"
+    return None
+
+
 def _check_not_already_actioned(request: ResumeRequest) -> str | None:
     if idempotency_key(request) in request.actioned_fingerprints:
         return "already-actioned"
@@ -355,8 +361,6 @@ def _check_not_already_actioned(request: ResumeRequest) -> str | None:
 def _check_attempts(request: ResumeRequest) -> str | None:
     if request.timed_retry and not timed_retry_allowed(request.config, request.recognition):
         return "invalid-timed-retry-prompt"
-    if request.timed_retry and not request.retry_state_valid:
-        return "retry-state-unreadable"
     if request.timed_retry and not request.reset_anchored:
         return "reset-not-anchored"
     budget = (
@@ -417,6 +421,7 @@ _CONDITIONS: tuple[Callable[[ResumeRequest], str | None], ...] = (
     _check_action_exists,
     _check_action_policy,
     _check_codex_limit_prompt,
+    _check_action_history,
     _check_not_already_actioned,
     _check_attempts,
     _check_no_other_limit,
