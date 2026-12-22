@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.29] - 2026-12-22
+
+### Changed
+
+- The F10 evidence list records that the only footer refusal since 0.83.23 was a
+  half-drawn frame, and the plan records the 2026-12-22 maintenance pass: every
+  Python pin and GitHub Action is current.
+
 ## [0.83.28] - 2026-12-22
 
 ### Fixed

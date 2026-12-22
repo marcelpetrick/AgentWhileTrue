@@ -41,6 +41,11 @@ accepted before a real occurrence has been observed and transcribed. Tasks:
   decide from the real screen whether the 40-row bound or the dashed-separator
   rule is the gap.
 
+Not evidence: the one `footer` refusal logged by 0.83.27 (2026-12-22 10:35:00,
+`footer=?+?+to+?,?,esc+to+interrupt`) named the working status row, not a
+permission hint. It was a half-drawn frame: the next scan half a second later
+read the exact menu and answered it. The suspected rewording is still unseen.
+
 **When it happens next**, collect, without persisting raw screens:
 
 1. The log line: `grep -a "unsupported-permission-layout"

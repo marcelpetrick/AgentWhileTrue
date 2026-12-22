@@ -25,6 +25,12 @@ evidence and remaining evidence-dependent work are in [OPEN_ISSUES.md](OPEN_ISSU
   `CODEX_0_179_LIMIT_USAGE_NOTICE`, simulation `codex-usage-notice`,
   0.83.28). The wording comes from the rust-v0.179.0 source and snapshots;
   confirm it from a live screen at the next opportunity.
+- [x] Routine maintenance: every Python pin and GitHub Action is already the
+  latest stable release, no Dependabot alert is open, line and branch
+  coverage are 100 %. The container base image was left unchecked and local
+  mutation testing was left out, both at the maintainer's request.
+- [x] The one F10 `footer` refusal since 0.83.23 was a half-drawn frame, not
+  the suspected rewording; F10 stays open.
 
 ### Work plan — 2026-12-21
 
