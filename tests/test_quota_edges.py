@@ -344,7 +344,8 @@ def test_only_a_known_account_and_named_limit_share_quota(
 ) -> None:
     rollout = _account_rollout(tmp_path, account=account)
     monkeypatch.setattr(quota, "find_codex_rollout", lambda pid: rollout)
-    monkeypatch.setattr(quota, "read_start_time", lambda pid: pid)
+    # Far ahead of the login files, which must be older than their process.
+    monkeypatch.setattr(quota, "read_start_time", lambda pid: 10**12 + pid)
     source = CodexRolloutSource()
     rollout.write_bytes(_line(_event("2026-09-05T20:50:00Z", limit_id=limit_id)))
     assert source.snapshot(pid=1).observed_at == NOW

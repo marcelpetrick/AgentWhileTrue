@@ -13,6 +13,25 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.40] - 2026-12-23
+
+### Fixed
+
+- A spent Codex limit is no longer called available because its reset time
+  passed. It stays unknown until the provider reports that limit again; the
+  bounded timed retry still works.
+- Codex quota is no longer shared by a session whose login file changed after
+  the session started, also when the watcher was started later.
+- A configuration file that exists but cannot be used (dangling link,
+  directory, no permission, not UTF-8) is reported as an error. Before, some of
+  these silently meant the defaults and dropped every opt-out in the file.
+- `RESET_GRACE` accepts 0s to 24h and `VISIBLE_LINES` 1 to 1000. Values outside
+  could crash the watcher or make it read old screen text.
+- Relative `XDG_STATE_HOME`, `XDG_CONFIG_HOME` and `XDG_RUNTIME_DIR` values are
+  ignored, so every watcher finds the same lock and state.
+- An unknown home directory in a path setting is a configuration error instead
+  of a traceback.
+
 ## [0.83.39] - 2026-12-23
 
 ### Fixed

@@ -443,6 +443,25 @@ def _codex_auth_file(rollout: Path) -> Path | None:
     return home / "auth.json" if home is not None else None
 
 
+def _login_predates(auth_file: Path, start_time: int) -> bool:
+    """Whether the login file was last changed before a process started.
+
+    ``start_time`` is the kernel's counter, in ticks since boot. The change time
+    counts as well as the modification time, which a restored file keeps, and
+    so does the link itself where the file is one.
+    """
+    age = time.clock_gettime(time.CLOCK_BOOTTIME) - start_time / os.sysconf("SC_CLK_TCK")
+    try:
+        changed = max(
+            moment
+            for status in (auth_file.stat(), auth_file.lstat())
+            for moment in (status.st_mtime, status.st_ctime)
+        )
+    except OSError:
+        return False
+    return changed <= time.time() - age
+
+
 def _newer_snapshot(first: QuotaSnapshot, second: QuotaSnapshot) -> QuotaSnapshot:
     """Choose the newest provider observation; missing time never wins."""
     first_at = first.observed_at
@@ -454,17 +473,25 @@ def _newer_snapshot(first: QuotaSnapshot, second: QuotaSnapshot) -> QuotaSnapsho
     return first if first_at >= second_at else second
 
 
-def _still_blocks(snapshot: QuotaSnapshot, now: datetime) -> bool:
-    """Whether another limit's last report still rules out calling usage available.
+def _without_expired(snapshot: QuotaSnapshot, now: datetime) -> QuotaSnapshot:
+    """What another limit's last report still says once its reset has passed.
 
-    A spent limit counts until its own reset. Without a full window the report
-    does not say which one was reached, so all of them have to pass; a missing
-    reset never passes.
+    A spent limit counts until its own reset. After that it is unknown, not
+    available: only a newer report of the same limit confirms the renewal.
+    Without a full window the report does not say which one was reached, so all
+    of them have to pass; a missing reset never passes.
     """
     if snapshot.availability is not Availability.EXHAUSTED:
-        return snapshot.availability is Availability.UNKNOWN
+        return snapshot
     spent = [window for window in snapshot.windows if window.exhausted] or snapshot.windows
-    return any(window.resets_at is None or window.resets_at > now for window in spent)
+    if any(window.resets_at is None or window.resets_at > now for window in spent):
+        return snapshot
+    return replace(
+        snapshot,
+        availability=Availability.UNKNOWN,
+        windows=tuple(window for window in snapshot.windows if window not in spent),
+        note="reset-not-confirmed",
+    )
 
 
 def _with_other_limits(
@@ -474,7 +501,8 @@ def _with_other_limits(
 
     The blocking windows come first, so the display shows what is spent.
     """
-    blocking = [other for other in others if _still_blocks(other, now)]
+    current = [_without_expired(other, now) for other in others]
+    blocking = [other for other in current if other.availability is not Availability.AVAILABLE]
     if not blocking:
         return newest
     found = {newest.availability, *(other.availability for other in blocking)}
@@ -499,7 +527,8 @@ class CodexRolloutSource(QuotaSource):
         default_factory=dict, init=False, repr=False
     )
     #: Per PID: its start time and the account first seen for that process, or
-    #: None once the login changed. An entry is replaced when the PID is reused.
+    #: None if the login changed after the process started. An entry is replaced
+    #: when the PID is reused.
     _accounts: dict[int, tuple[int, str | None]] = field(
         default_factory=dict, init=False, repr=False
     )
@@ -509,11 +538,13 @@ class CodexRolloutSource(QuotaSource):
 
         ``auth.json`` names the current login, not the one behind an event
         already written. After a switch the two cannot be told apart, so the
-        process stops sharing for good, even if the first login returns.
+        process stops sharing for good, even if the first login returns. A file
+        changed between the start of the process and the first look may be such
+        a switch or only a token refresh; the process does not share either way.
         """
         auth_file = _codex_auth_file(rollout)
         account = codex_account_key(auth_file=auth_file) if auth_file is not None else None
-        if account is None:
+        if auth_file is None or account is None:
             return None
         try:
             start_time = read_start_time(pid)
@@ -521,7 +552,7 @@ class CodexRolloutSource(QuotaSource):
             return None
         pinned = self._accounts.get(pid)
         if pinned is None or pinned[0] != start_time:
-            pinned = (start_time, account)
+            pinned = (start_time, account if _login_predates(auth_file, start_time) else None)
         elif pinned[1] != account:
             pinned = (start_time, None)
         self._accounts[pid] = pinned

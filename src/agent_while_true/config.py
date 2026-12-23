@@ -14,6 +14,7 @@ type into terminals.
 import math
 import os
 import re
+import stat
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from pathlib import Path
@@ -65,10 +66,17 @@ def parse_bool(text: str, *, field_name: str = "flag") -> bool:
     raise ConfigError(f"{field_name}: cannot parse boolean {text!r}")
 
 
+def _xdg_base(env_var: str) -> Path | None:
+    """The directory an XDG variable names; the specification ignores a relative one.
+
+    It would also depend on the start directory, see :func:`_coerce_path`.
+    """
+    base = Path(os.environ.get(env_var, ""))
+    return base if base.is_absolute() else None
+
+
 def xdg_dir(env_var: str, default_relative: str) -> Path:
-    value = os.environ.get(env_var)
-    base = Path(value) if value else Path.home() / default_relative
-    return base / APP_NAME
+    return (_xdg_base(env_var) or Path.home() / default_relative) / APP_NAME
 
 
 def default_state_dir() -> Path:
@@ -80,10 +88,10 @@ def default_config_path() -> Path:
 
 
 def default_runtime_dir() -> Path:
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    runtime = _xdg_base("XDG_RUNTIME_DIR")
     # Falling back to the state directory keeps the lock working on systems
     # without a runtime dir; it is still under the user's own home.
-    return Path(runtime) / APP_NAME if runtime else default_state_dir()
+    return runtime / APP_NAME if runtime else default_state_dir()
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +192,17 @@ class Config:
             or not 1 <= self.service_status_interval <= 86400
         ):
             raise ConfigError("SERVICE_STATUS_INTERVAL needs a period between 1s and 24h")
+        # It is added to a reset time, which overflows for an absurd period.
+        if (
+            type(self.reset_grace) not in {int, float}
+            or not math.isfinite(self.reset_grace)
+            or not 0 <= self.reset_grace <= 86400
+        ):
+            raise ConfigError("RESET_GRACE needs a period between 0s and 24h")
+        # The count slices the end of the screen: zero would keep all of it and a
+        # negative one everything but the top, so old prompts would be read too.
+        if type(self.visible_lines) is not int or not 1 <= self.visible_lines <= 1000:
+            raise ConfigError("VISIBLE_LINES needs a whole number between 1 and 1000")
 
     @property
     def starts_auto_yes(self) -> bool:
@@ -250,7 +269,10 @@ def _coerce_path(raw: str, key: str) -> Path:
     if not expanded:
         needed = "a path" if key == "LOG_FILE" else "an absolute path"
         raise ConfigError(f"{key}: needs {needed}, got {raw!r}")
-    path = Path(expanded).expanduser()
+    try:
+        path = Path(expanded).expanduser()
+    except RuntimeError as exc:
+        raise ConfigError(f"{key}: cannot find the home directory in {raw!r}") from exc
     if key != "LOG_FILE" and not path.is_absolute():
         raise ConfigError(f"{key}: needs an absolute path, got {raw!r}")
     return path
@@ -318,11 +340,10 @@ def _apply(config: Config, values: dict[str, str], source: str) -> Config:
 
 
 def from_environ(environ: dict[str, str] | None = None) -> dict[str, str]:
-    """Collect ``AGENT_WHILE_TRUE_*`` variables, plus the bare names from the vision.
+    """Collect the ``AGENT_WHILE_TRUE_*`` variables that name a known setting.
 
-    The vision's example config uses bare names such as ``RESET_GRACE``; those
-    are honoured too, but only for keys this tool actually owns, so an unrelated
-    ``MODE`` in the environment cannot reconfigure the supervisor.
+    Bare names such as ``RESET_GRACE`` work only in the configuration file, so an
+    unrelated ``MODE`` in the environment cannot reconfigure the supervisor.
     """
     env = os.environ if environ is None else environ
     collected: dict[str, str] = {}
@@ -332,6 +353,31 @@ def from_environ(environ: dict[str, str] | None = None) -> dict[str, str]:
             if bare in _KEYS:
                 collected[bare] = value
     return collected
+
+
+def _read_config_file(path: Path) -> str | None:
+    """Return the file's text, or None only when there is no such file.
+
+    One that is there but unusable is an error: the defaults instead would drop
+    every opt-out it holds.
+    """
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        for parent in path.parents:
+            if parent.is_symlink() and not parent.exists():
+                raise ConfigError(f"{path}: {parent} is a dangling link") from None
+        return None
+    except OSError as exc:
+        raise ConfigError(f"{path}: {exc.strerror}") from exc
+    try:
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise ConfigError(f"{path}: not a regular file")
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ConfigError(f"{path}: {exc.strerror}") from exc
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"{path}: not UTF-8 text") from exc
 
 
 def load(
@@ -347,8 +393,9 @@ def load(
     """
     config = Config()
     path = config_path or default_config_path()
-    if path.is_file():
-        config = _apply(config, parse_config_text(path.read_text(encoding="utf-8")), str(path))
+    text = _read_config_file(path)
+    if text is not None:
+        config = _apply(config, parse_config_text(text), str(path))
     config = _apply(config, from_environ(environ), "environment")
     if overrides:
         config = _apply(config, {k.upper(): v for k, v in overrides.items()}, "command line")

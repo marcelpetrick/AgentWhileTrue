@@ -16,6 +16,8 @@ from agent_while_true.quota import Availability, CodexRolloutSource
 NOW = datetime(2026, 9, 5, 21, 0, tzinfo=UTC)
 LATER = int((NOW + timedelta(hours=1)).timestamp())
 PAST = int((NOW - timedelta(minutes=1)).timestamp())
+#: A kernel start-time counter far ahead of every login file written here.
+AFTER_LOGIN = 10**12
 
 
 @pytest.fixture(autouse=True)
@@ -28,7 +30,7 @@ def clock(monkeypatch) -> list[datetime]:
             return moment[0]
 
     monkeypatch.setattr(quota, "datetime", Clock)
-    monkeypatch.setattr(quota, "read_start_time", lambda pid: pid * 10)
+    monkeypatch.setattr(quota, "read_start_time", lambda pid: AFTER_LOGIN + pid)
     monkeypatch.setattr(quota, "_TAIL_CACHE", {})
     return moment
 
@@ -74,33 +76,23 @@ def test_a_healthy_event_for_another_limit_does_not_hide_a_spent_one(tmp_path, m
     assert snapshot.observed_at == datetime(2026, 9, 5, 20, 50, 1, tzinfo=UTC)
 
 
-@pytest.mark.parametrize(
-    "lines",
-    [
-        # Its own reset passed.
-        (_event("20:50:00", 100, reset=PAST), _event("20:50:01", 0, limit="other")),
-        # A newer event for the same limit says it is healthy again.
-        (
-            _event("20:50:00", 100),
-            _event("20:50:01", 3),
-            _event("20:50:02", 0, limit="other"),
-        ),
-    ],
-)
-def test_a_spent_limit_counts_only_until_its_reset_or_a_newer_event(
-    tmp_path, monkeypatch, lines
-) -> None:
+def test_a_spent_limit_counts_only_until_a_newer_event_of_its_own(tmp_path, monkeypatch) -> None:
+    lines = (
+        _event("20:50:00", 100),
+        _event("20:50:01", 3),
+        _event("20:50:02", 0, limit="other"),
+    )
     snapshot = _source(monkeypatch, _rollout(tmp_path, "a", *lines)).snapshot(pid=1)
     assert snapshot.availability is Availability.AVAILABLE
     assert [window.used_percent for window in snapshot.windows] == [0.0]
 
 
-def test_the_cached_tail_still_lets_a_spent_limit_expire(tmp_path, monkeypatch, clock) -> None:
+def test_the_cached_tail_still_notices_a_passed_reset(tmp_path, monkeypatch, clock) -> None:
     lines = (_event("20:50:00", 100), _event("20:50:01", 0, limit="other"))
     source = _source(monkeypatch, _rollout(tmp_path, "a", *lines))
     assert source.snapshot(pid=1).availability is Availability.EXHAUSTED
     clock[0] = datetime.fromtimestamp(LATER, tz=UTC)
-    assert source.snapshot(pid=1).availability is Availability.AVAILABLE
+    assert source.snapshot(pid=1).availability is Availability.UNKNOWN
 
 
 def test_the_newest_event_is_never_cleared_by_its_own_reset(tmp_path, monkeypatch) -> None:
@@ -117,7 +109,7 @@ def test_a_spent_limit_without_a_known_reset_keeps_counting(tmp_path, monkeypatc
 
 @pytest.mark.parametrize(
     ("reset", "expected"),
-    [(LATER, Availability.EXHAUSTED), (PAST, Availability.AVAILABLE)],
+    [(LATER, Availability.EXHAUSTED), (PAST, Availability.UNKNOWN)],
 )
 def test_a_reached_limit_without_a_full_window_waits_for_its_windows(
     tmp_path, monkeypatch, reset, expected
@@ -126,7 +118,8 @@ def test_a_reached_limit_without_a_full_window_waits_for_its_windows(
     lines = (reached, _event("20:50:01", 0, limit="other"))
     snapshot = _source(monkeypatch, _rollout(tmp_path, "a", *lines)).snapshot(pid=1)
     assert snapshot.availability is expected
-    assert snapshot.note == ("usage_limit" if expected is Availability.EXHAUSTED else "")
+    exhausted = expected is Availability.EXHAUSTED
+    assert snapshot.note == ("usage_limit" if exhausted else "reset-not-confirmed")
 
 
 def test_an_unreadable_window_of_another_limit_is_not_available(tmp_path, monkeypatch) -> None:
@@ -183,7 +176,7 @@ def test_a_new_process_under_a_reused_pid_is_pinned_afresh(tmp_path, monkeypatch
     source.snapshot(pid=1)
     _login(home, "account-b")
     first.write_text(_event("20:58:00", 2))
-    monkeypatch.setattr(quota, "read_start_time", lambda pid: 999)
+    monkeypatch.setattr(quota, "read_start_time", lambda pid: AFTER_LOGIN + 999)
     source.snapshot(pid=1)
     assert source.snapshot(pid=2).observed_at == datetime(2026, 9, 5, 20, 58, tzinfo=UTC)
 
