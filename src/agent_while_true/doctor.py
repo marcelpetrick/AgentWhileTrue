@@ -312,7 +312,10 @@ def run(
 ) -> list[Check]:
     """Run every diagnostic and return the results in display order."""
     adapter = adapter_factory()
-    konsole_bus, konsole_sessions, konsole_input = check_konsole(adapter)
+    try:
+        konsole_bus, konsole_sessions, konsole_input = check_konsole(adapter)
+    finally:
+        adapter.disconnect()
     checks = [
         check_platform(),
         check_distribution(),

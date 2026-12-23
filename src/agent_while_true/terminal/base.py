@@ -112,3 +112,9 @@ class TerminalAdapter(ABC):
         revalidated process identity immediately beforehand. A
         :class:`TerminalError` does not prove that nothing was typed.
         """
+
+    def disconnect(self) -> None:  # noqa: B027 - optional, not forgotten
+        """Release what the adapter holds open; whoever created it calls this.
+
+        The default holds nothing. A later call may open it again.
+        """

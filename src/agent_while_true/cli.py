@@ -394,6 +394,20 @@ def command_run(
             return attached
 
     supervisor = _build_supervisor(config, args, stream, reader)
+    try:
+        return _supervise(supervisor, config, args, stream, reader)
+    finally:
+        supervisor.terminal.disconnect()
+
+
+def _supervise(
+    supervisor: Supervisor,
+    config: Config,
+    args: argparse.Namespace,
+    stream: TextIO,
+    reader: Callable[[str], str],
+) -> int:
+    """Choose the sessions of ``command_run`` and watch them until it ends."""
     display_accounts = bool(
         not args.once and hasattr(stream, "isatty") and stream.isatty() and sys.stdin.isatty()
     )
@@ -1497,10 +1511,13 @@ def _summarise(sessions: Iterable[SupervisedSession], decisions: Sequence[Decisi
 
 def command_status(config: Config, stream: TextIO) -> int:
     adapter = KonsoleAdapter()
-    if not adapter.is_available():
-        stream.write("Konsole D-Bus is not reachable. Run 'agent-while-true doctor'.\n")
-        return EXIT_ERROR
-    candidates = discover(adapter, SystemInspector(), include_titles=False)
+    try:
+        if not adapter.is_available():
+            stream.write("Konsole D-Bus is not reachable. Run 'agent-while-true doctor'.\n")
+            return EXIT_ERROR
+        candidates = discover(adapter, SystemInspector(), include_titles=False)
+    finally:
+        adapter.disconnect()
     if not candidates:
         stream.write("No Konsole sessions found.\n")
         return EXIT_OK
@@ -1516,14 +1533,17 @@ def command_status(config: Config, stream: TextIO) -> int:
 def command_quota(config: Config, stream: TextIO) -> int:
     """Query live quota sources for every detected agent session."""
     adapter = KonsoleAdapter()
-    if not adapter.is_available():
-        stream.write("Konsole D-Bus is not reachable. Run 'agent-while-true doctor'.\n")
-        return EXIT_ERROR
-    candidates = [
-        candidate
-        for candidate in discover(adapter, SystemInspector(), include_titles=False)
-        if candidate.eligible
-    ]
+    try:
+        if not adapter.is_available():
+            stream.write("Konsole D-Bus is not reachable. Run 'agent-while-true doctor'.\n")
+            return EXIT_ERROR
+        candidates = [
+            candidate
+            for candidate in discover(adapter, SystemInspector(), include_titles=False)
+            if candidate.eligible
+        ]
+    finally:
+        adapter.disconnect()
     if not candidates:
         stream.write("No Codex or Claude sessions found.\n")
         return EXIT_OK

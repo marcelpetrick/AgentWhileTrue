@@ -13,6 +13,17 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.52] - 2026-12-23
+
+### Fixed
+
+- `status`, `quota`, `doctor` and an ending watcher close their session-bus
+  connection themselves instead of leaving the socket to garbage collection.
+- The opt-in live Konsole test and the benchmark script release their connection
+  too, so the live test no longer fails on an unclosed-socket warning.
+- Regression tests with a fake socket cover every owner and pin that a reconnect
+  closes the old socket first.
+
 ## [0.83.51] - 2026-12-23
 
 ### Changed

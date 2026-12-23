@@ -161,9 +161,12 @@ def test_fake_adapter_models_a_closed_tab() -> None:
 )
 def test_live_konsole_enumeration() -> None:
     adapter = KonsoleAdapter()
-    assert adapter.is_available()
-    for session in adapter.list_sessions():
-        assert session.shell_pid > 0
+    try:
+        assert adapter.is_available()
+        for session in adapter.list_sessions():
+            assert session.shell_pid > 0
+    finally:
+        adapter.disconnect()
 
 
 # -- the real qdbus round trip, against a stand-in executable ---------------
@@ -226,6 +229,10 @@ class FakeBus:
     def __init__(self, answers: dict[str, object]) -> None:
         self.answers = answers
         self.calls: list[tuple[str, str, str, str, tuple[object, ...]]] = []
+        self.closed = 0
+
+    def close(self) -> None:
+        self.closed += 1
 
     def call(self, destination, path, interface, member, signature="", args=()):
         self.calls.append((destination, path, member, signature, tuple(args)))
@@ -316,6 +323,13 @@ def test_an_unexpected_reply_type_falls_back_to_qdbus(tmp_path) -> None:
     adapter = _native(tmp_path, {"processId": [(1, 2)], "title": [True]})
     assert adapter._call("s", "/p", "org.kde.konsole.Session.processId").startswith("qdbus:")
     assert adapter._call("s", "/p", "org.kde.konsole.Session.title", "-1") == "true\n"
+
+
+def test_disconnecting_closes_the_bus_connection_when_there_is_one(tmp_path) -> None:
+    adapter = _native(tmp_path, {})
+    adapter.disconnect()
+    assert adapter.bus.closed == 1  # type: ignore[union-attr]
+    KonsoleAdapter(qdbus=None).disconnect()
 
 
 def test_only_the_autodetecting_adapter_opens_the_real_bus(monkeypatch) -> None:

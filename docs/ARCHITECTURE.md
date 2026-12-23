@@ -208,7 +208,9 @@ cached: every read is a fresh bus call. `sendText`, the only call that types,
 always launches qdbus. A D-Bus error reply (a tab that closed) is the call's
 answer; a transport or protocol failure (a timeout, a malformed or oversized
 message, an unsupported type) closes the connection and that call falls back
-to qdbus. The next call reconnects.
+to qdbus. The next call reconnects. Whoever created the adapter closes its
+connection with `disconnect()`: `status`, `quota` and `doctor` after their last
+terminal call, a watcher when it ends.
 
 Konsole caches `foregroundProcessId` and can keep naming a tab's shell after
 an agent took the terminal's foreground, notably for an agent restarted in a

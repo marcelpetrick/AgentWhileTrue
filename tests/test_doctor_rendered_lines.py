@@ -44,6 +44,10 @@ class _Konsole:
         self._send_fails = send_fails
         self._services_raise = services_raise
         self.sent: list[tuple[SessionRef, str]] = []
+        self.disconnected = 0
+
+    def disconnect(self) -> None:
+        self.disconnected += 1
 
     def is_available(self) -> bool:
         return self._available
@@ -602,6 +606,7 @@ def test_the_full_report_lists_every_row_in_display_order(tmp_path: Path, monkey
 
     checks = doctor.run(config, adapter_factory=lambda: konsole)
 
+    assert konsole.disconnected == 1
     assert doctor.render(checks).splitlines() == [
         "Agent While True Doctor",
         "",

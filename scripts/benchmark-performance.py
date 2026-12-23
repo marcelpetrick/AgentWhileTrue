@@ -12,6 +12,7 @@ files are invented; live screens remain in memory and are immediately discarded.
 """
 
 import argparse
+import contextlib
 import json
 import resource
 import statistics
@@ -97,7 +98,11 @@ def live_scan_benchmark(rounds: int) -> dict[str, object]:
 
     terminal = KonsoleAdapter()
     inspector = SystemInspector()
-    with tempfile.TemporaryDirectory(prefix="awt-readonly-benchmark-") as temporary:
+    with (
+        contextlib.ExitStack() as cleanup,
+        tempfile.TemporaryDirectory(prefix="awt-readonly-benchmark-") as temporary,
+    ):
+        cleanup.callback(terminal.disconnect)
         supervisor = Supervisor(
             terminal=terminal,
             config=Config(mode=Mode.OBSERVE),

@@ -14,6 +14,7 @@ import pytest
 from agent_while_true import cli, picker
 from agent_while_true.config import Config
 from agent_while_true.picker import Candidate, NumberedPicker, PickerState, pick_with_fzf, render
+from agent_while_true.terminal.fake import FakeAdapter
 from tests.test_picker import _candidates
 
 ODD = [
@@ -54,7 +55,7 @@ def test_every_listing_shows_a_plain_encodable_directory(
     assert payloads[0].encode()
     assert [row.split("\t")[4] for row in payloads[0].split("\n")] == [shown, shown]
 
-    monkeypatch.setattr(cli, "KonsoleAdapter", lambda: SimpleNamespace(is_available=lambda: True))
+    monkeypatch.setattr(cli, "KonsoleAdapter", FakeAdapter)
     monkeypatch.setattr(cli, "discover", lambda *args, **kwargs: candidates)
     stream = io.StringIO()
     assert cli.command_status(Config(), stream) == cli.EXIT_OK

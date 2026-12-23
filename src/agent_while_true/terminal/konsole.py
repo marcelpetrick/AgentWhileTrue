@@ -299,6 +299,10 @@ class KonsoleAdapter(TerminalAdapter):
         if result is None:
             raise TerminalUnavailableError(f"sendText failed for {ref.key()}")
 
+    def disconnect(self) -> None:
+        if self.bus is not None:
+            self.bus.close()
+
 
 def _qdbus_text(values: list[object]) -> str:
     """Print reply values the way qdbus does: one line per value or element."""
