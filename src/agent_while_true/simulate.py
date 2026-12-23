@@ -516,6 +516,7 @@ def scenario_standby_reclaim_identity(directory: Path) -> Result:
             and resumed.mode is Mode.AUTO
             and fallback.held
             and restored
+            and world.steps[-1].decision_reason == "not-automatable:idle-shell"
             and not world.terminal.sent,
         )
     finally:
@@ -868,6 +869,13 @@ def scenario_provider_unavailable(directory: Path) -> Result:
     )
 
 
+def _left_to_the_provider(world: World) -> bool:
+    """Nothing was typed because the provider's own wait was recognised."""
+    return world.terminal.sent == [] and all(
+        step.decision_reason.startswith("provider-resumes-itself:") for step in world.steps
+    )
+
+
 def scenario_self_healing_provider(directory: Path) -> Result:
     world = _world(directory, screen=SELF_HEALING_SCREEN)
     world.step("Claude says it will continue automatically")
@@ -878,7 +886,7 @@ def scenario_self_healing_provider(directory: Path) -> Result:
         "Claude Code 2.1.234+ resumes itself and says so on screen.",
         "the supervisor stands down instead of racing the provider",
         world,
-        passed=world.terminal.sent == [],
+        passed=_left_to_the_provider(world),
     )
 
 
@@ -910,7 +918,7 @@ def scenario_armed_wait_is_left_alone(directory: Path) -> Result:
         "2.1.278 announces an armed wait without naming a time.",
         "the supervisor stands down instead of racing the provider",
         world,
-        passed=world.terminal.sent == [],
+        passed=_left_to_the_provider(world),
     )
 
 

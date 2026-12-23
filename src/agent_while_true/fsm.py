@@ -62,7 +62,7 @@ from agent_while_true.providers.base import (
 )
 from agent_while_true.providers.timeparse import parse_reset
 from agent_while_true.quota import Availability, QuotaSnapshot, QuotaSource, unknown
-from agent_while_true.state_store import StateStore
+from agent_while_true.state_store import RetryEpisode, StateStore
 from agent_while_true.states import ActionState, SessionState
 from agent_while_true.terminal.base import SessionRef, TerminalAdapter, TerminalError
 
@@ -84,6 +84,8 @@ RETRY_ACTIVITY_CONFIRM_SECONDS = 3.0
 APPROVAL_RECHECK_SECONDS: Final = 3.0
 #: Bounded transport headroom for the existing 40-row permission box grammar.
 CLAUDE_APPROVAL_CAPTURE_ROWS: Final = 80
+#: More rows than any window shows: a Codex box is judged on all of them.
+CODEX_APPROVAL_CAPTURE_ROWS: Final = 1000
 
 #: States in which a provider is holding the session on a usage limit. Seeing
 #: one is what lets a later "usage limit has reset" affordance authorise input.
@@ -193,11 +195,15 @@ class SupervisedSession:
     run_action_kind: str = ""
     capacity_first_seen: datetime | None = None
     reset_prompt_key: str = ""
+    #: The reset that ``reset_prompt_key`` was anchored to. ``reset_at`` is what
+    #: the last screen printed, which can be another prompt's.
+    reset_anchor: datetime | None = None
     reset_first_seen: datetime | None = None
     retry_episode_key: str = ""
     retry_active_since: datetime | None = None
     verify_after: datetime | None = None
-    #: Sends since the last verified resume. The store counts attempts per
+    #: Sends since the last verified resume or confirmed work, without timed
+    #: trials: their episode has its own budget. The store counts attempts per
     #: prompt; this counts them per session, so a screen that keeps changing
     #: cannot mint a fresh attempt budget on every tick.
     attempts_since_success: int = 0
@@ -237,6 +243,11 @@ class SupervisedSession:
     kept_model_fingerprint: str = ""
     kept_model_at: float | None = None
     keep_model_stuck: bool = False
+    #: The last refusal logged for a box, as (fingerprint, reason): the box is
+    #: offered again on every scan, but the same refusal is logged only once.
+    approval_reported: tuple[str, str] = ("", "")
+    #: Why the observed process cannot be answered whatever its box shows.
+    approval_blocker: str = ""
     #: Cached presentation/diagnostic reason; never an authorization decision.
     approval_status: str = "not-evaluated"
     approval_context: tuple[object, ...] = ()
@@ -366,20 +377,15 @@ class Supervisor:
             lines = self._read_screen(ref, self.config.visible_lines)
             screen_read = bool(lines)
             recognition = provider.recognise(lines, now=moment) if screen_read else None
-            if (
-                provider.name == "claude"
-                and classification.automatable
-                and recognition is not None
-                and recognition.state is SessionState.APPROVAL_PENDING
-                and not recognition.approval_prompt
-                and self.config.visible_lines < CLAUDE_APPROVAL_CAPTURE_ROWS
-            ):
-                # The existing permission grammar permits its solid rule up to
-                # 40 rows above the question, plus the menu/footer below it.
-                # A 40-row transport tail can therefore clip a valid frame.
+            capture = (
+                self._approval_capture_rows(recognition, len(lines))
+                if recognition is not None and classification.automatable
+                else 0
+            )
+            if capture > self.config.visible_lines:
                 # Reread once with bounded headroom; never widen the grammar or
                 # retain an older prompt/veto when the new screen differs.
-                lines = self._read_screen(ref, CLAUDE_APPROVAL_CAPTURE_ROWS)
+                lines = self._read_screen(ref, capture)
                 screen_read = bool(lines)
                 try:
                     fresh_pid = self.terminal.foreground_pid(ref)
@@ -422,6 +428,27 @@ class Supervisor:
             recognition=recognition,
             quota=self._quota(provider, foreground_pid),
             screen_read=screen_read,
+        )
+
+    def _approval_capture_rows(self, recognition: Recognition, rows_read: int) -> int:
+        """How many rows a permission box needs, or 0 when the first read will do."""
+        if recognition.provider == "codex":
+            # A command can print a complete approval title of its own. Such a
+            # box looks exact while the real title, and the start of the real
+            # command, lie above the rows that were read.
+            return (
+                CODEX_APPROVAL_CAPTURE_ROWS
+                if recognition.approval_prompt and rows_read >= self.config.visible_lines
+                else 0
+            )
+        # Claude's permission grammar permits its solid rule up to 40 rows above
+        # the question, plus the menu/footer below it. A 40-row transport tail
+        # can therefore clip a valid frame.
+        return (
+            CLAUDE_APPROVAL_CAPTURE_ROWS
+            if recognition.state is SessionState.APPROVAL_PENDING
+            and not recognition.approval_prompt
+            else 0
         )
 
     def _read_screen(self, ref: SessionRef, rows: int) -> list[str]:
@@ -483,6 +510,7 @@ class Supervisor:
                     process=session.describe_process(),
                     episode=session.retry_episode_key,
                     attempt=self._retry_attempt(session),
+                    patterns=_patterns_version(session),
                 )
             if decision.reason != "screen-unreadable":
                 session.reported_refusal = refusal
@@ -582,6 +610,10 @@ class Supervisor:
             if pending is not None and pending.state is ActionState.SENT:
                 session.pending_key = pending.key
                 return self._verify(session, now)
+            if pending is not None and pending.is_settled and self.config.mode is not Mode.OBSERVE:
+                # The watcher stopped between settling the record and releasing
+                # the episode. The outcome is known, so only the attempt is spent.
+                self._schedule_retry(session, episode, now)
         # Only after any persisted continuation was verified: that attempt is
         # settled before the dialog it may have caused gets its keypress.
         if observation.recognition is not None and observation.recognition.keep_model_fingerprint:
@@ -592,7 +624,7 @@ class Supervisor:
         # Waiting gates input, never observation. New/manual activity is always
         # reflected even when a provider reset is hours away.
         if (
-            not episode
+            self._timed_episode(session, observation.recognition) is None
             and previous_deadline is not None
             and now < previous_deadline
             and decision.allowed
@@ -659,6 +691,8 @@ class Supervisor:
         if episode and observation.identity == session.identity:
             if episode.pending_key:
                 return Decision(allowed=False, reason="retry-attempt-unsettled")
+            if self._timed_episode(session, observation.recognition) is None:
+                return decision
             if episode.exhausted or episode.completed:
                 return Decision(allowed=False, reason="retry-budget-exhausted")
             if episode.next_retry_at:
@@ -668,6 +702,18 @@ class Supervisor:
                         decision, allowed=False, reason="waiting-for-reset", retry_at=due
                     )
         return decision
+
+    def _timed_episode(
+        self, session: SupervisedSession, recognition: Recognition | None
+    ) -> RetryEpisode | None:
+        """The retry episode that governs this screen: only a limit composer's.
+
+        Claude's wait menu or an Enter prompt after the same limit is another
+        action, with its own evidence and attempt budget.
+        """
+        if recognition is None or not recognition.retry_prompt:
+            return None
+        return self.store.get_episode(session.retry_episode_key)
 
     def _retry_attempt(self, session: SupervisedSession) -> str:
         episode = self.store.get_episode(session.retry_episode_key)
@@ -737,8 +783,8 @@ class Supervisor:
             session.reset_first_seen = observation.at
             session.retry_episode_key = ""
             session.retry_active_since = None
-        elif hint == session.reset_prompt_key and session.reset_at is not None:
-            reset = session.reset_at
+        elif hint == session.reset_prompt_key and session.reset_anchor is not None:
+            reset = session.reset_anchor
         elif saved is not None:
             reset = datetime.fromisoformat(saved.reset_at)
             session.reset_first_seen = datetime.fromisoformat(saved.first_seen_at)
@@ -769,6 +815,7 @@ class Supervisor:
             session.reset_first_seen = reference
             session.retry_episode_key = ""
         session.reset_prompt_key = hint
+        session.reset_anchor = reset
         session.reset_at = reset
         return replace(observation, recognition=replace(recognition, reset_at=reset))
 
@@ -785,6 +832,7 @@ class Supervisor:
             (
                 session.retry_episode_key
                 or session.reset_first_seen is not None
+                or session.attempts_since_success
                 or session.pending_key.startswith("capacity-")
             )
             and observation.screen_read
@@ -803,19 +851,24 @@ class Supervisor:
 
     def _finish_episode(self, session: SupervisedSession) -> None:
         # Ask mode still holds the input lock; only an observer must not write.
-        if session.retry_episode_key and self.config.mode is not Mode.OBSERVE:
-            episode = self.store.get_episode(session.retry_episode_key)
+        # The episode may be gone: regaining control reloads the store, and the
+        # controller before us can have finished it or the file can be damaged.
+        episode = self.store.get_episode(session.retry_episode_key)
+        if episode is not None and self.config.mode is not Mode.OBSERVE:
             self.store.update_episode(
-                session.retry_episode_key,
+                episode.key,
                 completed=True,
-                exhausted=episode is not None
-                and episode.attempts >= len(self.config.retry_schedule),
+                exhausted=episode.attempts >= len(self.config.retry_schedule),
                 pending_key="",
                 next_retry_at="",
             )
+        if not self.action_in_flight(session):
+            session.pending_key = ""
+        session.attempts_since_success = 0
         session.retry_episode_key = ""
         session.retry_active_since = None
         session.reset_prompt_key = ""
+        session.reset_anchor = None
         session.reset_first_seen = None
         session.reset_at = None
         session.next_check_at = None
@@ -862,8 +915,8 @@ class Supervisor:
         if episode.completed and not episode.pending_key:
             # A returning identical limit inherits every attempt already
             # spent; a working redraw must never mint a fresh budget.
-            self.store.update_episode(key, completed=False)
-            self._schedule_retry(session, observation.at)
+            episode = self.store.update_episode(key, completed=False)
+            self._schedule_retry(session, episode, observation.at)
             episode = self.store.episodes[key]
         if not episode.next_retry_at and not episode.attempts and not episode.completed:
             due = recognition.reset_at + timedelta(seconds=self.config.retry_schedule[0])
@@ -967,6 +1020,13 @@ class Supervisor:
         recognition = observation.recognition
         session.observed_state = recognition.state.value if recognition else "unrecognized"
         session.matched_ids = tuple(recognition.matched_ids) if recognition else ()
+        session.approval_blocker = (
+            "process-identity-changed"
+            if observation.identity != session.identity
+            else ""
+            if observation.classification.automatable
+            else observation.unusable_reason
+        )
         session.approval_exact = bool(recognition and recognition.approval_prompt)
         session.approval_fingerprint = recognition.approval_fingerprint if recognition else ""
         session.approval_layout = recognition.approval_layout if recognition else ""
@@ -984,6 +1044,9 @@ class Supervisor:
             session.approved_at = None
             session.approval_resent = False
             session.approval_stuck = False
+            # A box beside conflicting text keeps that text's state.
+            if not recognition.approval_prompt:
+                session.approval_reported = ("", "")
         if (
             observation.screen_read
             and recognition is not None
@@ -1043,14 +1106,20 @@ class Supervisor:
 
         key = recheck.idempotency_key
         capacity = fresh.recognition is not None and fresh.recognition.capacity_prompt
-        episode = None if capacity else self.store.get_episode(session.retry_episode_key)
+        episode = self._timed_episode(session, fresh.recognition)
+        # Trials are bounded by their episode, not by the budget of other sends.
+        timed = (
+            episode is not None
+            and fresh.recognition is not None
+            and timed_retry_allowed(self.config, fresh.recognition)
+        )
         if episode is not None:
             key = f"{episode.key}-{episode.attempts + 1}"
         session.pending_key = key
         # Persist the intent before sending. If the process dies here, the
         # restart sees PLANNED and refuses rather than typing a second time.
         if episode is not None:
-            self.store.plan_episode_attempt(
+            episode, _ = self.store.plan_episode_attempt(
                 episode.key,
                 key,
                 provider=session.provider_name,
@@ -1067,8 +1136,10 @@ class Supervisor:
         final = self._final_recheck(session, key, recheck, episode is not None)
         if not final.allowed:
             if episode is not None:
-                self.store.release_unsent_episode_attempt(episode.key, key, result=final.reason)
-                self._schedule_retry(session, self.now_fn())
+                episode = self.store.release_unsent_episode_attempt(
+                    episode.key, key, result=final.reason
+                )
+                self._schedule_retry(session, episode, self.now_fn())
             else:
                 self.store.mark(key, ActionState.FAILED, result=final.reason)
             self.log.warning(
@@ -1087,7 +1158,8 @@ class Supervisor:
             # A transport failure is an attempted send, not proof that no
             # bytes landed. Spend it rather than minting unlimited retries; an
             # episode already spent its own when it reserved the attempt.
-            session.attempts_since_success += 1
+            if not timed:
+                session.attempts_since_success += 1
             if episode is None:
                 self.store.records[key].attempts += 1
             self.store.mark(key, ActionState.FAILED, result=f"send-failed:{type(exc).__name__}")
@@ -1100,8 +1172,8 @@ class Supervisor:
                 session=session.ref.key(),
                 error=type(exc).__name__,
                 process=session.describe_process(),
-                episode=session.retry_episode_key,
-                attempt=self._retry_attempt(session),
+                episode=episode.key if episode else "",
+                attempt=self._attempt_label(episode, key),
             )
             self._back_off(session, key, fresh.at)
             return Decision(allowed=False, reason="send-failed")
@@ -1110,7 +1182,8 @@ class Supervisor:
         session.run_action_key = key
         session.run_action_kind = "capacity" if capacity else "budget"
         self.activity.resume_attempts += 1
-        session.attempts_since_success += 1
+        if not timed:
+            session.attempts_since_success += 1
         session.state = SessionState.CONTINUE_SENT
         session.verify_after = fresh.at + timedelta(
             seconds=min(self.verify_delay, 1) if episode or capacity else self.verify_delay
@@ -1123,9 +1196,10 @@ class Supervisor:
             action=action.kind.value,
             authorization=recheck.authorization.value,
             attempt=self._retry_attempt(session) if episode else self.store.attempts_for(key),
-            episode=session.retry_episode_key,
+            episode=episode.key if episode else "",
             screen=fresh.recognition.screen_fingerprint if fresh.recognition else "",
             action_type=session.run_action_kind,
+            patterns=_patterns_version(session),
         )
         return Decision(allowed=True, reason="resume-sent", action=action, idempotency_key=key)
 
@@ -1456,6 +1530,7 @@ class Supervisor:
                     process=session.describe_process(),
                     screen=session.approval_fingerprint,
                     reason=outcomes[key],
+                    patterns=_patterns_version(session),
                 )
             elif session.approval_resent and not session.approval_stuck and _settled(session, now):
                 session.approval_stuck = True
@@ -1467,6 +1542,7 @@ class Supervisor:
                     process=session.describe_process(),
                     screen=session.approval_fingerprint,
                     reason=outcomes[key],
+                    patterns=_patterns_version(session),
                 )
         return outcomes
 
@@ -1526,6 +1602,8 @@ class Supervisor:
     ) -> str:
         if session.observed_state != "APPROVAL_PENDING":
             return "no-pending-approval"
+        if session.approval_blocker:
+            return session.approval_blocker
         if session.approval_danger:
             return "dangerous-command"
         if not session.approval_exact:
@@ -1597,14 +1675,21 @@ class Supervisor:
                         self.activity.approval_resends += 1
                     else:
                         self.activity.approvals += 1
+        sent = reason in {"approved", "resent"}
+        if session is not None:
+            refusal = ("", "") if sent else (expected_fingerprint, reason)
+            if not sent and refusal == session.approval_reported:
+                return reason
+            session.approval_reported = refusal
         # Identifiers and the box fingerprint only; never the command itself.
         self.log.info(
-            "approval_sent" if reason in {"approved", "resent"} else "approval_refused",
+            "approval_sent" if sent else "approval_refused",
             provider=session.provider_name if session else "-",
             session=key,
             process=session.describe_process() if session else "-",
             screen=expected_fingerprint or "-",
             reason=reason,
+            patterns=_patterns_version(session) if session else "-",
         )
         return reason
 
@@ -1741,8 +1826,11 @@ class Supervisor:
         Sending is not succeeding: the prompt has to go away.
         """
         session.verify_after = None
-        observation = self._anchor_reset(session, self.observe(session.ref, now=now))
         key = session.pending_key
+        # Taken before the screen is anchored: another banner moves the session
+        # to another episode, but the attempt stays with the one that sent it.
+        episode = self._episode_awaiting(key)
+        observation = self._anchor_reset(session, self.observe(session.ref, now=now))
         self._remember_observation(session, observation)
 
         if self.config.mode is Mode.OBSERVE:
@@ -1768,8 +1856,8 @@ class Supervisor:
                 reason="process-gone",
                 session=session.ref.key(),
                 process=session.describe_process(),
-                episode=session.retry_episode_key,
-                attempt=self._retry_attempt(session),
+                episode=episode.key if episode else "",
+                attempt=self._attempt_label(episode, key),
             )
             session.state = SessionState.PROCESS_GONE
             # One failed process read looks the same. If the same agent is back
@@ -1789,7 +1877,7 @@ class Supervisor:
             SessionState.APPROVAL_PENDING,
         }
         capacity = key.startswith("capacity-")
-        if session.retry_episode_key or capacity:
+        if episode is not None or capacity:
             confirmed = self._retry_activity_confirmed(session, observation)
             if resumed and _recovery_progress(observation.recognition) and not confirmed:
                 session.verify_after = now + timedelta(seconds=RETRY_ACTIVITY_CONFIRM_SECONDS)
@@ -1830,10 +1918,17 @@ class Supervisor:
                 session=session.ref.key(),
                 result=result,
                 process=session.describe_process(),
-                episode=session.retry_episode_key,
-                attempt=self._retry_attempt(session),
+                episode=episode.key if episode else "",
+                attempt=self._attempt_label(episode, key),
             )
-            self._finish_episode(session)
+            if episode is not None:
+                session.retry_episode_key = episode.key
+            if episode is not None or not session.retry_episode_key:
+                self._finish_episode(session)
+            else:
+                # Another action's success is no recovery of a timed retry that
+                # is still open; that one needs its own two working observations.
+                session.next_check_at = None
             reason = (
                 "capacity-recovery-verified"
                 if capacity
@@ -1843,7 +1938,6 @@ class Supervisor:
             )
             return Decision(allowed=True, reason=reason)
 
-        attempts = self.store.attempts_for(key)
         self.store.mark(key, ActionState.FAILED, result="still-blocked")
         session.run_action_key = ""
         session.run_action_kind = ""
@@ -1853,12 +1947,12 @@ class Supervisor:
             "resume_not_verified",
             provider=session.provider_name,
             session=session.ref.key(),
-            attempt=self._retry_attempt(session) if session.retry_episode_key else attempts,
+            attempt=self._attempt_label(episode, key),
             state=session.state.value,
             retry_at=session.next_check_at,
             next_retry_at=session.next_check_at,
             process=session.describe_process(),
-            episode=session.retry_episode_key,
+            episode=episode.key if episode else "",
         )
         return Decision(
             allowed=False, reason="verify:still-blocked", retry_at=session.next_check_at
@@ -1866,16 +1960,29 @@ class Supervisor:
 
     def _back_off(self, session: SupervisedSession, key: str, now: datetime) -> None:
         """Wait before the next attempt; a wall-clock deadline like every retry."""
-        if session.retry_episode_key:
-            self._schedule_retry(session, now)
+        episode = self._episode_awaiting(key)
+        if episode is not None:
+            self._schedule_retry(session, episode, now)
         else:
             delay = self.config.retry_delay(self.store.attempts_for(key))
             session.next_check_at = now + timedelta(seconds=delay)
 
-    def _schedule_retry(self, session: SupervisedSession, now: datetime) -> None:
-        episode = self.store.get_episode(session.retry_episode_key)
+    def _episode_awaiting(self, key: str) -> RetryEpisode | None:
+        """The episode that reserved this action and has not settled it yet."""
+        return next(
+            (item for item in self.store.episodes.values() if key and item.pending_key == key),
+            None,
+        )
+
+    def _attempt_label(self, episode: RetryEpisode | None, key: str) -> str | int:
         if episode is None:
-            return
+            return self.store.attempts_for(key)
+        return f"{episode.attempts}/{len(self.config.retry_schedule)}"
+
+    def _schedule_retry(
+        self, session: SupervisedSession, episode: RetryEpisode, now: datetime
+    ) -> None:
+        """Release the episode's settled attempt and set when the next is due."""
         budget = len(self.config.retry_schedule)
         if episode.attempts >= budget:
             self.store.update_episode(episode.key, exhausted=True, pending_key="", next_retry_at="")
@@ -2028,6 +2135,12 @@ def _recovery_progress(recognition: Recognition) -> bool:
             and not recognition.vetoes
         )
     )
+
+
+def _patterns_version(session: SupervisedSession) -> str:
+    """The pattern table behind a logged decision (vision DANGER 11)."""
+    adapter = provider_registry.by_name(session.provider_name)
+    return adapter.patterns_version if adapter else "-"
 
 
 def _settled(session: SupervisedSession, now: float) -> bool:

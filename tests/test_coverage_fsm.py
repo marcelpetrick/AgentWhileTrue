@@ -274,17 +274,6 @@ def test_the_final_recheck_refuses_a_reserved_attempt_before_it_is_due(
     assert kit.sent == []
 
 
-def test_rescheduling_without_an_episode_changes_nothing(tmp_path: Path) -> None:
-    kit, session = _codex(tmp_path, LIMIT)
-    planned = AFTER_RESET + timedelta(minutes=3)
-    session.next_check_at = planned
-
-    kit.supervisor._schedule_retry(session, AFTER_RESET)
-
-    assert session.next_check_at == planned
-    assert kit.supervisor.store.episodes == {}
-
-
 # -- auto-yes --------------------------------------------------------------
 
 

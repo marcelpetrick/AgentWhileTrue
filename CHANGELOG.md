@@ -13,6 +13,32 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.42] - 2026-12-23
+
+### Fixed
+
+- A limit that was answered by another banner, or whose watcher stopped while
+  settling an attempt, no longer refuses every later continuation as
+  `retry-attempt-unsettled`.
+- Claude's wait menu is armed even while a timed retry is waiting or its budget
+  is spent, and an armed wait is counted as armed instead of failed.
+- Confirmed work resets the `MAX_RESUME_ATTEMPTS` counter, and timed trials no
+  longer use it up; their own persistent budget is unchanged.
+- The watcher no longer stops with an error when a handover or a damaged state
+  file removed the retry episode of a session that is working again.
+- A menu that prints another reset time no longer moves the reset saved for the
+  limit composer.
+- A permission box that auto-yes keeps refusing is logged once per reason
+  instead of on every scan, and the status names a replaced or unreadable
+  process instead of promising an answer on the next scan.
+- An exact Codex permission box is checked again on the whole window before it
+  is answered, not only on the last `VISIBLE_LINES` rows.
+- Approval and continuation log events name the pattern table behind the
+  decision (`patterns=`).
+- The simulations `self-healing-provider`, `armed-wait-is-left-alone` and
+  `standby-reclaim-identity` now fail when the guard they are named after stops
+  working.
+
 ## [0.83.41] - 2026-12-23
 
 ### Fixed

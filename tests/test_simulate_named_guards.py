@@ -16,6 +16,8 @@ import pytest
 from agent_while_true import policy, simulate
 from agent_while_true.config import Config
 from agent_while_true.fsm import Supervisor
+from agent_while_true.providers import claude
+from agent_while_true.providers.base import PromptKind
 from agent_while_true.quota import Availability, QuotaSnapshot
 
 
@@ -90,3 +92,18 @@ def test_the_reread_scenario_depends_on_an_unread_screen_being_unread(
 
     monkeypatch.setattr(Supervisor, "observe", trusting)
     assert not simulate.run("unread-screen-changes-nothing", tmp_path).passed
+
+
+@pytest.mark.parametrize("name", ["self-healing-provider", "armed-wait-is-left-alone"])
+def test_a_provider_wait_scenario_depends_on_recognising_the_wait(
+    tmp_path: Path, monkeypatch, name: str
+) -> None:
+    kept = tuple(item for item in claude.PATTERNS if item.kind is not PromptKind.SELF_HEALING)
+    assert len(kept) < len(claude.PATTERNS)
+    monkeypatch.setattr(claude, "PATTERNS", kept)
+    assert not simulate.run(name, tmp_path).passed
+
+
+def test_standby_reclaim_depends_on_noticing_the_shell(tmp_path: Path, monkeypatch) -> None:
+    _treat_every_foreground_as_the_agent(monkeypatch)
+    assert not simulate.run("standby-reclaim-identity", tmp_path).passed
