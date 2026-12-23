@@ -478,7 +478,7 @@ def test_an_invalid_action_record_invalidates_retry_state(tmp_path: Path, bad: d
     assert not store.retry_state_valid
 
 
-def test_action_records_with_unusable_timestamps_are_dropped(tmp_path: Path) -> None:
+def test_an_action_record_with_an_unreadable_time_invalidates_retry_state(tmp_path: Path) -> None:
     store = _write_state(
         tmp_path,
         [
@@ -486,8 +486,9 @@ def test_action_records_with_unusable_timestamps_are_dropped(tmp_path: Path) -> 
             _action(key="junk", updated_at="x"),
         ],
     )
-    # A naive timestamp is read as UTC; an unreadable one is treated as expired.
+    # A naive timestamp is read as UTC; an unreadable one is damage, not age.
     assert set(store.records) == {"naive"}
+    assert not store.retry_state_valid
 
 
 def test_marking_an_unknown_key_changes_nothing(tmp_path: Path) -> None:

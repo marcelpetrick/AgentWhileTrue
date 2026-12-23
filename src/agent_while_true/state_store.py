@@ -147,7 +147,13 @@ class StateStore:
             ):
                 actions_valid = False
                 continue
-            if _expired(record, moment):
+            try:
+                outdated = _expired(record, moment)
+            except ValueError:
+                # Its age is unknown, so it may be the evidence of a recent send.
+                actions_valid = False
+                continue
+            if outdated:
                 expired[record.key] = record
             else:
                 records[record.key] = record
@@ -166,7 +172,7 @@ class StateStore:
                 if episode is None or episode.key in episodes:
                     valid = False
                     break
-                if not _episode_expired(episode, moment):
+                if not _episode_expired(episode, records, moment):
                     episodes[episode.key] = episode
         self.episodes = episodes if valid else {}
         for episode in self.episodes.values():
@@ -287,12 +293,23 @@ class StateStore:
         return episode
 
     def prune_episodes(self, *, now: datetime) -> None:
-        """Drop settled episodes past their TTL; a long-running service calls this."""
-        expired = [key for key, item in self.episodes.items() if _episode_expired(item, now)]
+        """Drop settled episodes past their TTL; a long-running service calls this.
+
+        The records of their attempts go too: one left behind would collide
+        with the first attempt if the same limit ever returns.
+        """
+        expired = [
+            item for item in self.episodes.values() if _episode_expired(item, self.records, now)
+        ]
         if not expired:
             return
-        for key in expired:
-            del self.episodes[key]
+        for episode in expired:
+            del self.episodes[episode.key]
+        pending = {episode.pending_key for episode in self.episodes.values()}
+        for episode in expired:
+            for record in _attempt_records(episode, self.records):
+                if record.key not in pending:
+                    del self.records[record.key]
         self.save()
 
     def get_episode(self, key: str) -> RetryEpisode | None:
@@ -427,28 +444,42 @@ class StateStore:
 
 
 def _expired(record: ActionRecord, now: datetime) -> bool:
+    """Whether a record is past its TTL; an unreadable time raises ``ValueError``."""
     # A retained process/session capacity budget must not be replenished by a
     # dashboard restart after the normal historical-action TTL.
     if record.key.startswith("capacity-"):
         return False
-    try:
-        updated = datetime.fromisoformat(record.updated_at)
-    except ValueError:
-        return True
+    updated = datetime.fromisoformat(record.updated_at)
     if updated.tzinfo is None:
         updated = updated.replace(tzinfo=UTC)
     return (now - updated).total_seconds() > RECORD_TTL_SECONDS
 
 
-def _episode_expired(episode: RetryEpisode, now: datetime) -> bool:
+def _attempt_records(episode: RetryEpisode, records: dict[str, ActionRecord]) -> list[ActionRecord]:
+    """The records of an episode's own attempts, keyed ``<episode key>-<number>``."""
+    prefix = f"{episode.key}-"
+    return [
+        record
+        for key, record in records.items()
+        if key.startswith(prefix) and key.removeprefix(prefix).isdecimal()
+    ]
+
+
+def _episode_expired(
+    episode: RetryEpisode, records: dict[str, ActionRecord], now: datetime
+) -> bool:
     """Only an episode that ended in a verified resume, with nothing pending, ages out.
 
     An exhausted episode is what stops the same process at the same prompt from
-    minting a fresh retry budget, so it is kept for as long as it exists.
+    minting a fresh retry budget, so it is kept for as long as it exists. A
+    limit resumed long after its reset keeps its spent attempts just as long as
+    their records.
     """
     if not episode.completed or episode.pending_key or episode.exhausted:
         return False
-    return (now - _timestamp(episode.reset_at)).total_seconds() > RECORD_TTL_SECONDS
+    if (now - _timestamp(episode.reset_at)).total_seconds() <= RECORD_TTL_SECONDS:
+        return False
+    return all(_expired(record, now) for record in _attempt_records(episode, records))
 
 
 def _timestamp(value: str) -> datetime:

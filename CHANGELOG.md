@@ -13,6 +13,22 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.39] - 2026-12-23
+
+### Fixed
+
+- One tab whose `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names an unknown user
+  (`~name/...`) no longer stops the supervision of every tab. The path is used
+  as written for the profile label.
+- A saved action whose time cannot be read now refuses every continuation as
+  `retry-state-unreadable`. It was dropped as expired before, which could have
+  allowed the same input to be sent again after a restart.
+- A limit that returns after a late resume keeps its spent attempts: a finished
+  retry episode stays until its last attempt is more than a day old.
+- A long-running watcher removes the attempt records of an expired retry episode
+  together with it, so `state.json` no longer keeps them until a restart and the
+  same limit returning cannot end the watcher.
+
 ## [0.83.38] - 2026-12-23
 
 ### Fixed

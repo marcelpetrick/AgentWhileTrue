@@ -134,7 +134,19 @@ def codex_session_account(pid: int) -> SessionAccount:
 def _profile_home(pid: int, variable: str, default: str) -> Path:
     """The provider home a process uses: its own variable, else the default."""
     configured = _process_environment_value(pid, variable)
-    return Path(configured).expanduser() if configured else Path.home() / default
+    return _configured_home(configured) if configured else Path.home() / default
+
+
+def _configured_home(configured: str) -> Path:
+    """The configured home, left as written when its ``~user`` is unknown.
+
+    A shell passes such a path on unexpanded. This is only a label, so it must
+    not end the supervision of every tab.
+    """
+    try:
+        return Path(configured).expanduser()
+    except RuntimeError:
+        return Path(configured)
 
 
 def _profile_name(home: Path, provider: str) -> str:
@@ -186,7 +198,7 @@ def claude_session_account(pid: int) -> SessionAccount:
     and reports no account (observed live with Claude Code 2.1.336).
     """
     configured = _process_environment_value(pid, "CLAUDE_CONFIG_DIR")
-    home = Path(configured).expanduser() if configured else Path.home() / ".claude"
+    home = _configured_home(configured) if configured else Path.home() / ".claude"
     key = str(home) if configured else ""
     cached = _CLAUDE_ACCOUNTS.get(key)
     if cached is not None:
