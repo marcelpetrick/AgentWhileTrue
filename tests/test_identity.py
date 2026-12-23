@@ -158,7 +158,7 @@ def test_an_unidentifiable_claude_profile_reports_unavailable(tmp_path: Path, mo
 
     assert account.profile == "claude-profile"
     assert account.email == "unavailable"
-    assert account.label() == "claude-profile"
+    assert account.label() == "claude-profile · unavailable"
 
 
 def test_a_failed_claude_lookup_is_retried_rather_than_cached(tmp_path, monkeypatch) -> None:

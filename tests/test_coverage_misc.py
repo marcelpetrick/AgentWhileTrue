@@ -640,7 +640,7 @@ def test_unknown_provider_account_is_unavailable() -> None:
     account = identity.session_account("gemini", 1234)
 
     assert account == identity.SessionAccount("gemini", "unavailable")
-    assert account.label() == "gemini"
+    assert account.label() == "gemini · unavailable"
 
 
 def test_codex_account_lookup_is_dispatched_per_process(monkeypatch) -> None:

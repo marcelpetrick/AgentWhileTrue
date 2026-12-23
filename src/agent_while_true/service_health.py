@@ -100,17 +100,17 @@ def _selected_components(provider: str, components: list[object]) -> list[tuple[
 def parse_summary(provider: str, document: object, *, now: datetime) -> ProviderHealth:
     """Reduce a public summary to only the components used by the local CLI."""
     if provider not in WATCHED_COMPONENTS:
-        return unknown_health(provider, "unsupported-provider")
+        return unknown_health(provider, "unsupported-provider", now)
     if not isinstance(document, dict):
-        return unknown_health(provider, "malformed-status")
+        return unknown_health(provider, "malformed-status", now)
     components = document.get("components")
     if not isinstance(components, list):
-        return unknown_health(provider, "missing-components")
+        return unknown_health(provider, "missing-components", now)
     selected = _selected_components(provider, components)
     if selected is None:
-        return unknown_health(provider, "component-not-found")
+        return unknown_health(provider, "component-not-found", now)
     if any(status not in _STATUS_STATES for _, status in selected):
-        return unknown_health(provider, "unknown-component-status")
+        return unknown_health(provider, "unknown-component-status", now)
     severity = max(_STATUS_STATES[status] for _, status in selected)
     state = (HealthState.ONLINE, HealthState.DEGRADED, HealthState.OUTAGE)[severity]
     detail = ", ".join(f"{name}={status}" for name, status in selected)

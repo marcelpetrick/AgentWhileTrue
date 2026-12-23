@@ -262,7 +262,7 @@ class NumberedPicker:
             if raw == "r":
                 if rescan is not None:
                     state.candidates = rescan()
-                    state.selected &= {candidate.key for candidate in state.candidates}
+                    state.selected &= preselected(state.candidates)
                 continue
             for token in raw.replace(",", " ").split():
                 if token.isdecimal():

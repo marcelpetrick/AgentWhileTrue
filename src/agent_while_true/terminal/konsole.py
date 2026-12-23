@@ -63,7 +63,7 @@ _TITLE_ROLE_DISPLAY = 1
 
 #: Default for :attr:`KonsoleAdapter.qdbus`. A distinct sentinel is needed so
 #: that passing ``qdbus=None`` explicitly means "there is no qdbus here" - which
-#: tests and ``doctor`` rely on - rather than "go and look for one".
+#: tests rely on - rather than "go and look for one".
 AUTODETECT = "<autodetect>"
 
 
@@ -93,7 +93,7 @@ class KonsoleAdapter(TerminalAdapter):
         if self.qdbus == AUTODETECT:
             self.qdbus = find_qdbus()
             # Only the autodetecting production adapter talks to the real bus;
-            # an explicitly given qdbus (tests, doctor) is used for every call.
+            # an explicitly given qdbus (tests) is used for every call.
             if self.bus is None and self.qdbus is not None:
                 self.bus = SessionBus.from_environment(timeout=_CALL_TIMEOUT_SECONDS)
             if self.kernel_foreground is None:

@@ -86,6 +86,7 @@ from agent_while_true.ui import (
     CLEAR_SCREEN,
     HIDE_CURSOR,
     SHOW_CURSOR,
+    account_columns,
     clamp_scroll_offset,
     paint_whip_frame,
     render_line,
@@ -456,13 +457,14 @@ def _supervise(
     for candidate in chosen:
         if candidate.info is None or candidate.provider is None:  # pragma: no cover - guarded
             continue
+        label = _display_identity(candidate.provider, candidate.info.pid, display_accounts)
         supervisor.select(
             candidate.session.ref,
             candidate.info.identity,
             candidate.provider,
             candidate.session.title,
-            _display_identity(candidate.provider, candidate.info.pid, display_accounts),
-            account_resolved=display_accounts,
+            label,
+            account_resolved=_account_found(label),
         )
     if not supervisor.sessions and not args.all:
         stream.write("Nothing selected.\n")
@@ -1231,8 +1233,9 @@ def _loop(
                 ):
                     dashboard.auto_yes = True
                     supervisor.log.info("auto_yes_toggled", enabled=True, source="start")
-            else:
-                # Leaving full auto, or a refused activation: nothing to return to.
+            elif previous_config.mode is Mode.AUTO:
+                # Full auto was left. A refused activation changes nothing: a
+                # handover may still re-arm full auto, with its way back.
                 before_auto = None
             next_scan = 0.0
             event_history = read_activity_history(
@@ -1459,6 +1462,7 @@ def _sync_all_sessions(supervisor: Supervisor, *, show_accounts: bool = False) -
     interactive selection never silently transfers to a later process in the
     same Konsole tab.
     """
+    just_selected: set[str] = set()
     for candidate in discover(
         supervisor.terminal, supervisor.inspector, include_titles=show_accounts
     ):
@@ -1468,23 +1472,30 @@ def _sync_all_sessions(supervisor: Supervisor, *, show_accounts: bool = False) -
         current = supervisor.sessions.get(candidate.key)
         if current is not None and current.identity == candidate.info.identity:
             continue
+        label = _display_identity(candidate.provider, candidate.info.pid, show_accounts)
         supervisor.select(
             candidate.session.ref,
             candidate.info.identity,
             candidate.provider,
             candidate.session.title,
-            _display_identity(candidate.provider, candidate.info.pid, show_accounts),
-            account_resolved=show_accounts,
+            label,
+            account_resolved=_account_found(label),
         )
+        just_selected.add(candidate.key)
     if show_accounts:
-        # Sessions bound while nobody looked carry only their profile. Look
-        # each account up once, now that a dashboard shows it.
-        for session in supervisor.sessions.values():
-            if not session.account_resolved:
-                session.account_label = _display_identity(
-                    session.provider_name, session.identity.pid, True
-                )
-                session.account_resolved = True
+        # Sessions bound while nobody looked carry only their profile, and a
+        # failed lookup is repeated here; a found account is never asked again.
+        for key, session in supervisor.sessions.items():
+            if session.account_resolved or key in just_selected:
+                continue
+            if supervisor.inspector.identify(session.identity.pid) != session.identity:
+                # An exited process no longer says which profile it used; asking
+                # now would label its tab with the default login.
+                continue
+            session.account_label = _display_identity(
+                session.provider_name, session.identity.pid, True
+            )
+            session.account_resolved = _account_found(session.account_label)
 
 
 def _display_identity(provider: str, pid: int, with_account: bool) -> str:
@@ -1497,6 +1508,11 @@ def _display_identity(provider: str, pid: int, with_account: bool) -> str:
     if with_account:
         return session_account(provider, pid).label()
     return session_profile(provider, pid)
+
+
+def _account_found(label: str) -> bool:
+    """Whether a display label names an account, so no lookup is left to do."""
+    return account_columns(label)[1] not in {"-", "unavailable"}
 
 
 def _summarise(sessions: Iterable[SupervisedSession], decisions: Sequence[Decision]) -> str:

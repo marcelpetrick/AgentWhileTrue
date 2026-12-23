@@ -7,7 +7,8 @@
 Account emails are sensitive presentation data. They are read once per
 session when a dashboard shows them (an interactive watcher, or the service
 once a dashboard has attached), kept only in memory, and never passed to the
-event logger or state store. The profile alone is cheap and always shown.
+event logger or state store. Only a failed read may be repeated. The profile
+alone is cheap and always shown.
 Failure to identify an account is rendered as unavailable; identity is never
 inferred from quota or process state.
 """
@@ -38,8 +39,6 @@ class SessionAccount:
     email: str
 
     def label(self) -> str:
-        if self.email == "unavailable":
-            return self.profile
         return f"{self.profile} · {self.email}"
 
 

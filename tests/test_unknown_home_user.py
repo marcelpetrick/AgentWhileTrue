@@ -59,5 +59,5 @@ def test_an_ordinary_tilde_is_still_expanded(tmp_path: Path, monkeypatch) -> Non
     _configure(monkeypatch, "~/.codex-work")
     asked: list[Path] = []
     monkeypatch.setattr(identity, "codex_email", lambda *, auth_file: asked.append(auth_file))
-    assert identity.session_account("codex", 1).label() == "codex-work"
+    assert identity.session_account("codex", 1).label() == "codex-work · unavailable"
     assert asked == [tmp_path / ".codex-work" / "auth.json"]

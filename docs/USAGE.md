@@ -150,7 +150,7 @@ classified as Codex or Claude can be selected, and a plain shell is never
 preselected. `fzf` is used when installed (`--no-fzf` disables it). With `--all`
 every eligible agent is watched and newly opened agent tabs are picked up on
 each rediscovery. In the built-in picker `Ctrl+C` quits it like `q`, and nothing
-is selected.
+is selected; `r` rescans and unticks every session that can no longer be selected.
 
 Only one input-capable instance may send input at a time. An interactive
 dashboard started while the background service runs attaches to it instead of
@@ -291,9 +291,11 @@ Red or unknown data does not authorize input; the supervisor fails closed.
   is what remains on the child process. `ACCOUNT` is that profile's e-mail
   (`-` until looked up, `unavailable` when it cannot be identified; the detail
   panel `d` shows a long one in full). The background service looks accounts
-  up once a dashboard has attached to it, once per session (Claude through
-  `claude auth status`, found in `~/.local/bin` when the service's PATH lacks
-  it), then keeps them in memory. This display-only identity is never written
+  up once a dashboard has attached to it (Claude through `claude auth status`,
+  found in `~/.local/bin` when the service's PATH lacks it), then keeps them in
+  memory. A found account is not looked up again for that session. With `--all`,
+  a failed lookup is repeated at a later rediscovery, for Claude at most once a
+  minute per profile. This display-only identity is never written
   to the log or persistent state.
 - **Meters.** Five-hour and weekly used-percentage meters plus time to each
   reset: `[████░] 84% 3h` means 84% used and a reset within three hours.
@@ -305,7 +307,8 @@ Red or unknown data does not authorize input; the supervisor fails closed.
   Claude Code/API components, fetched independently every five minutes
   (`SERVICE_STATUS_INTERVAL=5m`) with gzip and ETag revalidation, re-rendered
   from cache at the display interval. `UNKNOWN` is shown whenever the network,
-  schema, component identity or status is unusable. OpenAI uses the complete
+  schema, component identity or status is unusable, with the time since that
+  check (`never` only before the first one). OpenAI uses the complete
   `/api/v2/components.json` endpoint because its summary omits grouped Codex
   components; the exact Codex API identity is still required. These are not paid model
   calls.

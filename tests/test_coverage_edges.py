@@ -86,7 +86,7 @@ def test_process_environment_and_session_account_fallbacks(tmp_path: Path, monke
     monkeypatch.setattr(identity, "_process_environment_value", lambda *_: "/odd/profile")
     monkeypatch.setattr(identity, "codex_email", lambda **_: None)
     account = identity.codex_session_account(9)
-    assert account.label() == "codex-profile"
+    assert account.label() == "codex-profile · unavailable"
     assert identity.session_account("other", 9).email == "unavailable"
     monkeypatch.setattr(identity, "claude_email", lambda **_: "person@example.com")
     claude = identity.session_account("claude", 9)

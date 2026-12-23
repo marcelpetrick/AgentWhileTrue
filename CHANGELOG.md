@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.57] - 2026-12-23
+
+### Fixed
+
+- Repeat a failed account lookup while a dashboard is attached, and show
+  `unavailable` instead of `-` until it succeeds.
+- A rescan in the built-in picker unticks tabs that are no longer eligible.
+- A refused `Shift+A` no longer forgets the mode that full auto returns to.
+- An unreadable provider status shows when it was checked, not `never`.
+
 ## [0.83.56] - 2026-12-23
 
 ### Fixed
