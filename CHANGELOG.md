@@ -13,6 +13,22 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.48] - 2026-12-23
+
+### Fixed
+
+- A timed `continue` sent before switching to observe mode and back is verified
+  again. Before, the tab could stay in `verifying`, which held back auto-yes,
+  whips and input handover.
+- A retry whose next step is a permission box left to the operator is recorded
+  as a verified resume instead of `still-blocked`. The box itself is still never
+  answered automatically.
+- A Claude reset prompt that looks exactly like an earlier one is answered again
+  once another limit was observed. Identical prompts share one
+  `MAX_RESUME_ATTEMPTS` budget.
+- The hibernate key looks for a numbered menu in the whole window, so a small
+  `VISIBLE_LINES` can no longer hide the menu cursor from it.
+
 ## [0.83.47] - 2026-12-23
 
 ### Fixed

@@ -84,8 +84,8 @@ RETRY_ACTIVITY_CONFIRM_SECONDS = 3.0
 APPROVAL_RECHECK_SECONDS: Final = 3.0
 #: Bounded transport headroom for the existing 40-row permission box grammar.
 CLAUDE_APPROVAL_CAPTURE_ROWS: Final = 80
-#: More rows than any window shows: a Codex box is judged on all of them.
-CODEX_APPROVAL_CAPTURE_ROWS: Final = 1000
+#: More rows than any window shows, where a row left unread could change the answer.
+WHOLE_WINDOW_ROWS: Final = 1000
 
 #: States in which a provider is holding the session on a usage limit. Seeing
 #: one is what lets a later "usage limit has reset" affordance authorise input.
@@ -437,7 +437,7 @@ class Supervisor:
             # box looks exact while the real title, and the start of the real
             # command, lie above the rows that were read.
             return (
-                CODEX_APPROVAL_CAPTURE_ROWS
+                WHOLE_WINDOW_ROWS
                 if recognition.approval_prompt and rows_read >= self.config.visible_lines
                 else 0
             )
@@ -834,6 +834,8 @@ class Supervisor:
                 or session.reset_first_seen is not None
                 or session.attempts_since_success
                 or session.pending_key.startswith("capacity-")
+                # An observe period forgets the episode but not its sent action.
+                or self._episode_awaiting(session.pending_key) is not None
             )
             and observation.screen_read
             and observation.identity == session.identity
@@ -961,17 +963,36 @@ class Supervisor:
                 )
             ),
             actioned_fingerprints=self.store.already_actioned()
-            - frozenset(
-                record.key
-                for record in self.store.records.values()
-                if recognition.state is SessionState.CAPACITY_BLOCKED
-                and record.key == capacity_idempotency_key(session.ref, session.identity)
-                and record.state is ActionState.VERIFIED
-            ),
+            - self._repeatable_actions(session, recognition.state),
             timed_retry=timed,
             retry_state_valid=self.store.retry_state_valid,
             reset_anchored=not timed or episode is not None,
             limit_seen=session.limit_seen,
+        )
+
+    def _repeatable_actions(
+        self, session: SupervisedSession, state: SessionState
+    ) -> frozenset[str]:
+        """Verified actions that a later interruption may need once more.
+
+        A second limit can end in a reset prompt that looks exactly like the
+        first. A verified resume clears ``limit_seen``, so once it is set again
+        a limit was observed since. An armed wait keeps it set and stays spent.
+        The record keeps its attempts, so identical prompts share one budget.
+        """
+        capacity_key = capacity_idempotency_key(session.ref, session.identity)
+        return frozenset(
+            record.key
+            for record in self.store.records.values()
+            if record.state is ActionState.VERIFIED
+            and (
+                record.key == capacity_key
+                if state is SessionState.CAPACITY_BLOCKED
+                else state is SessionState.READY_TO_RESUME
+                and session.limit_seen
+                and record.result == "resumed"
+                and record.attempts < self.config.max_resume_attempts
+            )
         )
 
     def _record_state(
@@ -1471,7 +1492,8 @@ class Supervisor:
         if recognition.approval_prompt or recognition.state is SessionState.APPROVAL_PENDING:
             return "menu-on-screen"
         # In memory only, never logged: a numbered menu row with its cursor.
-        lines = self._read_screen(session.ref, self.config.visible_lines)
+        # The whole window: a cursor row above a cut-off tail is no permission.
+        lines = self._read_screen(session.ref, WHOLE_WINDOW_ROWS)
         if not lines:
             return "screen-unreadable"
         if any(MENU_CURSOR.search(line) for line in lines):
@@ -2116,10 +2138,12 @@ _RESET_HINT_IDS = frozenset().union(
 
 def _recovery_progress(recognition: Recognition) -> bool:
     """Positive working output or an exact one-turn tool request shows progress."""
+    # The danger veto decides who answers the box, not whether the agent works.
+    exact_box = recognition.approval_prompt or bool(recognition.approval_danger)
     if recognition.provider == "claude":
         return (recognition.state is SessionState.ACTIVE and recognition.active_evidence) or (
             recognition.state is SessionState.APPROVAL_PENDING
-            and recognition.approval_prompt
+            and exact_box
             and recognition.matched_ids == ("claude/tool-approval",)
             and not recognition.vetoes
         )
@@ -2130,7 +2154,7 @@ def _recovery_progress(recognition: Recognition) -> bool:
         )
         or (
             recognition.state is SessionState.APPROVAL_PENDING
-            and recognition.approval_prompt
+            and exact_box
             and recognition.matched_ids == ("codex/tool-approval",)
             and not recognition.vetoes
         )

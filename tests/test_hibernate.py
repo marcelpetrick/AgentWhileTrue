@@ -14,6 +14,7 @@ numbered menu is skipped because Enter there would pick an item.
 import io
 import os
 import re
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -21,13 +22,14 @@ import pytest
 
 from agent_while_true import cli
 from agent_while_true.config import Config, Mode
-from agent_while_true.fsm import HIBERNATE_MESSAGE, whip_keystrokes
+from agent_while_true.fsm import HIBERNATE_MESSAGE, WHOLE_WINDOW_ROWS, whip_keystrokes
 from agent_while_true.lock import SingleInstanceLock
 from agent_while_true.quota import Availability
 from agent_while_true.ui import render_status
 from tests import harness as harness_module
 from tests import screens
 from tests.pty_dashboard import Dashboard
+from tests.test_approval_capture_boundary import RecordingTerminal
 
 CLAUDE = "/Sessions/1"
 CODEX = "/Sessions/2"
@@ -131,6 +133,27 @@ def test_an_unknown_menu_with_its_cursor_on_an_item_is_skipped(tmp_path: Path) -
     kit, claude, codex = _kit(tmp_path, codex=menu)
 
     assert kit.supervisor.hibernate() == {claude: "delivered", codex: "menu-on-screen"}
+
+
+@pytest.mark.parametrize("visible_lines", [1, 2, 40])
+def test_a_menu_cursor_above_the_configured_tail_is_still_a_menu(
+    tmp_path: Path, visible_lines: int
+) -> None:
+    menu = ["  \u203a 1. Something new", *["    more"] * 45, "    2. Something else"]
+    kit, _, codex = _kit(tmp_path, codex=menu)
+    kit.supervisor.config = replace(kit.supervisor.config, visible_lines=visible_lines)
+
+    assert kit.supervisor.hibernate()[codex] == "menu-on-screen"
+    assert [session for session, _ in kit.sent] == [CLAUDE]
+
+
+def test_the_menu_check_reads_the_whole_window(tmp_path: Path) -> None:
+    kit, _, _ = _kit(tmp_path)
+    terminal = RecordingTerminal(kit.terminal)
+    kit.supervisor.terminal = terminal
+
+    assert set(kit.supervisor.hibernate().values()) == {"delivered"}
+    assert terminal.reads == [40, WHOLE_WINDOW_ROWS] * 2
 
 
 def test_observe_mode_types_nothing(tmp_path: Path) -> None:

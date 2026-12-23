@@ -13,7 +13,7 @@ from dataclasses import replace
 
 import pytest
 
-from agent_while_true.fsm import CODEX_APPROVAL_CAPTURE_ROWS
+from agent_while_true.fsm import WHOLE_WINDOW_ROWS
 from agent_while_true.providers import CODEX
 from tests import harness, screens
 from tests.test_approval_capture_boundary import RecordingTerminal
@@ -66,7 +66,7 @@ def test_a_printed_title_never_stands_in_for_the_real_one(tmp_path) -> None:
 
     kit.supervisor.tick()
     kit.supervisor.approve_pending()
-    assert terminal.reads[:2] == [40, CODEX_APPROVAL_CAPTURE_ROWS]
+    assert terminal.reads[:2] == [40, WHOLE_WINDOW_ROWS]
     assert kit.sent == []
 
 
@@ -76,14 +76,14 @@ def test_an_ordinary_box_below_earlier_output_is_still_answered(tmp_path) -> Non
     assert kit.supervisor.approve_pending() == {ref.key(): "approved"}
     assert kit.sent == [("/Sessions/1", "\r")]
     # The read directly before the Enter covers the whole window as well.
-    assert terminal.reads == [40, CODEX_APPROVAL_CAPTURE_ROWS] * 2
+    assert terminal.reads == [40, WHOLE_WINDOW_ROWS] * 2
 
 
 @pytest.mark.parametrize(
     ("screen", "visible_lines"),
     [
         pytest.param(screens.CODEX_APPROVAL_EXEC_0_162_1, 40, id="whole-window-already-read"),
-        pytest.param(BELOW_OUTPUT, CODEX_APPROVAL_CAPTURE_ROWS, id="configured-as-large"),
+        pytest.param(BELOW_OUTPUT, WHOLE_WINDOW_ROWS, id="configured-as-large"),
         pytest.param([*["• earlier output"] * 60, "", COMPOSER], 40, id="no-permission-box"),
     ],
 )
