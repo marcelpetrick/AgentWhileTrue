@@ -425,7 +425,10 @@ For prompt recognition, the panel-trimmed candidate is accepted only when it
 contains a recognized self-healing wait and proposes no action. All actionable
 menu/reset recognition keeps the original latest-turn scope: panel-like
 assistant prose must never expose a historical action. Composer and permission
-checks still use the original full screen. Verification of a self-healing footer records
+checks still use the original full screen. Panel rows are never working output:
+a limit with only the panel below it is no recovery evidence. The reset prompt's
+Enter is withheld while the framed input box holds a draft, on its cursor row or
+on the rows below it. Verification of a self-healing footer records
 `armed-provider-wait`, retains the limit sighting and never claims that quota
 has returned, even when the footer also offers paid credits.
 Quota is used the other way round from a

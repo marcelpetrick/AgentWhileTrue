@@ -754,7 +754,8 @@ the session stays manual. In the hour repeated by a time change, the later pass
 is meant. A bare Claude reset clock that has already passed rolls to tomorrow,
 except on a banner whose only window is the five-hour one: that window cannot reset more
 than five hours after it is printed (six with margin), so a clock first seen
-up to 18 hours past has passed and gets its trial. Codex's banner may carry Pro, Plus or
+up to 18 hours past has passed and gets its trial, also after midnight:
+`resets 11:50pm` first seen at 00:20 is last evening's reset. Codex's banner may carry Pro, Plus or
 `Visit .../settings/usage` purchase hints before `try again at`; the hint is
 never followed, and an admin-request banner stays manual.
 Ask mode also requires provider-confirmed availability: a confirmation at the
@@ -783,7 +784,9 @@ previous attempt's verification finishes (normally one second plus latency), so
 the delays are not absolute offsets from the reset. Near deadlines wake the scan
 loop sooner than its ordinary interval.
 Successful recovery requires two working observations at least three seconds
-apart; an exact one-time tool request also counts as progress. A brief Working
+apart; an exact one-time tool request also counts as progress. Claude's
+background-agent panel does not: its rows say nothing about the main thread. A
+brief Working
 redraw followed by the identical limit keeps the original
 reset and spent attempt count, including across a watcher restart. A matching
 fresh absolute provider reset can establish a genuinely later episode; a

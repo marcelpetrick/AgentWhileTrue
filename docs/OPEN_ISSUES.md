@@ -220,10 +220,13 @@ These are deliberate limits, not pending implementation bugs:
 
 - A clock-only prompt first observed after its apparent reset cannot be dated
   retroactively unless persisted first-sighting or corroborating absolute quota
-  evidence exists. The supervisor refuses instead of guessing a date.
+  evidence exists. The supervisor refuses instead of guessing a date. Claude's
+  five-hour banner is the exception: its window bounds the date
+  ([USAGE.md, timed retries](USAGE.md#timed-retries)).
 - Claude's "usage limit has reset · (press) enter to continue" authorises input
   only on a process this supervisor instance saw held at a limit, or with
-  Claude's own limit banner in the same turn. The sighting is not persisted,
+  Claude's own limit banner in the same turn, and never while the framed input
+  box shows a draft. The sighting is not persisted,
   so after a restart an affordance whose banner has scrolled out of its turn
   is left to a human rather than trusting a screen the supervisor cannot tie
   to a limit.

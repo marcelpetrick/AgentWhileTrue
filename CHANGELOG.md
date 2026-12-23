@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.54] - 2026-12-23
+
+### Fixed
+
+- Never press Enter at Claude's reset prompt while the input box holds a draft
+  that starts below its cursor row.
+- Read a five-hour reset clock first seen after midnight as last evening's, so
+  the continuation is not a day late.
+- Claude's background-agent panel below a limit no longer counts as recovery.
+
 ## [0.83.53] - 2026-12-23
 
 ### Changed

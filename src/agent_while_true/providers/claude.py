@@ -409,7 +409,8 @@ class ClaudeAdapter(ProviderAdapter):
 
         Only the exact limit composer whose sole window limit is the five-hour
         one qualifies, the one screen that can get a timed trial:
-        a bare clock that would roll more than five hours ahead has passed.
+        a bare clock more than five hours ahead, today or rolled to tomorrow,
+        names a reset that has passed.
         A weekly, model, unknown or uncharted limit keeps the roll-forward.
         """
         ids = set(matched_ids)
@@ -475,6 +476,11 @@ class ClaudeAdapter(ProviderAdapter):
             result,
             composer_empty=composer_empty,
             active_evidence=_working(lines, result),
+            # Enter would submit a draft. One on the cursor row already starts a
+            # new turn; one on the rows below it leaves the affordance live.
+            input_ready=not (
+                result.state is SessionState.READY_TO_RESUME and _draft_below_cursor(lines)
+            ),
             background_agents=panel_start != end
             or any(_STOP_AGENTS_HINT.search(line) for line in lines[max(0, end - 8) : end]),
             approval_prompt=block is not None and not danger,
@@ -694,7 +700,11 @@ def _limit_composer_headline(
 
 
 def _working(lines: list[str], result: Recognition) -> bool:
-    """Claude visibly working below any limit banner: spinner or assistant output."""
+    """Claude visibly working below any limit banner: spinner or assistant output.
+
+    The background-agent panel marks its selected row with the assistant glyph.
+    It is chrome that says nothing about the main thread, so it is cut first.
+    """
     if result.state is not SessionState.ACTIVE or result.matches:
         return False
     last_limit = max(
@@ -705,8 +715,13 @@ def _working(lines: list[str], result: Recognition) -> bool:
         ),
         default=-1,
     )
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    end = _without_agent_panel(lines, end)
     return any(
-        _WORKING_ROW.search(line) or _ASSISTANT_ROW.match(line) for line in lines[last_limit + 1 :]
+        _WORKING_ROW.search(line) or _ASSISTANT_ROW.match(line)
+        for line in lines[last_limit + 1 : end]
     )
 
 
@@ -767,6 +782,26 @@ def _composer_empty(lines: list[str]) -> bool:
                 return False
             return index + 1 < end and bool(_RULE_ROW.match(lines[index + 1]))
     return False
+
+
+def _draft_below_cursor(lines: list[str]) -> bool:
+    """Whether the newest framed, empty cursor row has draft text below it.
+
+    The input box is the lowest cursor row directly under a solid rule. Only
+    its closing rule may follow an empty cursor row; any other row there is a
+    draft begun with Shift+Enter. The whole screen is searched because a long
+    draft pushes the cursor row far up. A cursor row without a rule above it is
+    an unframed composer, which shows no draft this way.
+    """
+    below = next(
+        (
+            lines[index + 1 : index + 2]
+            for index in range(len(lines) - 1, 0, -1)
+            if lines[index].strip() == _COMPOSER_GLYPH and _RULE_ROW.match(lines[index - 1])
+        ),
+        None,
+    )
+    return below is not None and not any(_RULE_ROW.match(line) for line in below)
 
 
 #: How many rows below the question a menu item may sit: four items, wrapped

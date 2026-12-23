@@ -230,7 +230,8 @@ def parse_reset(
     clock already past then has passed today and does not roll to tomorrow.
 
     ``horizon`` bounds how far ahead of its printing a bare clock can lie (a
-    five-hour window): a passed clock whose roll would land beyond it has passed.
+    five-hour window): a passed clock whose roll would land beyond it has passed,
+    and one still ahead today but beyond it is yesterday's, seen after midnight.
     """
     dated, explicit = _parse_explicit_date(text, now)
     if dated:
@@ -271,5 +272,7 @@ def parse_reset(
         and (horizon is None or tomorrow.astimezone(UTC) - instant <= horizon)
     ):
         candidate = tomorrow
+    elif horizon is not None and candidate.astimezone(UTC) - instant > horizon:
+        candidate = _later_pass(candidate - timedelta(days=1))
 
     return candidate.astimezone(now.tzinfo)
