@@ -97,12 +97,13 @@ _HEADERS = (
     "SESSION",
 )
 _WIDTHS = (3, 7, 10, 20, 18, 12, 16, 16, 10, 12, 7, 0)
-_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+#: Controls, and the two separators at which str.splitlines() also breaks a row.
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 _ESCAPE_RE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]")
 
 
 def safe_text(value: object) -> str:
-    """Remove terminal controls and undecodable bytes before text is displayed.
+    """Remove controls, line separators and undecodable bytes before text is displayed.
 
     A file name that is not UTF-8 reaches Python as lone surrogates, which a
     UTF-8 terminal stream refuses to write.

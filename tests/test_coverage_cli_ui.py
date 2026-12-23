@@ -175,9 +175,9 @@ def test_an_interactive_run_without_a_service_starts_its_own_watcher(
 
 def test_a_whip_reports_a_tab_it_refused_as_skipped(tmp_path: Path) -> None:
     kit = _claude_kit(tmp_path, screens.CLAUDE_IDLE_COMPOSER, config=Config(mode=Mode.AUTO))
-    # A different process now runs in the watched tab: it must never be typed into.
-    replacement = kit.inspector.add_claude(4999, start_time=777)
-    kit.terminal.sessions[TAB].foreground_pid = replacement.identity.pid
+    # A shell now runs in the watched tab: it must never be typed into.
+    shell = kit.inspector.add_shell(4999, start_time=777)
+    kit.terminal.sessions[TAB].foreground_pid = shell.identity.pid
     lock = SingleInstanceLock.in_directory(tmp_path / "runtime")
     lock.acquire()
     counter = whip.WhipCounter(rng=random.Random(3))

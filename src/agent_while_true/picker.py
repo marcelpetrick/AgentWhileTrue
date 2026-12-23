@@ -219,7 +219,7 @@ def pick_with_fzf(candidates: Sequence[Candidate]) -> list[Candidate] | None:
     if completed.returncode != 0:
         return None
     chosen: list[Candidate] = []
-    # Not splitlines(): a directory name may hold other line separators.
+    # Not splitlines(): only "\n" separates the rows written above.
     for line in completed.stdout.split("\n"):
         head = line.split(_FZF_DELIMITER, 1)[0]
         if head.isdecimal() and 1 <= int(head) <= len(eligible):

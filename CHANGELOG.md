@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.49] - 2026-12-23
+
+### Fixed
+
+- A tab title or directory name containing a Unicode line or paragraph separator
+  no longer breaks its dashboard row or shifts scrolling; the session picker and
+  `status` drop these characters as well.
+- The dashboard and `logs` now explain in plain language when an agent is left
+  alone because its parent processes could not be read.
+
 ## [0.83.48] - 2026-12-23
 
 ### Fixed

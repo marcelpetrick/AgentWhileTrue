@@ -51,6 +51,8 @@ _REASONS = {
     "screen-unreadable": "The tab could not be read; nothing sent until a read succeeds",
     "retry-state-unreadable": "Saved action history is damaged; continue in the tab",
     "not-automatable:environ-unreadable": "Agent process could not be inspected; answer in its tab",
+    "not-automatable:ancestor-unreadable": "Agent process could not be inspected; "
+    "answer in its tab",
     "quota-stale": "Quota evidence is too old; waiting for a fresh sample",
     "quota-unknown": "Quota is unknown; availability is not assumed",
     "observe-mode": "Observe mode: no input is sent",
