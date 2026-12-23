@@ -23,6 +23,7 @@ from agent_while_true.fsm import ProcessInspector
 from agent_while_true.proc import ProcessGoneError, ProcessInfo
 from agent_while_true.providers import for_process_class
 from agent_while_true.terminal.base import TerminalAdapter, TerminalError, TerminalSession
+from agent_while_true.ui import safe_text
 
 #: Interactive commands. Kept as data so the help text and the parser cannot
 #: drift apart.
@@ -68,7 +69,8 @@ class Candidate:
 
     @property
     def cwd(self) -> str:
-        return self.info.cwd if self.info else "-"
+        """The working directory for display; its name may hold any bytes."""
+        return safe_text(self.info.cwd) if self.info else "-"
 
     @property
     def note(self) -> str:
@@ -217,7 +219,8 @@ def pick_with_fzf(candidates: Sequence[Candidate]) -> list[Candidate] | None:
     if completed.returncode != 0:
         return None
     chosen: list[Candidate] = []
-    for line in completed.stdout.splitlines():
+    # Not splitlines(): a directory name may hold other line separators.
+    for line in completed.stdout.split("\n"):
         head = line.split(_FZF_DELIMITER, 1)[0]
         if head.isdecimal() and 1 <= int(head) <= len(eligible):
             chosen.append(eligible[int(head) - 1])
@@ -243,8 +246,8 @@ class NumberedPicker:
             self.write(render(state))
             try:
                 raw = self.read("> ").strip().lower()
-            except EOFError:
-                # A closed stdin is not consent to watch anything.
+            except EOFError, KeyboardInterrupt:
+                # Neither a closed stdin nor Ctrl+C is consent to watch anything.
                 return None
             if raw in {"q", "quit"}:
                 return None

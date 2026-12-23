@@ -101,9 +101,14 @@ _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _ESCAPE_RE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]")
 
 
-def _safe_text(value: object) -> str:
-    """Remove terminal controls before text reaches an ANSI themed panel."""
-    return _CONTROL_RE.sub("", _ESCAPE_RE.sub("", str(value)))
+def safe_text(value: object) -> str:
+    """Remove terminal controls and undecodable bytes before text is displayed.
+
+    A file name that is not UTF-8 reaches Python as lone surrogates, which a
+    UTF-8 terminal stream refuses to write.
+    """
+    text = str(value).encode("utf-8", errors="replace").decode("utf-8")
+    return _CONTROL_RE.sub("", _ESCAPE_RE.sub("", text))
 
 
 def _cell_width(value: str) -> int:
@@ -116,7 +121,7 @@ def _cell_width(value: str) -> int:
 
 
 def _fit(value: object, width: int) -> str:
-    text = _safe_text(value)
+    text = safe_text(value)
     if width <= 0:
         return ""
     if text.isascii():
@@ -140,7 +145,7 @@ def _fit(value: object, width: int) -> str:
 
 def _wrap(value: object, width: int) -> list[str]:
     """Wrap in one pass, including fields wider than the complete terminal."""
-    text = _safe_text(value)
+    text = safe_text(value)
     if width <= 0:
         return [""]
     if not text:
@@ -209,7 +214,7 @@ def format_reset_in(reset_at: datetime | None, now: datetime) -> str:
 def _row(values: Sequence[str]) -> str:
     parts = []
     for value, width in zip(values, _WIDTHS, strict=True):
-        parts.append(_safe_text(value) if width == 0 else _fit(value, width))
+        parts.append(safe_text(value) if width == 0 else _fit(value, width))
     return " ".join(parts).rstrip()
 
 
@@ -285,7 +290,7 @@ def _styled_row(
 
 def _rule(title: str, width: int, *, color: bool, theme: str) -> str:
     prefix = f"┌─ {title} "
-    prefix = _safe_text(prefix)
+    prefix = safe_text(prefix)
     plain = prefix + "─" * max(1, width - _cell_width(prefix) - 1) + "┐"
     plain = _fit(plain, width)
     return _paint(plain, "structure", color=color, theme=theme)

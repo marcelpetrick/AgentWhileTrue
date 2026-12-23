@@ -34,10 +34,10 @@ def _utc_and_fixed_version(monkeypatch):
 
 
 def test_safe_text_strips_escapes_and_control_characters() -> None:
-    assert ui._safe_text("a\x1b]0;title\x07b\x1b]2;x\x1b\\c\x1b[1;31md") == "abcd"
-    assert ui._safe_text("t\tab\x00\x1f\x7f\x80\x9f!") == "tab!"
-    assert ui._safe_text("\xa0ok") == "\xa0ok"
-    assert ui._safe_text(42) == "42"
+    assert ui.safe_text("a\x1b]0;title\x07b\x1b]2;x\x1b\\c\x1b[1;31md") == "abcd"
+    assert ui.safe_text("t\tab\x00\x1f\x7f\x80\x9f!") == "tab!"
+    assert ui.safe_text("\xa0ok") == "\xa0ok"
+    assert ui.safe_text(42) == "42"
 
 
 def test_cell_width_counts_wide_and_combining_characters() -> None:

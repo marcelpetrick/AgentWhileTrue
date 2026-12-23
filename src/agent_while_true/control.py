@@ -110,12 +110,15 @@ class ControlServer:
         """
         if self._sock is not None:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if self.path.exists():
-            if _is_listening(self.path):
-                raise ControlError(f"another instance owns {self.path}")
-            self.path.unlink(missing_ok=True)
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if self.path.exists():
+                if _is_listening(self.path):
+                    raise ControlError(f"another instance owns {self.path}")
+                self.path.unlink(missing_ok=True)
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        except OSError as exc:
+            raise ControlError(f"cannot serve {self.path}: {exc}") from exc
         try:
             sock.bind(str(self.path))
             self.path.chmod(0o600)
@@ -250,12 +253,19 @@ def _send(connection: socket.socket, payload: dict[str, object]) -> None:
 
 
 def _is_listening(path: Path) -> bool:
+    """Whether a server may own ``path``; only proof of the opposite says no.
+
+    A server that is stuck or busy still owns its socket, but once its backlog
+    is full a connection attempt fails as well.
+    """
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
         probe.settimeout(_SERVE_TIMEOUT_SECONDS)
         try:
             probe.connect(str(path))
-        except OSError:
+        except ConnectionRefusedError, FileNotFoundError:
             return False
+        except OSError:
+            return True
         return True
 
 

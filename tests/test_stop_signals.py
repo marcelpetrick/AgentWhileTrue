@@ -24,6 +24,7 @@ import pytest
 from agent_while_true import cli
 from agent_while_true.config import Config, Mode
 from agent_while_true.control import ControlServer
+from agent_while_true.fsm import Supervisor
 from agent_while_true.lock import SingleInstanceLock
 from tests import harness, screens
 from tests.conftest import REAL_VIEW_WAIT
@@ -204,6 +205,55 @@ def test_repeated_and_late_stop_signals_are_harmless(tmp_path: Path, monkeypatch
     monkeypatch.setattr(cli, "render_line", lambda *args: "")
     assert _loop(kit, Terminal(False), "--observe", "--once") == cli.EXIT_OK
     handlers[signal.SIGTERM](signal.SIGTERM, None)
+
+
+def _auto_kit(tmp_path: Path) -> harness.Harness:
+    """One tab whose permission box auto-yes answers once a scan has seen it."""
+    kit = harness.build(tmp_path, mode=Mode.AUTO)
+    info = kit.inspector.add_claude(4101)
+    ref = kit.terminal.add(
+        "/Sessions/1",
+        shell_pid=101,
+        foreground_pid=info.identity.pid,
+        screen=list(screens.CLAUDE_APPROVAL_YES_NO),
+    )
+    kit.supervisor.select(ref, info.identity, "claude", "api : claude")
+    return kit
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_stop_during_the_scan_leaves_what_follows_it_undone(
+    tmp_path: Path, monkeypatch, stopped: bool
+) -> None:
+    kit = _auto_kit(tmp_path)
+    scan = Supervisor.tick
+    reminders = Mock(return_value={})
+
+    def tick(self: Supervisor) -> list:
+        decisions = scan(self)
+        self.whip_queue["waiting"] = Mock()
+        if stopped:
+            signal.raise_signal(signal.SIGTERM)
+        return decisions
+
+    monkeypatch.setattr(Supervisor, "tick", tick)
+    monkeypatch.setattr(Supervisor, "deliver_queued_whips", reminders)
+    code = _loop(kit, io.StringIO(), "--auto", "--once")
+    assert code == (cli.EXIT_INTERRUPTED if stopped else cli.EXIT_OK)
+    assert len(kit.sent) == (0 if stopped else 1)
+    assert reminders.call_count == (0 if stopped else 1)
+
+
+def test_a_stop_during_the_rediscovery_starts_no_scan(tmp_path: Path, monkeypatch) -> None:
+    kit = _auto_kit(tmp_path)
+    scan = Mock(return_value=[])
+    monkeypatch.setattr(cli, "REDISCOVERY_INTERVAL_SECONDS", 0.0)
+    monkeypatch.setattr(
+        Supervisor, "prune_and_rebind", lambda self: signal.raise_signal(signal.SIGTERM)
+    )
+    monkeypatch.setattr(Supervisor, "tick", scan)
+    assert _loop(kit, io.StringIO(), "--auto", "--once") == cli.EXIT_INTERRUPTED
+    scan.assert_not_called()
 
 
 def _attach(tmp_path: Path, stream: io.StringIO) -> int | None:

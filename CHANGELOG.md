@@ -13,6 +13,33 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.43] - 2026-12-23
+
+### Fixed
+
+- Ask mode no longer takes a key pressed before its question as the answer:
+  anything typed earlier, such as the dashboard's `y`, is discarded first.
+- After Ctrl+C, SIGTERM or SIGHUP a watcher begins no further phase of its scan:
+  no permission prompt is answered and no queued whip reminder is sent.
+- A key sent from an attached dashboard during a scan acts as soon as the scan
+  ends instead of one scan interval later, which matters for the hibernate key.
+- Account labels appear with the next scan when a dashboard attaches while the
+  service is rediscovering tabs.
+- A headless watcher that found the view socket taken retries it every five
+  seconds, so dashboards can attach once the first watcher has left.
+- A watcher that is stuck or busy no longer loses its socket to a second one, and
+  a runtime directory that cannot be used costs the view, not the watcher.
+- `control_unavailable` and `view_unavailable` are logged once per reason instead
+  of on every loop, so they no longer push useful history out of the log.
+- A full disk during a log rotation no longer ends the watcher; logging continues
+  in the new file.
+- `status` and the session picker show directories whose names are not UTF-8 or
+  hold control characters as one plain row instead of failing or drawing false
+  rows.
+- Ctrl+C at the numbered session picker quits without a traceback.
+- Opening help, details or history scrolls to that panel even when a tab title
+  contains the same words.
+
 ## [0.83.42] - 2026-12-23
 
 ### Fixed

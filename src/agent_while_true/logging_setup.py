@@ -90,15 +90,16 @@ class OwnerOnlyRotatingFileHandler(logging.handlers.RotatingFileHandler):
         with contextlib.suppress(OSError):
             if self.stream is not None and self._is_current(self.stream):
                 return
-            successor = self._open()
-            if self.stream is not None:
-                self.stream.close()
-            self.stream = successor
+            # Assigned before the old stream closes: on a full disk that close
+            # fails, and the next record would meet a closed stream.
+            stale, self.stream = self.stream, self._open()
+            if stale is not None:
+                stale.close()
 
     def _is_current(self, stream: TextIOWrapper) -> bool:
         try:
             return os.path.samestat(os.fstat(stream.fileno()), Path(self.baseFilename).stat())
-        except FileNotFoundError:
+        except FileNotFoundError, ValueError:  # ValueError: the stream is closed
             return False
 
     def _open(self) -> TextIOWrapper:

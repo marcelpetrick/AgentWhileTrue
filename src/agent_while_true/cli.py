@@ -21,9 +21,11 @@ import contextlib
 import itertools
 import math
 import os
+import re
 import shutil
 import signal
 import sys
+import termios
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
@@ -74,7 +76,12 @@ from agent_while_true.service_health import HealthMonitor
 from agent_while_true.state_store import StateStore
 from agent_while_true.summary import render_summary
 from agent_while_true.terminal.konsole import KonsoleAdapter
-from agent_while_true.tui import MAX_HISTORY_ENTRIES, DashboardState, TerminalKeys
+from agent_while_true.tui import (
+    MAX_HISTORY_ENTRIES,
+    DashboardState,
+    TerminalKeys,
+    discard_typed_input,
+)
 from agent_while_true.ui import (
     CLEAR_SCREEN,
     HIDE_CURSOR,
@@ -113,6 +120,9 @@ VIEW_IDLE_SECONDS = 60.0
 #: How long an attached view keeps retrying a busy, restarting or silent
 #: service before it closes. One slow reply is normal; a gone service is not.
 VIEW_GIVE_UP_SECONDS = 30.0
+#: How often a service that could not serve its view tries again. Each attempt
+#: connects to whoever holds the socket and wakes that watcher.
+VIEW_RETRY_SECONDS = 5.0
 PREFERENCE_FIELDS_BY_KEY = {
     "t": frozenset({"theme"}),
     "e": frozenset({"show_events"}),
@@ -281,6 +291,10 @@ class _StopRequest:
             self._may_raise = False
             raise _StopRequested
 
+    def stopping(self) -> bool:
+        """Whether to begin nothing more; a signal may change it at any time."""
+        return self.requested
+
     def descriptors(self) -> list[int]:
         """What becomes readable, and stays so, once a stop is requested."""
         return [] if self._wake is None else [self._wake[0]]
@@ -317,6 +331,11 @@ class _StopRequest:
 
 def _confirmer(stream: TextIO, reader: Callable[[str], str]) -> ConfirmCallback:
     def confirm(observation: Observation, decision: Decision) -> bool:
+        try:
+            # A dashboard key pressed during the scan, such as y, is no answer.
+            discard_typed_input()
+        except termios.error:
+            return False
         action = decision.action
         keys = action.kind.value if action else "?"
         stream.write(
@@ -494,6 +513,8 @@ class _InputControl:
         #: instance that deferred its arming has seen one by definition.
         self.successor_seen = deferred is not None
         self.note = ""
+        #: Why the socket is not served, as last logged.
+        self.unserved = ""
 
     def tick(self, config: Config) -> tuple[Config, str]:
         """Serve what is waiting, then re-arm if the successor is gone."""
@@ -518,12 +539,11 @@ class _InputControl:
 
     def _match_socket_to_lock(self) -> None:
         if self.lock.held and not self.server.active:
-            try:
-                self.server.start()
-            except ControlError as exc:
-                # Usually a predecessor that has not closed its socket yet.
-                # Trying again next tick is enough; nothing depends on it.
-                self.supervisor.log.warning("control_unavailable", reason=str(exc))
+            # Usually a predecessor that has not closed its socket yet.
+            # Trying again next tick is enough; nothing depends on it.
+            self.unserved = _start_server(
+                self.server, self.supervisor, "control_unavailable", self.unserved
+            )
         elif not self.lock.held and self.server.active:
             self.server.close()
 
@@ -813,12 +833,25 @@ def _animate_whip(
     )
 
 
-def _start_view(view: ControlServer, supervisor: Supervisor) -> None:
-    """Serve the dashboard to attaching viewers; a failure only costs the view."""
+def _start_server(server: ControlServer, supervisor: Supervisor, event: str, unserved: str) -> str:
+    """Try to serve; return why that failed, or nothing.
+
+    ``unserved`` is the previous attempt's result. The callers retry for as long
+    as they run, so a reason is logged only when it is a new one.
+    """
     try:
-        view.start()
+        server.start()
     except ControlError as exc:
-        supervisor.log.warning("view_unavailable", reason=str(exc))
+        reason = str(exc)
+        if reason != unserved:
+            supervisor.log.warning(event, reason=reason)
+        return reason
+    return ""
+
+
+def _start_view(view: ControlServer, supervisor: Supervisor, unserved: str = "") -> str:
+    """Serve the dashboard to attaching viewers; a failure only costs the view."""
+    return _start_server(view, supervisor, "view_unavailable", unserved)
 
 
 def _bounded_int(value: object, default: int, low: int, high: int) -> int:
@@ -1022,6 +1055,7 @@ def _loop(
     last_event = ""
     preferences_warning = ""
     unsaved_preference_fields: set[str] = set()
+    #: Pattern for the header row of the panel that was just opened.
     focus_section = ""
     event_history: list[str] = []
     headless_lines: dict[str, str] = {}
@@ -1049,8 +1083,9 @@ def _loop(
     # which attach instead of starting a second watcher (maintainer request
     # 2026-11-20). It holds this socket whatever its mode or input control.
     view = ControlServer.in_directory(config.resolved_runtime_dir(), VIEW_SOCKET_FILENAME)
-    if not interactive and not args.once:
-        _start_view(view, supervisor)
+    serves_view = not interactive and not args.once
+    view_unserved = _start_view(view, supervisor) if serves_view else ""
+    next_view_start = time.monotonic() + VIEW_RETRY_SECONDS
 
     def wakers() -> list[int]:
         """What must not wait for the next key, scan or attached request."""
@@ -1098,8 +1133,10 @@ def _loop(
         if height:
             frame_lines = frame.splitlines()
             if focus_section:
-                for index, line in enumerate(frame_lines):
-                    if focus_section in line:
+                # A tab title may hold the same words. A panel's name starts its
+                # row, and the panels follow the session list: search upwards.
+                for index in reversed(range(len(frame_lines))):
+                    if re.search(f"│ {focus_section}", frame_lines[index]):
                         header_rows = viewport_header_rows(height)
                         dashboard.scroll_offset = max(0, index - header_rows)
                         break
@@ -1117,11 +1154,11 @@ def _loop(
         if dashboard.handle(key):
             return True
         if key.lower() == "d" or key in {"[", "]"}:
-            focus_section = "DETAIL " if dashboard.details_visible else ""
+            focus_section = r"DETAIL \d+/\d+ \(" if dashboard.details_visible else ""
         elif key.lower() in {"h", "?"}:
-            focus_section = "KEYS" if dashboard.help_visible else ""
+            focus_section = "KEYS " if dashboard.help_visible else ""
         elif key.lower() == "e":
-            focus_section = "HISTORY " if dashboard.show_events else ""
+            focus_section = r"HISTORY \(last " if dashboard.show_events else ""
         if key.lower() == "s":
             metrics.reset()
         if key.lower() == "s" or key in {"+", "=", "-", "_"}:
@@ -1252,7 +1289,7 @@ def _loop(
         finally:
             scanning = False
 
-    if not interactive and not args.once:
+    if serves_view:
         supervisor.step_hook = serve_during_scan
 
     standby = False
@@ -1261,6 +1298,10 @@ def _loop(
             previously_owned_input = lock.held
             config, control_note = control.tick(config)
             last_event = control_note or last_event
+            if serves_view and not view.active and time.monotonic() >= next_view_start:
+                # The socket belonged to another watcher, which may have left.
+                view_unserved = _start_view(view, supervisor, view_unserved)
+                next_view_start = time.monotonic() + VIEW_RETRY_SECONDS
             # Keys held during the last scan go first, ahead of newer ones.
             while deferred_keys:
                 apply_key(deferred_keys.pop(0), remote=True)
@@ -1269,7 +1310,7 @@ def _loop(
                 # Nobody is looking any more: no public status requests for nobody.
                 health.stop()
                 viewed_at = None
-            if not interactive and not args.once and control.rearm is not None and not lock.held:
+            if serves_view and control.rearm is not None and not lock.held:
                 # A deferred input-capable service is not another observer.
                 # The lock remains authoritative even if its holder has no
                 # control socket. Do no terminal, quota, history or metric work.
@@ -1289,11 +1330,16 @@ def _loop(
             monotonic_now = time.monotonic()
             if not dashboard.paused and (dashboard.rescan_requested or monotonic_now >= next_scan):
                 if dashboard.rescan_requested or monotonic_now >= next_rediscovery:
+                    # Cleared first: a dashboard that attaches while this one
+                    # runs asks for another.
+                    dashboard.rescan_requested = False
                     supervisor.prune_and_rebind()
                     if args.all:
                         _sync_all_sessions(supervisor, show_accounts=accounts_shown)
                     next_rediscovery = monotonic_now + REDISCOVERY_INTERVAL_SECONDS
-                    dashboard.rescan_requested = False
+                # A stop is honoured between the steps that may type.
+                if stop.stopping():
+                    break
                 decisions = supervisor.tick()
                 metrics.record(
                     supervisor.sessions.values(),
@@ -1305,10 +1351,10 @@ def _loop(
                     # One-shot frames have no interactive history feed, but
                     # must still explain why the observation cannot act.
                     last_event = explain_reason(decisions[0].reason)
-                if dashboard.auto_yes and lock.held:
+                if dashboard.auto_yes and lock.held and not stop.stopping():
                     approvals = supervisor.approve_pending()
                     last_event = _approval_summary(approvals) or last_event
-                if supervisor.whip_queue:
+                if supervisor.whip_queue and not stop.stopping():
                     last_event = (
                         _deliver_queued_whips(supervisor, lock, whip_counter, config) or last_event
                     )
@@ -1352,10 +1398,13 @@ def _loop(
             stream.flush()
             if args.once:
                 return EXIT_INTERRUPTED if stop.requested else EXIT_OK
-            # Nothing advances next_scan while paused.
-            timeout = (
-                dashboard.interval if dashboard.paused else max(0.0, next_scan - time.monotonic())
-            )
+            if deferred_keys:
+                timeout = 0.0
+            elif dashboard.paused:
+                # Nothing advances next_scan while paused.
+                timeout = dashboard.interval
+            else:
+                timeout = max(0.0, next_scan - time.monotonic())
             if interactive:
                 key = keys.read(timeout)
                 if apply_key(key):

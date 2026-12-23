@@ -177,6 +177,12 @@ class TerminalKeys:
         return self._queued.popleft() if self._queued else ""
 
 
+def discard_typed_input() -> None:
+    """Forget what was typed so far, so that it cannot answer a new question."""
+    if sys.stdin.isatty():
+        termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
+
+
 def _read_burst(descriptor: int) -> str:
     """Drain the waiting input; return its keys, or nothing if nobody typed it.
 
