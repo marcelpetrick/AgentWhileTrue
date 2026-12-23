@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.45] - 2026-12-23
+
+### Fixed
+
+- Claude Code tabs that run Codex as a tool server are supervised again. A Codex
+  child process now only confirms a Codex launcher; conflicting evidence in the
+  process itself still refuses.
+- An unreadable answer from the Claude account lookup shows the account as
+  unavailable instead of stopping the watcher.
+
 ## [0.83.44] - 2026-12-23
 
 ### Fixed

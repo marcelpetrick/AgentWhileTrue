@@ -174,7 +174,9 @@ def _codex_signals(info: ProcessInfo, child_comms: tuple[str, ...]) -> list[str]
         signals.append("node-shim-argv=codex")
     if any(arg.endswith("/@openai/codex/bin/codex.js") for arg in info.cmdline):
         signals.append("node-shim-script=codex.js")
-    if "codex" in child_comms:
+    # The child only confirms a launcher: any agent or shell can start Codex, for
+    # example Claude Code with Codex as a tool server.
+    if signals and "codex" in child_comms:
         signals.append("native-child=codex")
     return signals
 

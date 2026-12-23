@@ -271,7 +271,7 @@ def claude_email(*, config_dir: Path | None = None, default: bool = False) -> st
             env=environment,
         )
         document = json.loads(completed.stdout) if completed.returncode == 0 else None
-    except OSError, subprocess.TimeoutExpired, json.JSONDecodeError:
+    except OSError, subprocess.TimeoutExpired, ValueError:  # undecodable or not JSON
         return None
     if not isinstance(document, dict) or document.get("loggedIn") is not True:
         return None
