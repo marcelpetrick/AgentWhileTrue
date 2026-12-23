@@ -13,6 +13,18 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.56] - 2026-12-23
+
+### Fixed
+
+- Retry the exact Codex model-capacity error above the status and key-hint
+  rows of Codex 0.172.0 and 0.179.0 as well. The queue hint, unknown footers
+  and drafts are still refused.
+- Report a Codex permission box as pending when its title is clipped or above
+  the rows read. Such a box is always left to the operator.
+- Find `codex` in `~/.local/bin` for the read-only quota request when the
+  service's PATH lacks it.
+
 ## [0.83.55] - 2026-12-23
 
 ### Fixed

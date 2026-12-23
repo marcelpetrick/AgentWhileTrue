@@ -70,13 +70,14 @@ def handshake() -> bytes:
 def proxy_factory(monkeypatch):
     proxies = []
     monkeypatch.setattr(rpc.os, "urandom", lambda count: b"x" * count)
+    monkeypatch.setattr(rpc.shutil, "which", lambda name: f"/fixture/bin/{name}")
 
     def make(output):
         proxy = Proxy(output)
         proxies.append(proxy)
 
         def popen(command, **kwargs):
-            assert command == ["codex", "app-server", "proxy"]
+            assert command == ["/fixture/bin/codex", "app-server", "proxy"]
             assert kwargs["env"]["CODEX_HOME"] == "/fixture/profile"
             assert kwargs["stderr"] == subprocess.DEVNULL
             return proxy

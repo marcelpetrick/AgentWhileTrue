@@ -36,7 +36,7 @@ from agent_while_true.providers.base import (
 from agent_while_true.states import SessionState
 
 NAME: Final = "codex"
-PATTERNS_VERSION: Final = "codex-0.179-usage-notice/18"
+PATTERNS_VERSION: Final = "codex-0.179-capacity-footer/19"
 #: The latest release whose screens and strings were read. Only the newest
 #: Codex CLI release is supported; older ones are not tracked.
 VERIFIED_VERSIONS: Final = ("0.173.0",)
@@ -183,6 +183,12 @@ _CAPACITY_STATUS_FOOTER = re.compile(
     r" · Context \d{1,3}% left · (?:~|/)\S+ · (?:GPT|codex|o\d)[\w.-]+"
     r" · [\w.-]+ · [\w./-]+ · Context \d{1,3}% used · 5h \d{1,3}% left (?:· )?…\s*$",
     re.IGNORECASE,
+)
+
+#: Codex's exact key-hint row with its optional warning counter. The queue hint
+#: and the Plan-mode hint never sit below an eligible capacity error.
+_SHORTCUTS_FOOTER = re.compile(
+    r"^\s*← for agents · \? for shortcuts(?:\s+⚠ \d+ warnings? · f2 to view)?\s*$"
 )
 
 _LIMIT_BANNER_START = re.compile(r"^[▌■]\s+You've hit your usage limit\.")
@@ -596,10 +602,13 @@ class CodexAdapter(ProviderAdapter):
             if footer_visible
             else None
         )
-        if manual is not None and "codex/tool-approval" in manual.matched_ids:
-            # A current overlay with an incomplete/hidden preview still blocks
-            # work. Keep it visible as manual approval, without an answerable
-            # fingerprint or any composer/resume input path.
+        if manual is not None and (
+            "codex/tool-approval" in manual.matched_ids or _yes_menu_above_footer(lines)
+        ):
+            # A current overlay with an incomplete/hidden preview, or with its
+            # title clipped or above the rows read, still blocks work. Keep it
+            # visible as manual approval, without an answerable fingerprint or
+            # any composer/resume input path.
             return replace(
                 manual,
                 state=SessionState.APPROVAL_PENDING,
@@ -722,6 +731,9 @@ class CodexAdapter(ProviderAdapter):
             and all(
                 _CAPACITY_STATUS_FOOTER.fullmatch(line)
                 or _CODEX_STATUS_FOOTER.fullmatch(line)
+                or _CONTEXT_STATUS_FOOTER.fullmatch(line)
+                or _FULL_STATUS_FOOTER.fullmatch(line)
+                or _SHORTCUTS_FOOTER.fullmatch(line)
                 or line.strip() == "? for shortcuts"
                 for line in trailing
             )
@@ -828,14 +840,10 @@ def _joined_rows(lines: list[str]) -> str:
     return " ".join(normalise_typography(line).strip() for line in lines)
 
 
-def _approval_block(lines: list[str]) -> list[str] | None:
-    """Return one exact Codex 0.173.0 one-turn approval overlay.
+def _menu_above_footer(lines: list[str]) -> tuple[int, int, int] | None:
+    """Locate the menu directly above the exact approval footer ending the screen.
 
-    The visible cursor must already select item 1. Every remaining choice is
-    matched as part of a title-specific complete menu, so Enter cannot select a
-    persistent rule, session mode, strict-review mode, denial or arbitrary
-    question. Command, path, reason and input preview rows are deliberately
-    opaque but bounded and fingerprinted with the menu.
+    Returns its cursor row on item 1, its last row and the end of the footer.
     """
     end = len(lines)
     while end and not lines[end - 1].strip():
@@ -854,15 +862,39 @@ def _approval_block(lines: list[str]) -> list[str] | None:
     last = footer - 1
     while last >= 0 and not lines[last].strip():
         last -= 1
-    selected = -1
     for row in range(last, max(-1, last - 12), -1):
         if _SELECTED_OPTION.fullmatch(normalise_typography(lines[row])):
-            selected = row
-            break
+            return row, last, end
         if not lines[row].strip():
             return None
-    if selected < 0:
+    return None
+
+
+def _yes_menu_above_footer(lines: list[str]) -> bool:
+    """A permission menu waits with its cursor on "1. Yes, ...", title or not.
+
+    This only reports a waiting box; it never makes one answerable.
+    """
+    menu = _menu_above_footer(lines)
+    if menu is None:
+        return False
+    option = _SELECTED_OPTION.fullmatch(normalise_typography(lines[menu[0]]))
+    return option is not None and option.group("label").startswith("Yes, ")
+
+
+def _approval_block(lines: list[str]) -> list[str] | None:
+    """Return one exact Codex 0.173.0 one-turn approval overlay.
+
+    The visible cursor must already select item 1. Every remaining choice is
+    matched as part of a title-specific complete menu, so Enter cannot select a
+    persistent rule, session mode, strict-review mode, denial or arbitrary
+    question. Command, path, reason and input preview rows are deliberately
+    opaque but bounded and fingerprinted with the menu.
+    """
+    menu = _menu_above_footer(lines)
+    if menu is None:
         return None
+    selected, last, end = menu
 
     items: list[str] = []
     expected = 1

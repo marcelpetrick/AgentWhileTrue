@@ -106,7 +106,8 @@ both the default and `codex-dmo` profile retain their own quota/account binding.
 When the selected process has no rollout file (the detached Codex app-server
 layout), AWT uses `codex app-server proxy` for a read-only account quota request.
 It does not start a server, log in, submit work, spend reset credits or change
-models. The response must match the process's private local account identity;
+models. `codex` is found in `~/.local/bin` when the service's PATH lacks it. The
+response must match the process's private local account identity;
 the process start time, profile and account are checked again after the read.
 An explicit ordinary-usage allowance and valid windows are required. Missing
 allowance, unsupported caps or any binding mismatch fail closed. Any exhausted

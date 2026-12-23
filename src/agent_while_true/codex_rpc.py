@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import selectors
+import shutil
 import struct
 import subprocess
 import time
@@ -175,6 +176,20 @@ class _Connection:
             return cast(dict[str, object], message["result"])
 
 
+def _codex_executable() -> str:
+    """``codex`` on PATH, else an executable ``~/.local/bin/codex``.
+
+    A systemd user service usually runs without ``~/.local/bin`` on its PATH.
+    """
+    found = shutil.which("codex")
+    if found is not None:
+        return found
+    installed = Path.home() / ".local" / "bin" / "codex"
+    if installed.is_file() and os.access(installed, os.X_OK):
+        return str(installed)
+    raise CodexRPCError("daemon-executable-missing")
+
+
 def read_daemon_quota(home: Path) -> dict[str, object]:
     """Read account/rateLimits/read without modifying daemon/provider state.
 
@@ -187,7 +202,7 @@ def read_daemon_quota(home: Path) -> dict[str, object]:
     try:
         deadline = time.monotonic() + _TIMEOUT
         child = subprocess.Popen(
-            ["codex", "app-server", "proxy"],
+            [_codex_executable(), "app-server", "proxy"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,

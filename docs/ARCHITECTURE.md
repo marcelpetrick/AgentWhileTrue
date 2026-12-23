@@ -298,7 +298,8 @@ owner-private auth file before and after reading. Its bounded LRU cache retains
 the actual observation time (60-second successes, 10-second failures), and every
 cache hit revalidates that binding. No raw account or environment value is logged.
 `codex_rpc` starts only `codex app-server proxy` against the existing local
-daemon and speaks its WebSocket transport over pipes. Its only application RPCs
+daemon, with `codex` taken from PATH or else from `~/.local/bin`, and speaks its
+WebSocket transport over pipes. Its only application RPCs
 are initialize/initialized and `account/rateLimits/read`; initialization requests
 explicit OAuth so it cannot launch an automatic sign-in flow. The five-second,
 512-KiB, 64-frame read cleans up only its own proxy. It never opens a thread,
@@ -332,9 +333,11 @@ judged before recap, usage-notice and background-terminal rows are dropped, and
 a second approval title anywhere above makes the box manual. An exact Codex box
 is always `APPROVAL_PENDING` without a reset time; other matched patterns still
 make the gate refuse it as `conflicting-permission-context`. A box that is not
-exact but still shows its title and footer is also `APPROVAL_PENDING` without a
-reset time, and is left to the operator; an edit overlay without a destination
-is not exact.
+exact is also `APPROVAL_PENDING` without a reset time, and is left to the
+operator, when its footer ends the screen and either its title is visible or
+the menu directly above the footer has the cursor on a `1. Yes, ...` row. The
+title may be clipped or lie above the rows that were read; an edit overlay
+without a destination is not exact.
 
 A solid row counts as the top of a Claude file box only with two dashed rules
 between it and the question; otherwise it is preview content.
