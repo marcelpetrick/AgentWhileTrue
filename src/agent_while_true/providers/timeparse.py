@@ -11,7 +11,7 @@ time means the supervisor waits for a provider signal instead of guessing.
 """
 
 import re
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import MAXYEAR, MINYEAR, UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -140,6 +140,11 @@ def _later_pass(clock: datetime) -> datetime:
     return max(passes, key=lambda moment: moment.astimezone(UTC))
 
 
+def _in_calendar(moment: datetime) -> datetime | None:
+    """``moment``, unless a zone change or a grace period could leave the calendar."""
+    return moment if MINYEAR < moment.year < MAXYEAR else None
+
+
 def _apply_meridiem(hour: int, meridiem: str | None) -> int | None:
     if meridiem is None:
         return hour if 0 <= hour < HOURS_PER_DAY else None
@@ -156,14 +161,15 @@ def parse_relative(text: str, now: datetime) -> datetime | None:
     match = _RELATIVE_RE.search(text)
     if match is None or not any(match.group(name) for name in ("hours", "minutes", "seconds")):
         return None
-    delta = timedelta(
-        hours=int(match.group("hours") or 0),
-        minutes=int(match.group("minutes") or 0),
-        seconds=int(match.group("seconds") or 0),
-    )
-    if delta == timedelta(0):
+    try:
+        delta = timedelta(
+            hours=int(match.group("hours") or 0),
+            minutes=int(match.group("minutes") or 0),
+            seconds=int(match.group("seconds") or 0),
+        )
+        return _in_calendar(now + delta) if delta else None
+    except OverflowError, ValueError:
         return None
-    return now + delta
 
 
 def _parse_explicit_date(text: str, now: datetime) -> tuple[bool, datetime | None]:
@@ -195,9 +201,9 @@ def _parse_explicit_date(text: str, now: datetime) -> tuple[bool, datetime | Non
         # "Dec 31" still on screen in January names the reset that has passed.
         if not year and candidate - now > MAX_YEARLESS_AHEAD:
             candidate = candidate.replace(year=candidate.year - 1)
-    except KeyError, ValueError:
+        return True, _in_calendar(_later_pass(candidate).astimezone(now.tzinfo))
+    except KeyError, OverflowError, ValueError:
         return True, None
-    return True, _later_pass(candidate).astimezone(now.tzinfo)
 
 
 def parse_reset(

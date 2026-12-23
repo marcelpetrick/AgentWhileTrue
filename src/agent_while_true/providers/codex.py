@@ -30,12 +30,13 @@ from agent_while_true.providers.base import (
     ProviderAdapter,
     Recognition,
     ResumeAction,
+    _matched_text,
     normalise_typography,
 )
 from agent_while_true.states import SessionState
 
 NAME: Final = "codex"
-PATTERNS_VERSION: Final = "codex-0.179-usage-notice/17"
+PATTERNS_VERSION: Final = "codex-0.179-usage-notice/18"
 #: The latest release whose screens and strings were read. Only the newest
 #: Codex CLI release is supported; older ones are not tracked.
 VERIFIED_VERSIONS: Final = ("0.173.0",)
@@ -599,7 +600,13 @@ class CodexAdapter(ProviderAdapter):
             # A current overlay with an incomplete/hidden preview still blocks
             # work. Keep it visible as manual approval, without an answerable
             # fingerprint or any composer/resume input path.
-            return replace(manual, input_ready=False, composer_empty=False)
+            return replace(
+                manual,
+                state=SessionState.APPROVAL_PENDING,
+                reset_at=None,
+                input_ready=False,
+                composer_empty=False,
+            )
         result = super().recognise(lines, now=now, live_lines=live_lines)
         live = lines[-live_lines:]
         # Timed trials require the tested empty composer (or its known
@@ -670,19 +677,20 @@ class CodexAdapter(ProviderAdapter):
         # The full match leaves no room for activity between banner and composer,
         # and an empty composer admits only known footers below it. Their thread
         # title and directory are free text and say nothing about activity.
-        exact = (
-            composer_empty
-            and banner >= 0
-            and banner < composer
-            and bool(
-                _LIMIT_BANNER.fullmatch(
-                    " ".join(
-                        normalise_typography(line).strip()
-                        for line in original_live[banner:composer]
-                        if line.strip()
-                    )
+        stated = 0 <= banner < composer and bool(
+            _LIMIT_BANNER.fullmatch(
+                " ".join(
+                    normalise_typography(line).strip()
+                    for line in original_live[banner:composer]
+                    if line.strip()
                 )
             )
+        )
+        if stated:
+            result = self._reset_from(result, original_live[banner:composer], now=now)
+        exact = (
+            composer_empty
+            and stated
             and result.reset_at is not None
             and {"codex/limit-usage", "codex/try-again-at"}.issubset(result.matched_ids)
         )
@@ -743,6 +751,25 @@ class CodexAdapter(ProviderAdapter):
             composer_empty=composer_empty,
         )
 
+    def _reset_from(self, result: Recognition, banner: list[str], *, now: datetime) -> Recognition:
+        """Take the reset from the banner's own rows.
+
+        A thread title below the composer or a quotation above the banner may
+        hold the same words with another clock, or with none.
+        """
+        matches = tuple(
+            replace(match, line=(text := _matched_text(banner, match.pattern))[0], context=text[1])
+            if match.id in self.reset_hint_ids
+            else match
+            for match in result.matches
+        )
+        reset = self._derive_reset(
+            tuple(match for match in matches if match.id in self.reset_hint_ids),
+            now=now,
+            same_day=self.undated_reset_is_same_day,
+        )
+        return replace(result, matches=matches, reset_at=reset)
+
     def _keep_model(self, lines: list[str], title: int, *, now: datetime) -> Recognition:
         """The model-switch dialog, plus the limit banner directly above it.
 
@@ -788,6 +815,8 @@ _ANY_OPTION = re.compile(r"^\s*\d+\.\s")
 _MAX_APPROVAL_ROWS: Final = 40
 #: The first row of the command itself. Every command overlay shows it.
 _COMMAND_ROW = re.compile(r"^\s*\$ \S")
+#: Where an edit overlay says it writes, the path perhaps wrapped onto its own row.
+_DESTINATION_ROW = re.compile(r"^[ \t]*Destination:[ \t]*\n?[ \t]*\S", re.MULTILINE)
 _CLIPPED_APPROVAL_CONTENT = re.compile(
     r"^\s*\[…\s+\d+\s+lines\].*$",
     re.IGNORECASE,
@@ -894,6 +923,10 @@ def _approval_block(lines: list[str]) -> list[str] | None:
         return None
     if title == "Would you like to run the following command?" and not any(
         _COMMAND_ROW.match(line) for line in block
+    ):
+        return None
+    if title == "Would you like to make the following edits?" and not _DESTINATION_ROW.search(
+        "\n".join(block)
     ):
         return None
 

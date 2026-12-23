@@ -42,7 +42,7 @@ from agent_while_true.providers.base import (
 from agent_while_true.states import SessionState
 
 NAME: Final = "claude"
-PATTERNS_VERSION: Final = "claude-2.1.x/18"
+PATTERNS_VERSION: Final = "claude-2.1.x/19"
 #: The latest release whose screens and strings were read. Only the newest
 #: Claude Code release is supported; older ones are not tracked.
 VERIFIED_VERSIONS: Final = ("2.1.341",)
@@ -81,6 +81,12 @@ _LIMIT_HEADLINE_TEXT = rf"You've {_LIMIT_VERB} your (?:{_WINDOW} )?limit"
 #: The wordings read from Claude itself. Another combination is a blocked
 #: screen, but only these may lead to a keypress.
 _TESTED_HEADLINE_TEXT = rf"You've (?:hit your (?:{_WINDOW} )?|reached your Fable )limit"
+
+
+#: The reset time in Claude's automatic-wait texts. Zero minutes are dropped
+#: ("7pm"), a reset more than a day out gets a date ("Oct 3, 7pm") and one in
+#: another year that year too ("Jan 2, 2027, 7pm").
+_WAIT_TIME = r"(?:[A-Z][a-z]{2} \d{1,2}, (?:\d{4}, )?)?\d{1,2}(?:[:.]\d{2})?\s?(?:am|pm)"
 
 
 def _window_limit(pattern_id: str) -> tuple[re.Pattern[str], ...]:
@@ -269,12 +275,7 @@ PATTERNS: Final[tuple[PromptPattern, ...]] = (
         kind=PromptKind.SELF_HEALING,
         scope="session",
         all_of=(
-            # Claude drops zero minutes ("7pm") and prefixes a date to a reset
-            # more than a day out ("Oct 3, 7pm"); both are the same armed wait.
-            _pattern(
-                r"(?:Claude Code will continue|continuing) automatically at "
-                r"(?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}(?:[:.]\d{2})?\s?(?:am|pm)"
-            ),
+            _pattern(r"(?:Claude Code will continue|continuing) automatically at " + _WAIT_TIME),
         ),
         note="Timed automatic wait is already armed; the supervisor must stand down.",
         verified_against=VERIFIED_AGAINST,
@@ -563,8 +564,7 @@ _WAIT_MENU_FOOTER = _pattern(r"^\s*Enter to confirm\s*\N{MIDDLE DOT}\s*Esc to ca
 _WAIT_MENU_ITEMS: Final = (
     _pattern(r"^\s*3\.\s*Upgrade your plan\s*$"),
     _pattern(
-        r"^\s*2\.\s*Wait here, then continue automatically (?:shortly"
-        r"|at (?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}(?:[:.]\d{2})?\s?(?:am|pm))\s*$"
+        r"^\s*2\.\s*Wait here, then continue automatically (?:shortly|at " + _WAIT_TIME + r")\s*$"
     ),
     _pattern(
         r"^\s*\N{HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT}"
@@ -937,9 +937,9 @@ def _approval_frame(lines: list[str]) -> tuple[list[str] | None, str]:
         return None, "question"
     # The scroll hint proves the box's own top rule is off screen, so a solid
     # rule above the question would be preview text, never the box top.
-    for top in range(question - 1, max(-1, question - 1 - APPROVAL_BOX_ROWS), -1):
-        if not scrolled and _RULE_ROW.match(lines[top]):
-            return lines[top:end], "exact"
+    box_top = None if scrolled else _top_rule(lines, question)
+    if box_top is not None and question - box_top <= APPROVAL_BOX_ROWS:
+        return lines[box_top:end], "exact"
     # A full-height command preview can scroll the solid rule away. Current
     # Claude leaves its dashed separator followed by up to four permission
     # explanation rows before the question. Bind every visible row from that
@@ -962,14 +962,23 @@ def _approval_frame(lines: list[str]) -> tuple[list[str] | None, str]:
             # changed command cannot inherit an approval from the prior scan.
             # That is every row from the box's top rule, however far up it is,
             # or every captured row when the rule is out of view.
-            start = None if scrolled else _top_rule(lines, top)
-            return lines[start or 0 : end], "exact"
+            return lines[box_top or 0 : end], "exact"
     return None, "box-top"
 
 
-def _top_rule(lines: list[str], below: int) -> int | None:
-    """The nearest solid rule above row ``below``: the box's top, if visible."""
-    return next((row for row in range(below - 1, -1, -1) if _RULE_ROW.match(lines[row])), None)
+def _top_rule(lines: list[str], question: int) -> int | None:
+    """The nearest solid rule above the question that is the box's top, if visible.
+
+    A file box draws a dashed rule on either side of its preview, so a solid
+    row with fewer than two of them below it is a row of the previewed file.
+    """
+    dashes = 2 if _FILE_QUESTION.match(normalise_typography(lines[question])) else 0
+    for row in range(question - 1, -1, -1):
+        if _DASHED_ROW.match(lines[row]):
+            dashes -= 1
+        elif dashes <= 0 and _RULE_ROW.match(lines[row]):
+            return row
+    return None
 
 
 #: A file-edit box whose header, and with it the folder it writes to, is hidden.

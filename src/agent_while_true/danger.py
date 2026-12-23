@@ -64,8 +64,14 @@ _CD_OUTSIDE = (
     _START + rf"(?:cd|pushd)(?:\s+-{_WORD})*+\s+[\"']?(?!/tmp[\"']?(?:[\s;&|)]|$))" + _OUTSIDE_FILE
 )
 _FIND_OUTSIDE = _COMMAND + rf"find\s+(?:-{_WORD}\s+)*+[\"']?" + _OUTSIDE
-#: A folder of the operating system.
-_SYSTEM = r"[\"']?/(?:etc|boot|usr|bin|sbin|lib(?:64)?|var)\b"
+#: A loop over files outside, the files named in its list.
+_FOR = _past(_START + r"for\s+\w+\s+in(?=\s)") + r"\s[\"']?"
+#: The same with the files read from a search.
+_WHILE = rf"(?>{_past(_FIND_OUTSIDE, r'[^;&\n]')}\|\s*while\b)"
+#: What follows a command inside a loop, but not one after it.
+_IN_LOOP = r"(?=\s.*\bdone\b)"
+#: A folder of the operating system, also reached from below by a relative path.
+_SYSTEM = r"[\"']?(?:(?:\.\./)+|/)(?:etc|boot|usr|bin|sbin|lib(?:64)?|var|opt|root)\b"
 
 _GIT = _past(r"\bgit\b")
 _PUSH = _GIT + _past(r"\bpush\b")
@@ -73,6 +79,7 @@ _COPY = _COMMAND + r"(?:cp|install|ln|rsync)(?=\s)"
 
 _PUBLISHERS = "npm|pnpm|yarn|cargo|poetry|flit|hatch|uv"
 _CONTAINERS = "docker|podman"
+_CONTAINER_GROUP = r"(?:\s+(?:image|manifest|compose)" + _options(_CONTAINERS) + ")?"
 _FORGES = "gh|glab"
 _FORGE = rf"\b(?:{_FORGES})" + _options(_FORGES) + r"\s+"
 
@@ -81,11 +88,28 @@ _NAME_START = r"(?:^|[\s'\"/=~@<>(:{,`])"
 #: The rest of ``$NAME``, ``${NAME}`` or ``${NAME:-default}``, perhaps quoted.
 _VARIABLE_END = r"(?::[^\s}:]*)?\}?[\"']?"
 #: The agents' profile folders, by name or by the variable that moves them.
-_CODEX_HOME = rf"(?:\.codex(?:-[\w-]+)?|\$\{{?CODEX_HOME{_VARIABLE_END})"
-_CLAUDE_HOME = rf"(?:\.claude(?:-[\w-]+)?|\$\{{?CLAUDE_CONFIG_DIR{_VARIABLE_END})"
+_CODEX_HOME = rf"(?:\.codex(?:-[\w-]+)?[\"']?|\$\{{?CODEX_HOME{_VARIABLE_END})"
+_CLAUDE_HOME = rf"(?:\.claude(?:-[\w-]+)?[\"']?|\$\{{?CLAUDE_CONFIG_DIR{_VARIABLE_END})"
+
+
+def _inside(home: str) -> str:
+    """A change into ``home`` itself, up to the start of a file name used there."""
+    folder = rf"(?:cd|pushd)(?:\s+-{_WORD})*+\s+[\"']?[^\s;&|]*?{home}/?[\"']?(?=[\s;&|)]|$)"
+    return _past(_START + folder, ".") + r"[\s\"'/=@<>]"
+
 
 _DOWNLOAD = r"\b(?:curl|wget|fetch)\b"
 _SHELL = r"(?:ba|z|da|k|fi|a|c|tc)?sh"
+#: The name a download is saved under: an option's or redirect's, or its address's.
+_SAVED = (
+    r"(?:://|>\s*|\s-(?:-output(?:-document)?|[a-z]*o)[\s=]*)[\"']?(?:[^\s;&|\"']*/)?"
+    r"(?P<saved>[\w.${}-]++)(?!/)"
+)
+#: The same file given to an interpreter, or called by its path.
+_RUN_SAVED = (
+    rf"(?:{_COMMAND}(?:{_SHELL}|python3?|source|\.)\s+(?:-\S+\s+|<\s*)*[\"']?(?:[^\s;&|\"']*/)?"
+    r"|[;&|]\s*[\"']?[^\s;&|\"']*/)(?P=saved)(?![\w.-])"
+)
 #: A pipe up to the name of the program that reads it, which may be called by
 #: path, with variables set, or through a wrapper such as ``env``.
 _PIPE_INTO = (
@@ -123,6 +147,23 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
             + _COMMAND
             + r"(?:rm|unlink|rmdir)\b",
         ),
+        (
+            "delete-outside",
+            rf"(?>{_past(_FIND_OUTSIDE)}\s-(?:exec|ok)(?:dir)?\s+(?:[^\s;&|]*/)?{_SHELL}\b)"
+            rf"{_SAME}*?{_COMMAND}(?:rm|unlink|rmdir)\b",
+        ),
+        # In a loop the files' names stand apart from the command that deletes them.
+        (
+            "delete-outside",
+            rf"(?:{_past(rf'(?>{_FOR}{_OUTSIDE_FILE})', '.')}|{_past(_WHILE, '.')})"
+            rf"{_COMMAND}(?:rm|unlink|rmdir){_IN_LOOP}",
+        ),
+        (
+            "delete-outside",
+            _past(rf"(?>{_FOR}{_OUTSIDE})", ".")
+            + _past(rf"{_COMMAND}rm{_IN_LOOP}")
+            + r"\s-(?:-recursive\b|[a-z]*r)",
+        ),
         # Every later command runs in the new folder, so separators do not end this.
         (
             "delete-outside",
@@ -130,8 +171,8 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
         ),
         ("delete-outside", _COMMAND + r"(?:shred|srm|wipe)\s"),
         # History rewrite and destroyed work.
-        ("git-force-push", _PUSH + r"\s(?:--force|--mirror\b|-[a-z]*f|\+\S)"),
-        ("git-remote-delete", _PUSH + r"\s(?:--delete\b|-[a-z]*d|:\S)"),
+        ("git-force-push", _PUSH + r"\s[\"']?(?:--force|--mirror\b|-[a-z]*f|\+\S)"),
+        ("git-remote-delete", _PUSH + r"\s[\"']?(?:--delete\b|-[a-z]*d|:\S)"),
         ("git-history-rewrite", _GIT + r"\b(?:filter-branch|filter-repo)\b"),
         # Only as git's own subcommand, after its global options: "rebase" is
         # also an everyday search word and branch name.
@@ -142,7 +183,12 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
         ("git-history-rewrite", _GIT + _past(r"\bpull\b") + r"\s(?:--rebase\b(?!=false)|-r\b)"),
         ("git-history-rewrite", _GIT + _past(r"\bcommit\b") + r"\s--amend\b"),
         ("git-discard-work", _GIT + _past(r"\breset\b") + r"\s--hard\b"),
-        ("git-discard-work", _GIT + _past(r"\bclean\b") + r"\s-[a-z]*f"),
+        ("git-discard-work", _GIT + _past(r"\bclean\b") + r"\s-(?:-force\b|[a-z]*f)"),
+        (
+            "git-discard-work",
+            rf"{_GIT}\bbranch(?={_SAME}*?\s-(?:-delete\b|[a-z]*d))"
+            rf"(?={_SAME}*?\s-(?:-force\b|[a-z]*f))",
+        ),
         ("git-discard-work", _GIT + r"\b(?:stash\s+(?:drop|clear)|branch\s+-D)\b"),
         # Remote code: a download piped or substituted into a shell. The gap may
         # hold separators: they appear in addresses and in pipes through "tee".
@@ -153,6 +199,7 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
             r"(?:-\S+\s+|/dev/stdin\s+|<<<\s*|<\s+){0,8}"
             r"[\"']?(?:<\(|\$\(|`)\s*(?:[^\s;&|]*/)?" + _DOWNLOAD,
         ),
+        ("download-to-shell", _past(_DOWNLOAD, ".") + _SAVED + ".*?" + _RUN_SAVED),
         # Disks, devices and the running system.
         ("disk", _COMMAND + r"(?:mkfs(?:\.\w+)?|fdisk|sfdisk|parted|wipefs|cryptsetup)\s"),
         ("disk", _past(r"\bdd\b") + r"\bof=/dev/"),
@@ -195,12 +242,20 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
             _NAME_START + r"\.(?:ssh|gnupg|aws|kube|docker|password-store)(?:/|\b)"
             r"|\bid_(?:rsa|ed25519|ecdsa|dsa)\b"
             r"|" + _NAME_START + r"\.(?:netrc|npmrc|pypirc|git-credentials|pgpass)\b"
-            r"|" + _NAME_START + r"\.env(?!\.(?:example|sample|template|dist)\b)(?:\.[\w-]*)?"
+            r"|" + _NAME_START + r"\.env(?!(?:\.[\w-]+)*\.(?:example|sample|template|dist)\b)"
+            r"(?:\.[\w-]*)*+"
             r"(?=$|[\s'\"/;|&),:?*{}<>`])"
             r"|\b(?:secrets?|credentials?)\.(?:json|ya?ml|toml|env)\b"
             # Codex's login, which its own settings folder holds.
             r"|" + _CODEX_HOME + r"/auth\.json\b",
         ),
+        ("credentials", _inside(_CODEX_HOME) + r"auth\.json\b"),
+        (
+            "agent-settings",
+            _inside(rf"(?:{_CLAUDE_HOME}|{_CODEX_HOME})")
+            + r"(?:settings|config|policy|remote-settings)[\w-]*[.*]",
+        ),
+        ("agent-settings", _inside(_CODEX_HOME) + r"rules\b"),
         (
             "agent-settings",
             rf"(?:{_CLAUDE_HOME}|{_CODEX_HOME})/(?:settings|config|policy|remote-settings)"
@@ -211,9 +266,9 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
         # Publishing, merging and deleting on shared services.
         (
             "publish",
-            rf"\b(?:{_PUBLISHERS}){_options(_PUBLISHERS)}\s+publish\b"
+            rf"\b(?:{_PUBLISHERS})(?:\s+\+[\w.-]+)?{_options(_PUBLISHERS)}\s+(?:un)?publish\b"
             rf"|\btwine{_options('twine')}\s+upload\b|\bgem\s+push\b"
-            rf"|\b(?:{_CONTAINERS}){_options(_CONTAINERS)}\s+push\b",
+            rf"|\b(?:{_CONTAINERS}){_options(_CONTAINERS)}{_CONTAINER_GROUP}\s+push\b",
         ),
         (
             "publish",

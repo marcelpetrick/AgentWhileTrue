@@ -13,6 +13,28 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.47] - 2026-12-23
+
+### Fixed
+
+- Codex continues only after the reset its own limit banner prints. A thread
+  title or quoted text with another "try again at" time no longer moves it.
+- A date or offset outside the calendar on a watched screen no longer ends the
+  watcher; the reset counts as unknown.
+- A clipped Codex permission box below an old limit banner is shown as a pending
+  permission, not as a usage limit.
+- Auto-yes leaves a Codex edit box that names no destination to the operator.
+- Auto-yes judges a Claude file box by its real header, also when the preview
+  contains a solid line.
+- Claude's automatic wait is recognised when its reset names a year, as around
+  New Year.
+- Auto-yes leaves more dangerous commands to the operator: deletes through `for`,
+  `while` and `sh -c`; a downloaded file that is then run; quoted push refspecs;
+  `git clean --force`; `git branch --delete --force`; `.env.production.local`;
+  the agents' own settings after `cd` or behind a quoted folder; `docker image
+  push`, `cargo +nightly publish` and `npm unpublish`; and writes to `/opt`,
+  `/root` or a system folder by a relative path.
+
 ## [0.83.46] - 2026-12-23
 
 ### Fixed

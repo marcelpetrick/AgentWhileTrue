@@ -36,6 +36,16 @@ REPEATED = [
     "| xargs a ",
     "cd ~ a ",
     "cd -a ",
+    "cd ~/.codex a ",
+    "cd .codex",
+    "for f in ~ a ",
+    "find ~ | while a ",
+    "find ~ -exec sh a ",
+    "git branch ",
+    "curl -o a ",
+    "curl -o a; sh a.b ",
+    "docker image -a ",
+    "cargo +a ",
     "npm -a b ",
     "npm -a ",
     "npm -a 'b ",
@@ -83,6 +93,29 @@ REPEATED = [
 @pytest.mark.parametrize("head", ["", "git push ", "rm -r ", "find ~ ", "npm "])
 @pytest.mark.parametrize("unit", REPEATED)
 def test_a_long_box_is_judged_quickly(unit: str, head: str) -> None:
+    text = head + unit * (LENGTH // len(unit)) + "x"
+    started = time.process_time()
+
+    command_danger([text])
+
+    assert time.process_time() - started < LIMIT_SECONDS
+
+
+@pytest.mark.parametrize(
+    ("head", "unit"),
+    [
+        ("curl ", "-o a "),
+        ("curl ", "-o a; sh "),
+        ("curl ", "://a/"),
+        ("for f in ~ ", "rm a "),
+        ("for f in ~ ", "rm a done "),
+        ("find ~ | while a; ", "rm a "),
+        ("find ~ -exec sh ", "rm a "),
+        ("cd ~/.codex ", "config "),
+        ("git ", "branch -d "),
+    ],
+)
+def test_a_long_tail_after_one_start_is_judged_quickly(head: str, unit: str) -> None:
     text = head + unit * (LENGTH // len(unit)) + "x"
     started = time.process_time()
 
