@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.55] - 2026-12-23
+
+### Fixed
+
+- Date a new usage limit from its own first sighting when the agent worked
+  unobserved since the last one, so `continue` is never typed before its reset.
+- Ask mode asks about a declined prompt only once, until the screen changes.
+- Report Codex's model-switch dialog that outlives its keypress also when no
+  limit banner is above it.
+
 ## [0.83.54] - 2026-12-23
 
 ### Fixed

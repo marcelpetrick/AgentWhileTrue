@@ -271,11 +271,16 @@ explicit opt-in, Claude's window-limit banner above an empty composer with
 episode budget and no fresh contradictory limit. Every other action still
 requires provider confirmation.
 
+In ask mode the fingerprint of a declined screen is held in memory, so the
+operator is asked once until a real read shows another screen.
+
 Waiting gates actions, not observations. Each normal scan updates displayed
 state; action/verification deadlines can wake the loop sooner. Codex reset
 anchors are bound to the selected process and reset hint; a later reset creates
-a separate episode. All open same-profile rollouts are considered for quota,
-using the newest valid report of each limit across all of them rather than
+a separate episode. A reworded hint that still names the anchored reset keeps
+its first sighting; any other new hint is dated from the observation that shows
+it. All open same-profile rollouts are considered for quota, using the newest
+valid report of each limit across all of them rather than
 file-descriptor order, so a spent limit in one rollout is not hidden by a newer
 report for another limit elsewhere. A date
 printed without a year that lies more than 180 days ahead is read as last

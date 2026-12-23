@@ -243,6 +243,9 @@ class SupervisedSession:
     kept_model_fingerprint: str = ""
     kept_model_at: float | None = None
     keep_model_stuck: bool = False
+    #: Fingerprint of the screen whose ask-mode question the operator declined.
+    #: In memory only; cleared once a real read shows another screen.
+    declined_fingerprint: str = ""
     #: The last refusal logged for a box, as (fingerprint, reason): the box is
     #: offered again on every scan, but the same refusal is logged only once.
     approval_reported: tuple[str, str] = ("", "")
@@ -498,7 +501,11 @@ class Supervisor:
                     decision.reason == "keep-model-unanswered" and session.kept_model_at is None
                 )
                 and not decision.reason.startswith(("revalidation-failed:", "verify:"))
-                and session.observed_state not in {"ACTIVE", "LIMIT_WARNING", "APPROVAL_PENDING"}
+                # A stuck model-switch dialog alone on the screen reads as a warning.
+                and (
+                    decision.reason == "keep-model-unanswered"
+                    or session.observed_state not in {"ACTIVE", "LIMIT_WARNING", "APPROVAL_PENDING"}
+                )
                 else ""
             )
             if refusal and refusal != session.reported_refusal:
@@ -638,7 +645,11 @@ class Supervisor:
 
         if not decision.allowed:
             return decision
+        if decision.requires_confirmation and session.declined_fingerprint:
+            # The same prompt is still there, and it was already answered "no".
+            return Decision(allowed=False, reason="declined-by-user", action=decision.action)
         if decision.requires_confirmation and not self._confirmed(observation, decision):
+            session.declined_fingerprint = session.last_fingerprint
             self.log.info(
                 "resume_declined_by_user",
                 provider=session.provider_name,
@@ -803,15 +814,23 @@ class Supervisor:
                 if observation.provider is not None
                 else None
             )
-            parsed = [
-                value
-                for text in texts
-                if (value := parse_reset(text, reference, same_day=same_day, horizon=horizon))
-                is not None
-            ]
-            if not parsed:
+
+            def dated_from(moment: datetime) -> datetime | None:
+                parsed = (
+                    parse_reset(text, moment, same_day=same_day, horizon=horizon) for text in texts
+                )
+                return max((value for value in parsed if value is not None), default=None)
+
+            printed = dated_from(reference)
+            if session.reset_anchor is not None and printed != session.reset_anchor:
+                # Not a redraw of the anchored limit but another one: the agent
+                # may have worked unobserved since, so the old sighting says
+                # nothing about the day this clock means.
+                reference = max(reference, observation.at)
+                printed = dated_from(reference)
+            if printed is None:
                 return observation
-            reset = max(parsed)
+            reset = printed
             session.reset_first_seen = reference
             session.retry_episode_key = ""
         session.reset_prompt_key = hint
@@ -1076,6 +1095,12 @@ class Supervisor:
             session.kept_model_fingerprint = ""
             session.kept_model_at = None
             session.keep_model_stuck = False
+        if (
+            observation.screen_read
+            and recognition is not None
+            and recognition.screen_fingerprint != session.declined_fingerprint
+        ):
+            session.declined_fingerprint = ""
         # The next capacity error is a new one with its own initial wait.
         if (
             observation.screen_read

@@ -134,7 +134,11 @@ credits and quality-changing offers. It uses an in-memory terminal and clock,
 so it never touches a live session.
 
 In ask mode, anything typed before the `[y/N]` question appears, dashboard keys
-included, is discarded and cannot answer it.
+included, is discarded and cannot answer it. Each prompt is asked about once:
+after any answer but `y` or `yes` it stays declined (`declined-by-user`) until
+the tab shows another screen, and the other tabs and the dashboard carry on. A
+declined prompt can still be answered in its own tab. The answer is kept in
+memory only and does not apply to full auto.
 
 Stopping a watcher (`Ctrl+C`, `SIGTERM` or `SIGHUP`) lets the current step finish
 and then begins no further phase of the scan, neither permission answers nor
@@ -793,10 +797,12 @@ fresh absolute provider reset can establish a genuinely later episode; a
 time-only banner returning after nominal reset cannot silently become tomorrow.
 
 The same prompt keeps its first observed reset date across midnight and
-restarts. On a late first sighting, a matching absolute quota-window timestamp
-can corroborate the date even when its availability sample is stale. Without a
-reliable date the watcher does not guess a past reset. A pre-limit available
-sample never permits input before the printed reset; fresh exhausted later
+restarts. A banner that prints a different reset is another limit and is dated
+from its own first sighting, also when the agent worked in between while the
+dashboard was paused. On a late first sighting, a matching absolute quota-window
+timestamp can corroborate the date even when its availability sample is stale.
+Without a reliable date the watcher does not guess a past reset. A pre-limit
+available sample never permits input before the printed reset; fresh exhausted later
 windows, an unknown exhausted-window reset, or a new post-reset exhaustion
 sample still veto the trial.
 
