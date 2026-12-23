@@ -403,9 +403,6 @@ class ClaudeAdapter(ProviderAdapter):
     def patterns(self) -> tuple[PromptPattern, ...]:
         return PATTERNS
 
-    def executable_names(self) -> frozenset[str]:
-        return frozenset({"claude"})
-
     def undated_reset_horizon(self, matched_ids: Iterable[str]) -> timedelta | None:
         """A five-hour banner never resets more than five hours after it is printed.
 

@@ -32,9 +32,10 @@ from agent_while_true.providers.base import (
     ResumeAction,
     normalise_typography,
 )
+from agent_while_true.states import SessionState
 
 NAME: Final = "codex"
-PATTERNS_VERSION: Final = "codex-0.179-usage-notice/16"
+PATTERNS_VERSION: Final = "codex-0.179-usage-notice/17"
 #: The latest release whose screens and strings were read. Only the newest
 #: Codex CLI release is supported; older ones are not tracked.
 VERIFIED_VERSIONS: Final = ("0.173.0",)
@@ -544,9 +545,6 @@ class CodexAdapter(ProviderAdapter):
     def patterns(self) -> tuple[PromptPattern, ...]:
         return PATTERNS
 
-    def executable_names(self) -> frozenset[str]:
-        return frozenset({"codex"})
-
     def recognise(
         self,
         lines: list[str],
@@ -555,12 +553,9 @@ class CodexAdapter(ProviderAdapter):
         live_lines: int = CODEX_LIVE_LINES,
     ) -> Recognition:
         """Restrict Codex decisions to its immediate prompt area."""
-        original_lines = _without_recap(_without_background_terminals(_without_usage_notice(lines)))
-        lines = _without_particles(original_lines)
-        dialog = _keep_model_dialog(original_lines)
-        if dialog is not None:
-            return self._keep_model(original_lines, dialog, now=now)
-        block = _approval_block(original_lines)
+        # Judged before any row is dropped: a command can print a row that looks
+        # like Codex's own recap, and the veto and fingerprint must see it.
+        block = _approval_block(lines)
         if block is not None:
             result = super().recognise(block, now=now, live_lines=len(block))
             # The edit menu shows where it writes, never a command; every other
@@ -571,14 +566,23 @@ class CodexAdapter(ProviderAdapter):
                 if _joined_rows(block[:2]).startswith("Would you like to make the following edits?")
                 else command_danger(block)
             )
+            # Limit words or a clock in the command are not the provider's. They
+            # stay in the matches, so the gate still refuses the box.
             return replace(
                 result,
+                state=SessionState.APPROVAL_PENDING,
+                reset_at=None,
                 input_ready=False,
                 composer_empty=False,
                 approval_prompt=not danger,
                 approval_fingerprint="" if danger else fingerprint(block),
                 approval_danger=danger,
             )
+        original_lines = _without_recap(_without_background_terminals(_without_usage_notice(lines)))
+        lines = _without_particles(original_lines)
+        dialog = _keep_model_dialog(original_lines)
+        if dialog is not None:
+            return self._keep_model(original_lines, dialog, now=now)
         end = len(lines)
         while end and not lines[end - 1].strip():
             end -= 1
@@ -873,11 +877,11 @@ def _approval_block(lines: list[str]) -> list[str] | None:
         return None
     # A command may print this very title, in a heredoc for example. The nearest
     # one would then hide the rows above it from the danger veto and the
-    # fingerprint, so a second title, or a command overlay without its command
-    # row, means the top of the box is not known.
+    # fingerprint, so a second title anywhere above, or a command overlay
+    # without its command row, means the top of the box is not known.
     if any(
         _APPROVAL_TITLE.fullmatch(_joined_rows(lines[row : row + width]))
-        for row in range(max(0, selected - _MAX_APPROVAL_ROWS + 1), title_row)
+        for row in range(title_row)
         for width in (1, 2)
         if row + width <= title_row
     ):

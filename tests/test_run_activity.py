@@ -190,7 +190,8 @@ def test_real_pty_shows_this_run_counts_without_input(tmp_path: Path) -> None:
     dashboard = Dashboard(tmp_path, "--no-color")
     try:
         dashboard.read_until(
-            lambda text: "unblocks:0" in text and "budget:0" in text and "capacity:0" in text
+            lambda text: "unblocks:0" in text and "budget:0" in text and "capacity:0" in text,
+            timeout=30,  # a busy host can take over 10 s to start the process
         )
     finally:
         assert dashboard.quit() == 0
@@ -201,7 +202,8 @@ def test_real_pty_shows_earned_count_and_readable_history(tmp_path: Path) -> Non
     dashboard = Dashboard(tmp_path, driver=Path(__file__).with_name("pty_run_activity.py"))
     try:
         dashboard.read_until(
-            lambda text: "unblocks:2" in text and "approvals:1" in text and "capacity:1" in text
+            lambda text: "unblocks:2" in text and "approvals:1" in text and "capacity:1" in text,
+            timeout=30,  # a busy host can take over 10 s to start the process
         )
         start = len(dashboard.text)
         dashboard.press("G")

@@ -127,11 +127,6 @@ def test_recap_glued_to_the_banner_is_not_stripped_and_stays_manual() -> None:
     assert not result.retry_prompt
 
 
-def test_adapters_name_only_their_own_executables() -> None:
-    assert providers.CODEX.executable_names() == frozenset({"codex"})
-    assert providers.CLAUDE.executable_names() == frozenset({"claude"})
-
-
 # -- Claude recogniser ------------------------------------------------------
 
 

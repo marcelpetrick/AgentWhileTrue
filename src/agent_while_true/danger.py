@@ -12,8 +12,8 @@ text itself is never logged or stored.
 The rules are deliberately broad: a false alarm costs one manual Enter, a
 miss can cost data, credentials or published history. They are a veto on top
 of the exact-menu gate, never a reason to approve: a box that matches none of
-them still needs every other check. Rows are matched once joined with spaces
-and once joined without, so a command Claude soft-wraps mid-word still hits.
+them still needs every other check. The rows are matched in several renderings
+(see ``_renderings``), so a command wrapped mid-word or continued still hits.
 """
 
 from __future__ import annotations
@@ -44,19 +44,45 @@ def _past(head: str, span: str = _SAME) -> str:
     return rf"{head}(?:(?!{head})(?:{span}))*?"
 
 
+def _options(program: str) -> str:
+    """Options, each with an optional value, between ``program`` and its subcommand.
+
+    Another ``program`` is no value: the match would start there as well.
+    """
+    return rf"(?:\s+-{_WORD}(?:\s+(?!-|(?:{program})\b){_WORD})?)*"
+
+
 #: Up to a parent directory, also behind an otherwise accepted prefix.
-_PARENT = r"(?:[^\s;&|]*/)?\.\.(?:[/\s\"']|$)"
+_PARENT = r"(?:[^\s;&|]*/)?\.\.(?:[/\s\"';&|)]|$)"
 #: An absolute path outside /tmp, the home directory or a parent directory.
 _OUTSIDE = rf"(?:/(?!tmp/)|~|\$\{{?HOME|{_PARENT})"
 #: The same for deleting single files. The project root is unknown here, so an
 #: absolute path below /home/ may be the project's own.
 _OUTSIDE_FILE = rf"(?:/(?!tmp/|home/|dev/null\b)|~|\$\{{?HOME|{_PARENT})"
+#: A change to a folder outside /tmp and the project, as far as that is known.
+_CD_OUTSIDE = (
+    _START + rf"(?:cd|pushd)(?:\s+-{_WORD})*+\s+[\"']?(?!/tmp[\"']?(?:[\s;&|)]|$))" + _OUTSIDE_FILE
+)
+_FIND_OUTSIDE = _COMMAND + rf"find\s+(?:-{_WORD}\s+)*+[\"']?" + _OUTSIDE
 #: A folder of the operating system.
 _SYSTEM = r"[\"']?/(?:etc|boot|usr|bin|sbin|lib(?:64)?|var)\b"
 
 _GIT = _past(r"\bgit\b")
 _PUSH = _GIT + _past(r"\bpush\b")
 _COPY = _COMMAND + r"(?:cp|install|ln|rsync)(?=\s)"
+
+_PUBLISHERS = "npm|pnpm|yarn|cargo|poetry|flit|hatch|uv"
+_CONTAINERS = "docker|podman"
+_FORGES = "gh|glab"
+_FORGE = rf"\b(?:{_FORGES})" + _options(_FORGES) + r"\s+"
+
+#: What may stand before a dotfile's name, ``@`` and ``<`` of an upload included.
+_NAME_START = r"(?:^|[\s'\"/=~@<>(:{,`])"
+#: The rest of ``$NAME``, ``${NAME}`` or ``${NAME:-default}``, perhaps quoted.
+_VARIABLE_END = r"(?::[^\s}:]*)?\}?[\"']?"
+#: The agents' profile folders, by name or by the variable that moves them.
+_CODEX_HOME = rf"(?:\.codex(?:-[\w-]+)?|\$\{{?CODEX_HOME{_VARIABLE_END})"
+_CLAUDE_HOME = rf"(?:\.claude(?:-[\w-]+)?|\$\{{?CLAUDE_CONFIG_DIR{_VARIABLE_END})"
 
 _DOWNLOAD = r"\b(?:curl|wget|fetch)\b"
 _SHELL = r"(?:ba|z|da|k|fi|a|c|tc)?sh"
@@ -87,8 +113,20 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
         ),
         (
             "delete-outside",
-            _past(_COMMAND + r"find\s+[\"']?" + _OUTSIDE)
-            + r"\s-(?:delete|(?:exec|ok)(?:dir)?\s+(?:[^\s;&|]*/)?rm)\b",
+            _past(_FIND_OUTSIDE) + r"\s-(?:delete|(?:exec|ok)(?:dir)?\s+(?:[^\s;&|]*/)?rm)\b",
+        ),
+        (
+            "delete-outside",
+            _past(_FIND_OUTSIDE, r"[^;&\n]")
+            + r"\|\s*(?:[^\s;&|]*/)?"
+            + _past(r"\bxargs(?=\s)")
+            + _COMMAND
+            + r"(?:rm|unlink|rmdir)\b",
+        ),
+        # Every later command runs in the new folder, so separators do not end this.
+        (
+            "delete-outside",
+            _past(_CD_OUTSIDE, ".") + _COMMAND + r"(?:rm|unlink|rmdir)(?=\s)",
         ),
         ("delete-outside", _COMMAND + r"(?:shred|srm|wipe)\s"),
         # History rewrite and destroyed work.
@@ -154,29 +192,38 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
         # Credentials, keys and agent permission settings.
         (
             "credentials",
-            r"(?:^|[\s'\"/=~])\.(?:ssh|gnupg|aws|kube|docker|password-store)(?:/|\b)"
+            _NAME_START + r"\.(?:ssh|gnupg|aws|kube|docker|password-store)(?:/|\b)"
             r"|\bid_(?:rsa|ed25519|ecdsa|dsa)\b"
-            r"|(?:^|[\s'\"/=~])\.(?:netrc|npmrc|pypirc|git-credentials|pgpass)\b"
-            r"|(?:^|[\s'\"/=])\.env(?!\.(?:example|sample|template|dist)\b)(?:\.[\w-]+)?(?=$|[\s'\"/;|&),:?])"
+            r"|" + _NAME_START + r"\.(?:netrc|npmrc|pypirc|git-credentials|pgpass)\b"
+            r"|" + _NAME_START + r"\.env(?!\.(?:example|sample|template|dist)\b)(?:\.[\w-]*)?"
+            r"(?=$|[\s'\"/;|&),:?*{}<>`])"
             r"|\b(?:secrets?|credentials?)\.(?:json|ya?ml|toml|env)\b"
             # Codex's login, which its own settings folder holds.
-            r"|(?:\.codex(?:-[\w-]+)?|\$\{?CODEX_HOME\}?)/auth\.json\b",
+            r"|" + _CODEX_HOME + r"/auth\.json\b",
         ),
         (
             "agent-settings",
-            r"\.(?:claude(?:-[\w-]+)?|codex(?:-[\w-]+)?)/(?:settings|config|policy|remote-settings)"
+            rf"(?:{_CLAUDE_HOME}|{_CODEX_HOME})/(?:settings|config|policy|remote-settings)"
+            # Where Codex keeps the commands it no longer asks about.
+            rf"|{_CODEX_HOME}/rules\b"
             r"|\.claude\.json\b",
         ),
         # Publishing, merging and deleting on shared services.
         (
             "publish",
-            r"\b(?:npm|pnpm|yarn|cargo|poetry|flit|hatch|uv)\s+publish\b|\btwine\s+upload\b"
-            r"|\bgem\s+push\b|\b(?:docker|podman)\s+push\b",
+            rf"\b(?:{_PUBLISHERS}){_options(_PUBLISHERS)}\s+publish\b"
+            rf"|\btwine{_options('twine')}\s+upload\b|\bgem\s+push\b"
+            rf"|\b(?:{_CONTAINERS}){_options(_CONTAINERS)}\s+push\b",
+        ),
+        (
+            "publish",
+            _past(rf"\b(?:{_CONTAINERS})\b") + _past(r"\s(?:build|bake)(?=\s)") + r"\s--push\b",
         ),
         (
             "shared-service",
-            r"\b(?:gh|glab)\s+(?:pr|mr)\s+(?:merge|accept)\b|\b(?:gh|glab)\s+(?:repo|release)\s+delete\b"
-            r"|\bgh\s+release\s+create\b|\bglab\s+release\s+create\b",
+            rf"{_FORGE}(?:(?:pr|mr){_options(_FORGES)}\s+(?:merge|accept)"
+            rf"|(?:repo|release){_options(_FORGES)}\s+delete"
+            rf"|release{_options(_FORGES)}\s+create)\b",
         ),
         (
             "shared-service",
@@ -194,26 +241,48 @@ DANGER_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
 #: Rules about where a file is written, for file-edit boxes whose preview is
 #: the file's own content rather than a command.
 PATH_RULES: Final = frozenset({"credentials", "agent-settings", "system-path"})
-_SYSTEM_PATH = re.compile(r"(?:^|[\s'\"])/(?:etc|boot|usr|bin|sbin|lib|lib64|var|opt|root)/")
+#: Absolute, or above the project by a relative path, which may lead there too.
+_SYSTEM_PATH = re.compile(
+    r"(?:^|[\s'\"])(?:(?:\.\./)+|/)(?:etc|boot|usr|bin|sbin|lib|lib64|var|opt|root)/"
+)
 
-#: The box's left border is framing.
-_BORDER = re.compile(r"^\s*[\u2502\u2503|]\s?")
+#: The box's left border is framing. An ASCII "|" is the shell's own pipe.
+_BORDER = re.compile(r"^\s*[\u2502\u2503]\s?")
+#: An escaped character, or a whole quoted argument. An apostrophe inside a
+#: word ("don't") opens none, so a reason in prose does not shift the quotes.
+_QUOTED_SPAN = re.compile(r"\\.|\"(?:[^\"\\]|\\.)*+\"|(?<!\w)'[^']*'")
+_SEPARATORS = str.maketrans(";&|", "   ")
 #: Command text the provider left out of the box ("[\u2026 34 lines]").
 CUT_OFF = "command-cut-off"
 
 
-def _texts(lines: Sequence[str]) -> tuple[str, str]:
+def _unseparated(span: re.Match[str]) -> str:
+    text = span.group()
+    return text if text.startswith("\\") else text.translate(_SEPARATORS)
+
+
+def _renderings(lines: Sequence[str]) -> tuple[str, ...]:
+    """The box as one text, in each way its rows and quotes can be read.
+
+    Joined with spaces, and without them so a command soft-wrapped mid-word is
+    seen whole; with and without the backslash that continues a row; and with
+    quoted separators blanked, because they end no command. A rule that matches
+    any of them counts: a false alarm costs one manual Enter.
+    """
     rows = [_BORDER.sub("", line).strip() for line in lines]
     rows = [row for row in rows if row]
-    return " ".join(rows), "".join(rows)
+    continued = [row.removesuffix("\\").rstrip() for row in rows]
+    joined = [glue.join(part) for part in (rows, continued) for glue in (" ", "")]
+    # Most boxes have neither, so equal renderings are searched once.
+    return tuple(
+        dict.fromkeys([*joined, *(_QUOTED_SPAN.sub(_unseparated, text) for text in joined)])
+    )
 
 
 def _first(lines: Sequence[str], rules: Sequence[tuple[str, re.Pattern[str]]]) -> str:
-    # Joined with spaces, and without them so a command soft-wrapped mid-word
-    # is seen whole. A false alarm costs one manual Enter.
-    spaced, tight = _texts(lines)
+    texts = _renderings(lines)
     return next(
-        (rule for rule, pattern in rules if pattern.search(spaced) or pattern.search(tight)), ""
+        (rule for rule, pattern in rules if any(pattern.search(text) for text in texts)), ""
     )
 
 

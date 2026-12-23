@@ -13,6 +13,29 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.41] - 2026-12-23
+
+### Fixed
+
+- Auto-yes leaves more dangerous commands to you: a download piped into a shell
+  on the next row, commands continued with a backslash, and options after a
+  quoted `;`, `&` or `|`.
+- Deletes outside the project are also caught through `find ... | xargs rm`,
+  `cd /elsewhere && rm`, `find -L` and `rm -rf ..;`.
+- Agent settings are protected when named through `$CODEX_HOME` or
+  `$CLAUDE_CONFIG_DIR`, and so are Codex's own approval rules.
+- `.env` and similar files are caught in uploads (`@.env`), redirects and globs;
+  publishing and merging are caught with options before the subcommand, and so
+  is `docker build --push`.
+- A file edit that reaches a system folder through `../` is left to you.
+- Codex permission boxes are checked on every visible row, so a command row that
+  looks like a recap can no longer hide from the danger check, and a second
+  approval title anywhere above leaves the box to you.
+- A Codex command that merely mentions a usage limit is shown as a pending
+  permission with conflicting context instead of as a limit.
+- A reset such as "Dec 31, 7pm" first seen in January counts as passed instead
+  of blocking the session for a year.
+
 ## [0.83.40] - 2026-12-23
 
 ### Fixed

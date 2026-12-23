@@ -95,6 +95,8 @@ DAYS_PER_WEEK = 7
 NOON = 12
 HOURS_PER_DAY = 24
 MINUTES_PER_HOUR = 60
+#: No usage window reaches this far, so a yearless date beyond it is last year's.
+MAX_YEARLESS_AHEAD = timedelta(days=180)
 
 
 def _local_zone() -> ZoneInfo | None:
@@ -190,6 +192,9 @@ def _parse_explicit_date(text: str, now: datetime) -> tuple[bool, datetime | Non
             minute,
             tzinfo=zone,
         )
+        # "Dec 31" still on screen in January names the reset that has passed.
+        if not year and candidate - now > MAX_YEARLESS_AHEAD:
+            candidate = candidate.replace(year=candidate.year - 1)
     except KeyError, ValueError:
         return True, None
     return True, _later_pass(candidate).astimezone(now.tzinfo)

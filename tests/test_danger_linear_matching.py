@@ -31,6 +31,23 @@ REPEATED = [
     "rm -r a ",
     "rm -rrrr",
     "find ~ a ",
+    "find -a ",
+    "find ~ | xargs a ",
+    "| xargs a ",
+    "cd ~ a ",
+    "cd -a ",
+    "npm -a b ",
+    "npm -a ",
+    "npm -a 'b ",
+    "npm -a ../",
+    "git -C ../",
+    "gh pr -a b ",
+    "gh -a pr ",
+    "docker build a ",
+    "docker a ",
+    "$CODEX_HOME:",
+    "${CLAUDE_CONFIG_DIR:-",
+    ".env.",
     "chmod a ",
     "dd a ",
     "curl x ",
@@ -56,10 +73,14 @@ REPEATED = [
     "r",
     " ",
     "'",
+    "' ;",
+    '"',
+    '"\\',
+    "\\'\"",
 ]
 
 
-@pytest.mark.parametrize("head", ["", "git push ", "rm -r "])
+@pytest.mark.parametrize("head", ["", "git push ", "rm -r ", "find ~ ", "npm "])
 @pytest.mark.parametrize("unit", REPEATED)
 def test_a_long_box_is_judged_quickly(unit: str, head: str) -> None:
     text = head + unit * (LENGTH // len(unit)) + "x"

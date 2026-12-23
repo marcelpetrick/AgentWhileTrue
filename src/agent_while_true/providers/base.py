@@ -330,10 +330,6 @@ class ProviderAdapter(ABC):
     def patterns(self) -> tuple[PromptPattern, ...]:
         """The pattern table for this provider."""
 
-    @abstractmethod
-    def executable_names(self) -> frozenset[str]:
-        """Executable basenames that identify this provider."""
-
     def recognise(
         self,
         lines: list[str],
