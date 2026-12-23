@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.51] - 2026-12-23
+
+### Changed
+
+- README installs this release. It contains every fix since 0.83.27: unreadable
+  screens, processes and quota count as unknown, more dangerous command
+  spellings stay with the operator, and switching automation off is final.
+
 ## [0.83.50] - 2026-12-23
 
 ### Fixed
