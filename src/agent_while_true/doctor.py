@@ -221,15 +221,18 @@ def check_claude_bridge(
     target_path: Path | None = None,
 ) -> Check:
     """Validate the passive Claude quota bridge without executing its command."""
-    settings = (
-        settings_path
-        or Path(os.environ.get("CLAUDE_SETTINGS_FILE", "~/.claude/settings.json")).expanduser()
-    )
-    target = target_path or (
-        Path(os.environ.get("XDG_DATA_HOME", "~/.local/share")).expanduser()
-        / "agent-while-true"
-        / "claude-statusline-proxy.sh"
-    )
+    # An empty variable means the default, as it does to the installer.
+    settings_file = os.environ.get("CLAUDE_SETTINGS_FILE") or "~/.claude/settings.json"
+    data_home = os.environ.get("XDG_DATA_HOME") or "~/.local/share"
+    try:
+        settings = settings_path or Path(settings_file).expanduser()
+        target = target_path or (
+            Path(data_home).expanduser() / "agent-while-true" / "claude-statusline-proxy.sh"
+        )
+    except RuntimeError:  # ~user names nobody
+        return Check(
+            "Claude quota bridge", Status.WARN, "cannot find the home directory of a bridge path"
+        )
     try:
         document = json.loads(settings.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -248,7 +251,11 @@ def check_claude_bridge(
         command_words = shlex.split(command)
     except ValueError:
         return Check("Claude quota bridge", Status.WARN, "proxy command is malformed")
-    if not command_words or Path(command_words[-1]).expanduser() != target.expanduser():
+    try:
+        named = Path(command_words[-1]).expanduser() if command_words else None
+    except RuntimeError:  # ~user names nobody
+        named = None
+    if named is None or named != target.expanduser():
         return Check("Claude quota bridge", Status.WARN, "proxy command is not configured")
     if "AGENT_WHILE_TRUE_CLAUDE_PID=$PPID" not in command_words:
         return Check("Claude quota bridge", Status.WARN, "process binding is missing")

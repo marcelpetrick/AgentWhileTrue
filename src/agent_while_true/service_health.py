@@ -243,6 +243,10 @@ def fetch_summary(provider: str, *, now: datetime | None = None) -> ProviderHeal
     return StatusPageClient(provider).fetch(now=now)
 
 
+def _thread_name(provider: str) -> str:
+    return f"provider-health-{provider}"
+
+
 @dataclass(slots=True)
 class HealthMonitor:
     """Poll each status API independently and expose a tiny memory-only cache."""
@@ -294,7 +298,7 @@ class HealthMonitor:
             thread = threading.Thread(
                 target=self._run_provider,
                 args=(provider,),
-                name=f"provider-health-{provider}",
+                name=_thread_name(provider),
                 daemon=True,
             )
             self._threads.append(thread)
@@ -309,8 +313,12 @@ class HealthMonitor:
         # join is still running, though, and forgetting it would let the next
         # start() add a second thread for the same provider.
         self._threads = [thread for thread in self._threads if thread.is_alive()]
-        for client in self._clients.values():
-            client.close()
+        # That thread may still be inside a request. Closing its connection from
+        # here would pull it away mid-use, so it waits for a later stop().
+        busy = {thread.name for thread in self._threads}
+        for provider, client in self._clients.items():
+            if _thread_name(provider) not in busy:
+                client.close()
 
     def _run_provider(self, provider: str) -> None:
         while not self._stop.is_set():

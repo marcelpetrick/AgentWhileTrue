@@ -30,6 +30,12 @@ def _fresh_tail_cache(monkeypatch) -> None:
     monkeypatch.setattr(quota, "_TAIL_CACHE", {})
 
 
+@pytest.fixture(autouse=True)
+def _no_real_processes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The invented PIDs may exist on this machine and hold real rollouts open."""
+    monkeypatch.setattr(quota, "PROC", tmp_path / "no-processes")
+
+
 def _limits(**overrides: object) -> dict:
     limits: dict = {
         "limit_id": "codex",

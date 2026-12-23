@@ -28,6 +28,12 @@ from agent_while_true.quota import (
 NOW = datetime(2026, 9, 5, 20, 50, tzinfo=UTC)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_processes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The invented PIDs may exist on this machine and hold real rollouts open."""
+    monkeypatch.setattr(quota, "PROC", tmp_path / "no-processes")
+
+
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -1, True, "broken"])
 def test_malformed_window_never_means_available(tmp_path, monkeypatch, value) -> None:
     document = json.loads(json.dumps(CLAUDE_STATUSLINE))

@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.46] - 2026-12-23
+
+### Fixed
+
+- A spent Codex limit keeps blocking when a newer report for a different limit
+  is in another rollout of the same process. After its reset the quota reads
+  `UNKNOWN` until that limit reports again.
+- `doctor` finds the Claude quota bridge when `XDG_DATA_HOME` or
+  `CLAUDE_SETTINGS_FILE` is set but empty, and shows a warning instead of
+  failing when a bridge path names an unknown user.
+- Stopping the provider-health checks no longer closes the connection of a slow
+  request that is still running, which could end in a traceback.
+
 ## [0.83.45] - 2026-12-23
 
 ### Fixed

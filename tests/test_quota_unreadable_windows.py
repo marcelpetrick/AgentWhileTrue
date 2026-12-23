@@ -15,6 +15,12 @@ from agent_while_true.quota import Availability, ClaudeStatuslineSource, CodexRo
 UNREADABLE = ["broken", [], {}, {"used_percent": None, "window_minutes": 10080}]
 
 
+@pytest.fixture(autouse=True)
+def _no_real_processes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The invented PIDs may exist on this machine and hold real rollouts open."""
+    monkeypatch.setattr(quota, "PROC", tmp_path / "no-processes")
+
+
 def _codex(tmp_path: Path, monkeypatch, primary: object, secondary: object) -> quota.QuotaSnapshot:
     rollout = tmp_path / "rollout.jsonl"
     limits = {"limit_id": "codex", "primary": primary, "secondary": secondary}

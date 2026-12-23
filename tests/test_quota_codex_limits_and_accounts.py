@@ -61,6 +61,8 @@ def _rollout(home: Path, account: str, *lines: str) -> Path:
 
 def _source(monkeypatch, *rollouts: Path) -> CodexRolloutSource:
     monkeypatch.setattr(quota, "find_codex_rollout", dict(enumerate(rollouts, start=1)).get)
+    # The invented PIDs may exist on this machine; only the given files count.
+    monkeypatch.setattr(quota, "_find_codex_rollouts", lambda pid: ())
     return CodexRolloutSource()
 
 

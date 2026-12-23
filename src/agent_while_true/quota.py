@@ -593,7 +593,11 @@ class CodexRolloutSource(QuotaSource):
                 if self.fallback is not None:
                     return self.fallback.snapshot(pid=pid)
                 return unknown(self.provider, self.name, "no-rollout-file")
-            found = _last_rate_limits(path)
+            # The newest file need not name every limit: a spent one may have been
+            # reported in another rollout this process holds open. The chosen
+            # file comes first, so it wins a tie.
+            rollouts = dict.fromkeys((path, *_find_codex_rollouts(pid)))
+            found = [report for rollout in rollouts for report in _last_rate_limits(rollout)]
             if not found:
                 return unknown(self.provider, self.name, "no-rate-limit-event")
             now = datetime.now(UTC)
@@ -603,11 +607,13 @@ class CodexRolloutSource(QuotaSource):
                 key=lambda item: (_plausible(item[1], now), item[1] or oldest),
                 reverse=True,
             )
+            newest_by_limit: dict[str, tuple[_JsonObject, datetime | None]] = {}
+            for report in newest_first:
+                newest_by_limit.setdefault(_limit_id(report[0]), report)
             account = self._producing_account(pid, path)
             snapshots = []
-            for limits, observed_at in newest_first:
+            for limit_id, (limits, observed_at) in newest_by_limit.items():
                 snapshot = self._limit_snapshot(limits, observed_at)
-                limit_id = _limit_id(limits)
                 if account is not None and limit_id:
                     snapshot = self._shared(account, limit_id, snapshot, now)
                 snapshots.append(snapshot)
