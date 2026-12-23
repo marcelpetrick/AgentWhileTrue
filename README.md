@@ -247,7 +247,7 @@ in [docs/USAGE.md](docs/USAGE.md#the-whip).
 ## Install
 
 ```bash
-pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.83.51'
+pipx install --python python3.14 'git+https://github.com/marcelpetrick/AgentWhileTrue.git@agentwhiletrue-v0.83.53'
 agent-while-true --version
 agent-while-true doctor
 ```
@@ -273,6 +273,12 @@ Restart it after the replacement is installed: quit and reopen the dashboard,
 and run
 `systemctl --user restart agent-while-true.service` if the
 [background service](docs/USAGE.md#9-background-service) is installed.
+
+A restart alone keeps the old systemd unit and the old status-line proxy. From a
+checkout of the new tag, run the installers you use again:
+`scripts/install-user-service.sh` with the same flags as before (`--auto`,
+`--allow-codex-auto-resume`) and `scripts/install-claude-bridge.sh`. A service
+installer run without those flags switches the service to observe mode.
 
 ### Container image
 

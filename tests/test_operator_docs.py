@@ -33,6 +33,7 @@ def test_usage_guide_describes_the_service_and_attached_view() -> None:
     usage = _text("docs/USAGE.md")
 
     assert "restarts a running service" in usage
+    assert "run once more with the same flags as before" in usage
     assert "account labels after the first dashboard attaches" in usage
     assert "outside Codex and Claude timed retries" in usage
 

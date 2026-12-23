@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.53] - 2026-12-23
+
+### Changed
+
+- README and USAGE say what an upgrade needs besides a restart: run both
+  installers again, the service installer with the same flags as before, because
+  a run without them switches the service to observe mode.
+
 ## [0.83.52] - 2026-12-23
 
 ### Fixed
@@ -37,7 +45,8 @@ increment and the patch version for fixes.
 ### Fixed
 
 - The background service starts again at the next graphical login after a
-  logout; existing installs need one run of the installer.
+  logout; existing installs need one run of the installer with the same flags as
+  before; without them the service returns to observe mode.
 - A service that fails five starts within a minute is no longer restarted every
   five seconds; the installer clears that state before it starts the service.
 - The documents now say that full-auto types Claude's timed `continue` by

@@ -1150,10 +1150,11 @@ service, so a changed mode or Codex opt-in takes effect at once and runtime
 
 A logout stops the service and the next graphical login starts it again. An
 install made by an earlier release gets that only after the installer is run
-once more. A service that fails five starts within a minute, for example on a
-configuration that cannot be used, is no longer retried;
-`journalctl --user -u agent-while-true.service` shows the cause. Fix it, then
-run the installer again, or:
+once more with the same flags as before (`--auto`, `--allow-codex-auto-resume`);
+a run without them switches the service to observe mode. A service that fails
+five starts within a minute, for example on a configuration that cannot be used,
+is no longer retried; `journalctl --user -u agent-while-true.service` shows the
+cause. Fix it, then run the installer again with the same flags, or:
 
 ```bash
 systemctl --user reset-failed agent-while-true.service
