@@ -11,6 +11,7 @@ watcher. Neither may be undone by something the watcher remembered earlier.
 import io
 import signal
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -105,17 +106,26 @@ def test_shift_a_from_an_attached_dashboard_stops_a_service_that_had_yielded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     kit = harness.build(tmp_path, config=Config(mode=Mode.AUTO, scan_interval=30))
-    modes: list[object] = []
+    after_switching_off: list[object] = []
+
+    def press_a_until(runtime: Path, mode: str) -> None:
+        """A key that arrives during a scan is applied after the reply to it."""
+        shown = request_view(runtime, {"keys": ["A"]})["mode"]
+        deadline = time.monotonic() + 5
+        while shown != mode:
+            assert time.monotonic() < deadline
+            shown = request_view(runtime, {"keys": []})["mode"]
 
     def client(runtime: Path) -> None:
         assert request_yield_input(runtime)[0]
-        for keys in (["A"], ["A"], [], []):
-            modes.append(request_view(runtime, {"keys": keys})["mode"])
-            if len(modes) == 2:
-                kit.clock.advance(cli.HANDOVER_GRACE_SECONDS + 1)
+        press_a_until(runtime, "auto")
+        press_a_until(runtime, "observe")
+        kit.clock.advance(cli.HANDOVER_GRACE_SECONDS + 1)
+        for _ in range(3):
+            after_switching_off.append(request_view(runtime, {"keys": []})["mode"])
 
     assert run_service(kit, monkeypatch, client) == cli.EXIT_INTERRUPTED
-    assert modes == ["auto", "observe", "observe", "observe"]
+    assert after_switching_off == ["observe"] * 3
 
 
 def test_a_refused_takeover_keeps_waiting_for_the_lock(

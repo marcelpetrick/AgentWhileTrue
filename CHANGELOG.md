@@ -13,6 +13,13 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.38] - 2026-12-23
+
+### Fixed
+
+- The test of switching a yielded service off waits for the switch, which a
+  running scan may delay by one reply, instead of expecting it at once.
+
 ## [0.83.37] - 2026-12-23
 
 ### Fixed
