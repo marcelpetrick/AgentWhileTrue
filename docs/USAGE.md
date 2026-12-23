@@ -85,7 +85,13 @@ trial, not a claim that the provider's quota has refreshed. For Codex, a process
 whose rollout stopped updating may use a fresher observation from another live
 process only when both rollouts resolve to the same validated local account and
 rate-limit identity. Unidentified and different accounts are never combined; the
-opaque binding remains in memory and is not logged.
+opaque binding remains in memory and is not logged. A Codex session whose
+`auth.json` was written after the session started, including by a token
+refresh, uses only its own quota if the watcher first sees it after that write.
+When one of several Codex limits was spent and its reset has passed, quota reads
+`UNKNOWN` with the note `reset-not-confirmed` until that limit reports again.
+The same-model capacity retry is refused meanwhile; the bounded timed retry is
+not.
 
 Codex is launched through a Node.js shim on current installations, so Konsole
 may label its tab or foreground command `node`. Agent While True walks the child
@@ -123,11 +129,19 @@ replacement races, crash recovery, duplicate events, unknown menus, paid
 credits and quality-changing offers. It uses an in-memory terminal and clock,
 so it never touches a live session.
 
+In ask mode, anything typed before the `[y/N]` question appears, dashboard keys
+included, is discarded and cannot answer it.
+
+Stopping a watcher (`Ctrl+C`, `SIGTERM` or `SIGHUP`) lets the current step finish
+and then begins no further phase of the scan, neither permission answers nor
+queued reminders.
+
 Without `--all` a picker lists every Konsole session; only sessions positively
 classified as Codex or Claude can be selected, and a plain shell is never
 preselected. `fzf` is used when installed (`--no-fzf` disables it). With `--all`
 every eligible agent is watched and newly opened agent tabs are picked up on
-each rediscovery.
+each rediscovery. In the built-in picker `Ctrl+C` quits it like `q`, and nothing
+is selected.
 
 Only one input-capable instance may send input at a time. An interactive
 dashboard started while the background service runs attaches to it instead of
@@ -207,7 +221,7 @@ Like btop, `+` makes the interval number larger and therefore refreshes more
 slowly. Selected sessions use that interval; full Konsole rediscovery runs every
 30 seconds or immediately after `r`. Presentation keys redraw cached data and
 never multiply terminal or provider polling. Non-interactive observe output
-stays ANSI-free and separates scans with a blank line for readable logs.
+stays ANSI-free.
 
 ### This-run scorecard
 
@@ -339,8 +353,10 @@ crack from https://github.com/marcelpetrick/AgentWhileTrue vX.Y.Z - no reply
 needed, just keep working.)`. The version and address tell a reader
 of the transcript which release the crack came from and where to find it; the rest keeps the nudge from burning the tokens it complains about. The
 title bar counts this run's cracks and deliveries. At most five cracks fit in
-any rolling 60 seconds: a sixth is refused, without the animation, until the
-oldest of the five is a minute old, and the title bar counts that cooldown down.
+any rolling 60 seconds: a sixth is refused until the oldest of the five is a
+minute old, and the title bar counts that cooldown down. The watcher's own
+dashboard does not animate a refused crack. An attached dashboard still animates
+every `w`, refused ones included.
 The service also keeps all-time counts in `whip.json` beside its state
 (`~/.local/state/agent-while-true/`), shown after the run counts as
 `whip=2 sent=5 all-time 74/163` and in `summary` as `Whip all time: cracks=C
@@ -435,6 +451,25 @@ The file is `~/.config/agent-while-true/config`, parsed as `KEY=VALUE` data and
 never sourced as shell. Precedence is defaults < file < `AGENT_WHILE_TRUE_*`
 environment < command line. Durations accept `ms`, `s`, `m`, `h`.
 
+A configuration file that exists but cannot be used (a dangling link, not a
+regular file, unreadable or not UTF-8) stops every command except `simulate`
+with `Configuration error`, including `init`, `doctor` and the service. Only a
+missing default file means the defaults.
+
+The command-line options that go with the configuration:
+
+| Option | Effect |
+| --- | --- |
+| `--config PATH` | Read this file instead of the default; a missing one is an error for every command except `init` and `simulate` |
+| `--log-file PATH` | Override `LOG_FILE` |
+| `--verbose` | `run` also logs to stderr |
+| `--allow-root` | Permit running as root, for diagnostics only |
+| `run --reset-grace DURATION` | Override `RESET_GRACE` |
+| `run --scan-interval DURATION` | Override `SCAN_INTERVAL` |
+
+The first four go before the command, as in
+`agent-while-true --config ~/awt.conf run`.
+
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `MODE` | `ask` | `observe`, `ask`, or `auto` |
@@ -442,11 +477,11 @@ environment < command line. Durations accept `ms`, `s`, `m`, `h`.
 | `USAGE_POLL_INTERVAL` | `60s` | Accepted configuration field; currently has no runtime effect |
 | `STATUS_POLL_INTERVAL` | `1s` | Accepted configuration field; currently has no runtime effect |
 | `SERVICE_STATUS_INTERVAL` | `5m` | Real requests to the public status APIs (1s–24h) |
-| `RESET_GRACE` | `60s` | Extra wait after a nominal reset |
-| `MAX_RESUME_ATTEMPTS` | `3` | Attempt budget per prompt outside Codex and Claude timed retries |
+| `RESET_GRACE` | `60s` | Extra wait after a nominal reset (0s to 24h) |
+| `MAX_RESUME_ATTEMPTS` | `3` | Attempt budget per prompt outside Codex and Claude timed retries: timed trials do not count towards `MAX_RESUME_ATTEMPTS`, and two working observations at least three seconds apart reset that counter (the capacity-retry budget is kept) |
 | `RETRY_DELAYS` | `5s 30s 60s` | Back-off between those attempts |
 | `RETRY_SCHEDULE` | `60,120,300,600,900,1800,1800,3600,3600,3600,3600` | Timed-retry backoff for exact Codex/Claude limit composers (11 attempts) |
-| `VISIBLE_LINES` | `40` | Screen lines read per observation |
+| `VISIBLE_LINES` | `40` | Screen lines read per observation (1 to 1000) |
 | `RESUME_AFTER_RESET` | `true` | Master switch for any continuation |
 | `ALLOW_CLAUDE_AUTO_WAIT` | `true` | May arm Claude's own "wait, then continue" menu item |
 | `ALLOW_CODEX_AUTO_RESUME` | `false` | May type `continue` into Codex's composer |
@@ -454,7 +489,7 @@ environment < command line. Durations accept `ms`, `s`, `m`, `h`.
 | `ALLOW_CODEX_CAPACITY_RETRY` | `true` | Full-auto only: bounded same-model retry of the exact capacity error |
 | `ALLOW_KEEP_CURRENT_MODEL` | `true` | Full-auto only: choose `2. Keep current model` on Codex's exact rate-limit model-switch dialog; never the switch or `never show again` |
 | `AUTO_ACCEPT_MODEL_DOWNGRADE`, `AUTO_USE_PAID_CREDITS`, `AUTO_BUY_CREDITS`, `AUTO_CONSUME_RESET_CREDIT` | `false` | Human-only actions: setting any to `true` is a configuration error |
-| `LOG_FILE`, `STATE_DIR`, `RUNTIME_DIR` | XDG defaults | Absolute paths (`~` allowed). The Claude quota bridge always writes below `$XDG_STATE_HOME/agent-while-true` (normally `~/.local/state/agent-while-true`), whatever `STATE_DIR` says |
+| `LOG_FILE`, `STATE_DIR`, `RUNTIME_DIR` | XDG defaults | `STATE_DIR` and `RUNTIME_DIR` must be absolute (`~` allowed); `LOG_FILE` may be relative, which then resolves against each process's start directory. A relative `XDG_STATE_HOME`, `XDG_CONFIG_HOME` or `XDG_RUNTIME_DIR` is ignored and the normal default used. The Claude quota bridge always writes below `$XDG_STATE_HOME/agent-while-true` (normally `~/.local/state/agent-while-true`), whatever `STATE_DIR` says |
 | `ALLOW_ROOT`, `USE_FZF` | `false`, `true` | Diagnostics-only root; optional fzf picker |
 | `AUTO_YES_AT_START` | `true` | Full-auto starts with auto-yes on (service included); `false` starts it off |
 
@@ -492,8 +527,10 @@ contain an exact menu, AWT rereads up to 80 rows once. This recovers an existing
 tested frame whose top border was clipped by the 40-row default. The reread
 checks the same process and classification and replaces the entire observation;
 it does not relax menu rules or answer an unknown explanation. Normal exact
-menus and working screens still use a single read. Failed/empty rereads,
-changed identity and unsupported layouts send nothing.
+Claude menus and working screens still use a single read. An exact Codex box
+that filled the first read is read once more as a whole window, with the same
+checks. Failed/empty rereads, changed identity and unsupported layouts send
+nothing.
 
 ### Keep the same model; paid choices are human-only
 
@@ -586,6 +623,13 @@ Whip: cracks=4 reminders=2
 Whip all time: cracks=74 reminders=163
 ```
 
+`approval_refused` is written once per box and reason, so
+`refused=` counts boxes and reasons rather than scans. `approval_sent`,
+`approval_refused`, `resume_sent` and `resume_refused` carry `patterns=`, the
+version of the prompt patterns that judged the screen. `control_unavailable` and
+`view_unavailable` mean that a socket could not be served; each is logged once
+per reason until the socket is served.
+
 The `Whip:` line counts the retained logs' window; `Whip all time` comes from
 `whip.json` and survives log rotation and restarts.
 
@@ -618,8 +662,11 @@ diagnostic evidence only and never grants permission.
 Open the `d` detail view to see `Approval automation: auto-yes-off`,
 `unsupported-permission-layout`, `conflicting-permission-context`,
 `dashboard-paused`, `no-input-control` or the
-other current gate. An exact box that was answered is distinguished from one
-that exhausted its allowed resend. The displayed context is cached; when
+other current gate. `process-identity-changed` means that the tab runs another process
+than the selected one: with `--all`, `r` picks it up; otherwise start the watcher
+again and select it. `not-automatable:<reason>` names why the process cannot be
+typed into. An exact box that was answered is distinguished from one that
+exhausted its allowed resend. The displayed context is cached; when
 observations are stale or paused it is not a fresh terminal verdict. Historical
 logs without these fields cannot reliably attribute a delay to a particular
 controller or auto-yes setting.
@@ -740,13 +787,20 @@ sample never permits input before the printed reset; fresh exhausted later
 windows, an unknown exhausted-window reset, or a new post-reset exhaustion
 sample still veto the trial.
 
+Timed trials do not count towards `MAX_RESUME_ATTEMPTS`; two working
+observations at least three seconds apart reset that counter for other sends.
+
 Attempts are reserved persistently before sending and belong to the session,
 process identity and reset episode, not the changing screen fingerprint. An
 unsettled `PLANNED` attempt after a crash stays blocked rather than being
 replayed. If the saved action history (`state.json`) or one record in it cannot
 be read, every continuation is refused as `retry-state-unreadable`, because an
 earlier send can no longer be ruled out: continue in the tabs, stop every
-watcher, move `state.json` out of the state directory and start again.
+watcher, move `state.json` out of the state directory and start again. A record
+of a limit continuation whose time is missing or unreadable counts as one that
+cannot be read. A finished retry episode and its attempt records are removed
+together, once the reset and the last attempt are both more than 24 hours old;
+an exhausted episode is kept.
 A banner whose printed reset cannot be anchored to an episode reports
 `reset-not-anchored` and is left for the operator. After the budget is
 exhausted the detail view reports `retry-budget-exhausted`. Manual recovery or
@@ -877,11 +931,13 @@ prompt: no mode answers it on its own, and the command text is never logged.
 permission prompts on - no bypass mode, no broad allow rules - an agent stops
 at every tool call it cannot pre-approve, and a supervised session sits idle
 until someone comes back to the tab. Auto-yes lets such a limited account keep
-working unattended, within the gates below. It is validated against the
-current Claude Code release, including managed-account Bash rule overrides,
+working unattended, within the gates below. It is validated against
+Claude Code 2.1.341, including managed-account Bash rule overrides,
 auto-mode-classifier and read-block explanations under a full-window command
 preview, tall subagent boxes with a bordered explanation and the scroll hint
-of a box taller than the window.
+of a box taller than the window. A newer release can draw a footer row that is
+not accepted, which leaves such boxes manual
+([F10](OPEN_ISSUES.md#f10-and-f11--collect-evidence-on-the-next-refusal)).
 
 Codex CLI 0.173.0 uses a different complete overlay. Auto-yes recognizes only
 its exact command, patch, terminal-input, one-time-network and turn-permission
@@ -931,8 +987,8 @@ like any other input:
   say to answer it in its tab, and auto-yes leaves it alone until it leaves the
   screen. Switching `y` off and on does not grant another try;
 - nothing is persisted, and the log records `approval_sent` or
-  `approval_refused` with identifiers, a box fingerprint and a reason - never
-  the command.
+  `approval_refused` (once per box and reason) with identifiers, a box
+  fingerprint and a reason - never the command.
 
 #### Dangerous commands stay with you
 
@@ -946,23 +1002,26 @@ changes into a dangerous one in between gets no Enter.
 | Rule | Catches, for example |
 | --- | --- |
 | `privilege` | `sudo`, `doas`, `pkexec`, `su -`, also called by path (`/usr/bin/sudo`) |
-| `delete-outside` | `rm`, `unlink` or `rmdir` of `/…`, `~`, `$HOME` or `..` (not below `/tmp/` or relative paths), `find / … -delete`, `shred`. Limit: the project folder is unknown to this check, so deleting without `-r` by an absolute path below `/home/` stays answerable, even outside the project |
+| `delete-outside` | `rm`, `unlink` or `rmdir` of `/…`, `~`, `$HOME` or `..` (not below `/tmp/` or relative paths), `find / … -delete`, `shred`. Limit: the project folder is unknown to this check, so deleting without `-r` by an absolute path below `/home/` stays answerable, even outside the project. Also `find / …` (or another start outside) piped into `xargs rm`, `rm -rf ..`, and `cd` or `pushd` to a folder outside followed by `rm`: `cd ~/project && rm …` is held back while `cd /home/user/project && rm …` stays answerable |
 | `git-force-push` / `git-remote-delete` | `push --force`, `-f` (also bundled, `-uf`), `--mirror`, `+branch`, `push --delete`, `-d`, `push origin :branch` |
 | `git-history-rewrite` / `git-discard-work` | `git rebase` (not `--abort`), `git pull --rebase`, `commit --amend`, `filter-repo`, `filter-branch`, `reset --hard`, `clean -f`, `stash drop`, `branch -D` |
 | `download-to-shell` | `curl … \| sh`, also through `tee`, `env` or `/bin/sh`; `bash <(curl …)`, `eval "$(curl …)"`, `source <(curl …)`, `wget … \| python3` |
 | `disk` / `system-power` / `kill-all` / `fork-bomb` | `mkfs`, `dd of=/dev/…`, `reboot`, `systemctl poweroff`, `kill -9 -1`, `killall`, `pkill` |
+| `system-path` | a file edit under `/etc`, `/boot`, `/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/var`, `/opt` or `/root` |
 | `system-permissions` / `system-files` | `chmod -R` or `chown` outside the project, `chmod 777`, writes to `/etc`, `/usr`, `/boot` … by redirect, `tee`, `cp`, `mv`, `install`, `ln`, `rsync` or `sed -i` |
-| `credentials` | `~/.ssh`, `id_ed25519`, `.env` (not `.env.example`), `.aws`, `.netrc`, `.npmrc`, `secrets.json`, Codex's login `.codex*/auth.json` |
-| `agent-settings` | Claude's or Codex's own settings: `.claude*/settings*`, `.codex*/config`, `.claude.json` |
-| `publish` / `shared-service` / `http-delete` | `npm publish`, `uv publish`, `twine upload`, `docker push`, `gh pr merge`, `glab mr merge` or `accept`, an API call to `…/pulls/1/merge`, `gh release create`, `-X DELETE`, `--method=DELETE` |
+| `credentials` | `~/.ssh`, `id_ed25519`, `.env` (not `.env.example`), also as `@.env`, `<.env` or `.env*`, `.aws`, `.netrc`, `.npmrc`, `secrets.json`, Codex's login `.codex*/auth.json` |
+| `agent-settings` | Claude's or Codex's own settings: `.claude*/settings*`, `.codex*/config`, `.claude.json`, `$CODEX_HOME/config.toml`, `$CLAUDE_CONFIG_DIR/settings.json`, `.codex*/rules` |
+| `publish` / `shared-service` / `http-delete` | `npm publish`, `uv publish`, `twine upload`, `docker push`, `gh pr merge`, `glab mr merge` or `accept`, an API call to `…/pulls/1/merge`, `gh release create`, `-X DELETE`, `--method=DELETE`, `pnpm -r publish`, `docker build --push`, `gh pr -R owner/repo merge`: options before the subcommand do not bypass these rules |
 | `database-drop` | `DROP TABLE`, `DROP DATABASE`, `TRUNCATE TABLE`, `dropdb` |
 | `command-cut-off` | a command box whose top is out of view (no top rule on screen, or Claude's "↑ N more lines" hint) |
 | `path-cut-off` | a file box whose header with the folder is out of view, unless the visible file name is an ordinary source or document name (`notes.md`, `main.py`) |
 
 A file edit ("Do you want to create/overwrite/make this edit to …?", or
 Codex's edit overlay) is judged only by where it writes, its header path and
-question, using the `credentials`, `agent-settings` and system-folder rules:
-the file's content is code and may mention anything. Every other box is
+question, using the `credentials`, `agent-settings` and `system-path` rules:
+the file's content is code and may mention anything. A relative target that
+climbs out, such as `../../etc/hosts`, counts as a system folder, so `../lib/`
+or `../bin/` also needs a manual Enter. Every other box is
 judged on all its visible rows. The rules are deliberately broad; a false
 alarm costs one Enter in the tab. They only ever hold a box back, and they
 never make an unknown layout answerable.
@@ -1082,8 +1141,9 @@ Python 3.14 installation succeeds.
 
 An interactive `agent-while-true run` **attaches** to a running background
 service instead of starting a second watcher. The service keeps a second
-user-private socket, `agent-while-true.view`, beside its lock for as long as it
-runs, in any mode. The attached dashboard draws the service's own frame, with a
+user-private socket, `agent-while-true.view`, beside its lock whenever that
+socket is free, in any mode; a headless watcher that finds the view socket taken
+retries it every 5 seconds. The attached dashboard draws the service's own frame, with a
 top row naming the service PID and version, and sends its keys there: `A`, `y`,
 `w`, `p`, `s`, `r`, the display keys and scrolling act on the service through the
 service's own gates, exactly as at its keyboard. `q` or `Ctrl+C` closes the view
@@ -1097,7 +1157,7 @@ answers, with the last frame kept on screen under that notice; keys pressed
 while waiting are dropped, and a key whose request timed out is never resent, so
 a toggle cannot flip back. The service answers attached views between the
 per-session steps of a scan too, and holds keys that arrive mid-scan until the
-scan ends. Only a service silent for 30 seconds closes the view with `stopped
+scan ends and applies them as soon as it does. Only a service silent for 30 seconds closes the view with `stopped
 answering`. Mode flags such as `--observe` do not change what an attached view
 does.
 
@@ -1150,9 +1210,12 @@ Codex into composer continuation; paid, upgrade, reset-credit and
 model-downgrade actions remain forbidden. A running background service of any
 mode, the shipped observe-only one included, is attached to instead and keeps
 its own mode and policy: the requested auto mode and Codex opt-in do not reach
-it. Check the header, and press `A` to arm it. If another input-capable watcher already owns the lock it
-stays in control and the launcher attaches the dashboard to it (see
-[Opening the dashboard while the service runs](#opening-the-dashboard-while-the-service-runs)).
+it. Check the header, and press `A` to arm it. If another input-capable watcher
+already owns the lock it stays in control: the launcher attaches to a background
+service (see
+[Opening the dashboard while the service runs](#opening-the-dashboard-while-the-service-runs)),
+and beside an interactive watcher it opens a read-only dashboard, where `Shift+A`
+takes over.
 
 ## 11. Official container image
 

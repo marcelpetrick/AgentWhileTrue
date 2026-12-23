@@ -15,8 +15,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.ref }}
-  cancel-in-progress: true
+  # A push run checks only its own commit range, so no later push may cancel or
+  # replace it; a newer pull-request run covers everything the older one did.
+  group: quality-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   pipeline:

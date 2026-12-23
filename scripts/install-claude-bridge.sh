@@ -25,6 +25,8 @@ if [ ! -f "$SETTINGS" ]; then
     printf 'Claude settings not found: %s\n' "$SETTINGS" >&2
     exit 1
 fi
+# Renaming over a link would replace it, detaching the file it points to.
+SETTINGS="$(readlink -f -- "$SETTINGS")"
 if ! jq -e 'type == "object"' "$SETTINGS" > /dev/null; then
     printf 'Claude settings are not a valid JSON object: %s\n' "$SETTINGS" >&2
     exit 1

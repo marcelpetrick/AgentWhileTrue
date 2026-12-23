@@ -34,7 +34,11 @@
 set -uo pipefail
 umask 077
 
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/agent-while-true"
+# The watcher ignores a relative XDG_STATE_HOME, so the bridge must as well.
+case "${XDG_STATE_HOME:-}" in
+    /*) STATE_DIR="$XDG_STATE_HOME/agent-while-true" ;;
+    *) STATE_DIR="$HOME/.local/state/agent-while-true" ;;
+esac
 CHAIN="${AGENT_WHILE_TRUE_STATUSLINE_CHAIN:-}"
 CLAUDE_PID="${AGENT_WHILE_TRUE_CLAUDE_PID:-}"
 

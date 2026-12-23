@@ -29,10 +29,11 @@ replaced: it keeps its own mode, which the dashboard header shows.
 Codex auto-resume is explicitly enabled by this full-auto entry point. Paid,
 upgrade, reset-credit, and model-downgrade actions remain forbidden.
 
-If another input-capable watcher is already running, it is left untouched and
-this script attaches the dashboard to it instead of starting a second watcher:
-its keys (A, y, w, p, ...) act on that watcher and q closes only the view. A
-watcher too old to accept attachment gets an observe-only dashboard alongside.
+If another input-capable watcher is already running, it is left untouched. For
+a background service this script attaches the dashboard to it: its keys (A, y,
+w, p, ...) act on that service and q closes only the view. An interactive
+watcher, or one too old to accept attachment, gets an observe-only dashboard
+alongside, where Shift+A takes input control over.
 
 --noRun, --no-run  Complete setup and checks without opening the dashboard.
 EOF
@@ -128,8 +129,9 @@ if [[ "$RUN_INTERFACE" -eq 0 ]]; then
 fi
 
 if grep -Eq '^Single instance[[:space:]]+WARN' <<< "$doctor_output"; then
-    printf '\n%s\n' '[6/6] An input controller is already running; attaching the dashboard to it'
-    printf '%s\n' '      Its keys act on that watcher; q closes only this view.'
+    printf '\n%s\n' '[6/6] An input controller is already running; opening a dashboard that does not type'
+    printf '%s\n' '      It attaches to a background service; beside an interactive watcher,'
+    printf '%s\n' '      it is read-only until Shift+A takes input control over.'
     exec "$cli" run --observe --all --no-fzf
 fi
 

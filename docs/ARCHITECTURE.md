@@ -273,7 +273,9 @@ Waiting gates actions, not observations. Each normal scan updates displayed
 state; action/verification deadlines can wake the loop sooner. Codex reset
 anchors are bound to the selected process and reset hint; a later reset creates
 a separate episode. All open same-profile rollouts are considered for quota,
-using newest valid windowed evidence rather than file-descriptor order.
+using newest valid windowed evidence rather than file-descriptor order. A date
+printed without a year that lies more than 180 days ahead is read as last
+year's.
 Discovery reads child lists from the main thread and up to 255 worker threads
 per process, with a 64-process traversal cap. Linux assigns children to their
 spawning thread; inspecting only the leader misses Codex's rollout writers.
@@ -314,6 +316,13 @@ the pre-send re-read in `_approval_refusal` vetoes it again from fresh text.
 `report_approval_status` names it `dangerous-command` with the rule id. The
 veto only removes boxes from auto-yes; frame recognition is unchanged.
 
+Rows are matched joined with and without spaces, with and without the
+continuation backslash, and with quoted separators blanked. Codex boxes are
+judged before recap, usage-notice and background-terminal rows are dropped, and
+a second approval title anywhere above makes the box manual. An exact Codex box
+is always `APPROVAL_PENDING` without a reset time; other matched patterns still
+make the gate refuse it as `conflicting-permission-context`.
+
 ### Exact frames
 
 Claude's existing exact permission grammar may contain a solid top rule up to
@@ -325,7 +334,11 @@ bounded 80-row reread when the configured read is smaller. It rechecks the
 foreground identity and classification and replaces recognition, vetoes and
 fingerprint with the new result. A failed/empty reread or identity drift fails
 closed. The provider grammar and every pre-send approval check remain unchanged;
-Codex, normal exact menus and active screens get no extra read.
+normal exact Claude menus and active screens get no extra read. An exact Codex
+box whose first read filled `VISIBLE_LINES` gets one whole-window reread, with
+the same identity and classification recheck, failing closed on errors or drift:
+a command can print a complete approval title of its own. A refused box is
+revalidated on every scan but logged once per box and reason.
 
 A permission prompt is the `APPROVAL_PENDING` state and never a resume prompt:
 `policy.evaluate` refuses it in every mode. The dashboard's `y` switch is the
@@ -362,7 +375,7 @@ its own revalidating gate in `Supervisor.whip`:
 ```mermaid
 flowchart LR
     key["w pressed"] --> rate{"under 5 cracks in the last 60 s?"}
-    rate -->|no| cool["cooldown; nothing drawn or read"]
+    rate -->|no| cool["cooldown; nothing read, only an attached view animates"]
     rate -->|yes| anim["ASCII crack animation"]
     anim --> armed{"unpaused and holding the input lock?"}
     armed -->|no| air["cracked in the air; nothing read or typed"]
@@ -442,13 +455,22 @@ an already attempted or completed anchor for the same process and prompt.
 
 A failed screen read is not an empty screen: the observation is
 `screen-unreadable`, keeps the previous prompt memory and settles nothing. A
-send that raised may still have reached the terminal, so it stays unsettled and
-is never repeated blindly.
+send that raised may still have reached the terminal. A raised resume send
+spends one attempt, is recorded as `FAILED` and is retried only after the backoff
+and full revalidation; a raised approval or keep-model keypress is never
+repeated.
+
+An attempt is settled on the episode that reserved it. An episode governs only
+the exact limit composer; an armed wait or an answered Enter prompt does not
+complete it. After a restart, a `FAILED` or `VERIFIED` attempt still named as
+pending is released with its attempt spent, while `PLANNED` stays blocked.
 
 Malformed action history refuses every continuation, not only timed trials;
 pending `PLANNED` attempts are not replayed after restart. A pending `SENT` can be verified without another send.
-An episode that ended in a verified resume with nothing pending is dropped 24 h
-after its reset, on load and at input-controller rediscovery; an exhausted episode is kept,
+An episode that ended in a verified resume with nothing pending is dropped,
+together with its attempt records, once its reset and last attempt are both more
+than 24 h old, on load and at input-controller rediscovery; an exhausted episode
+is kept,
 because it is what stops the same process minting a fresh budget.
 Observe-mode rediscovery never persists episode cleanup: its older in-memory
 snapshot must not overwrite the controller's newer action intent or retry budget.
@@ -489,7 +511,9 @@ watcher started later can ask for the lock instead of being locked out for the
 lifetime of a service: the holder releases before it answers and re-arms when
 the successor exits, which keeps the single-writer guarantee that the lock, not
 the protocol, enforces. A non-interactive watcher additionally serves a view
-socket for its whole run, whatever its mode: an interactive `run` attaches
+socket, whatever its mode: it serves it whenever it is free, retried every 5
+seconds while another watcher holds it, and only a refused connection or a
+missing file counts as a dead server. An interactive `run` attaches
 there instead of starting a second watcher, sends its keys and terminal size,
 and receives the frame the service renders from cached observations. Keys run
 through `apply_key`, the same path as the service's own keyboard, so every
@@ -506,8 +530,9 @@ within the desktop user account; root execution, SSH, containers, tmux/screen,
 and ambiguous process ancestry are non-automatable.
 
 A continuous headless input-capable fallback in deferred observe mode is in
-standby, not a second observer. It checks the lock once per second without
-terminal/quota/discovery/history/health work. On ownership acquisition it reloads
+standby, not a second observer. It checks the lock once per second and retries
+the view socket every 5 seconds, without terminal/quota/discovery/history/health
+work. On ownership acquisition it reloads
 durable state, resets metric gaps, rediscovers/rebinds and scans before acting.
 Explicit observe watchers and interactive dashboards retain normal observation.
 Headless operation never starts unused provider-health workers or reads the

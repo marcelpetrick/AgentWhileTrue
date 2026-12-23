@@ -157,7 +157,10 @@ when recognizer behavior changes.
   recover the existing tested frame. Recheck foreground identity/classification,
   use the new complete recognition/fingerprint/veto context, and fail closed on
   errors or drift. This is transport headroom, not permission to accept unknown
-  menu explanations or bypass the exact-menu/pre-send gate.
+  menu explanations or bypass the exact-menu/pre-send gate. An exact Codex box
+  whose first read filled `VISIBLE_LINES` likewise gets one whole-window reread
+  with the same identity and classification recheck, failing closed on errors or
+  drift.
 - Performance changes must not cache away action-time identity, prompt or quota
   revalidation. File-version caches retain original observation times and fail
   closed on changes/errors. A headless fallback may stand by without duplicate

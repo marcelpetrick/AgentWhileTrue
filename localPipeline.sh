@@ -91,7 +91,7 @@ REQUIREMENTS
 # the pinned version; quality.sh runs them as modules of that interpreter, so
 # same-named commands elsewhere take no part.
 toolchain_complete() {
-    "$PYTHON_BIN" "$PROJECT_ROOT/scripts/check_toolchain.py" "$PROJECT_ROOT/pyproject.toml"
+    "${1:-$PYTHON_BIN}" "$PROJECT_ROOT/scripts/check_toolchain.py" "$PROJECT_ROOT/pyproject.toml"
 }
 
 # Without this a fresh clone failed with "missing tool: reuse" and an SBOM
@@ -121,17 +121,15 @@ ensure_toolchain() {
     elif [[ ! -x "$TOOLCHAIN_VENV/bin/python" ]]; then
         "$PYTHON_BIN" -m venv "$TOOLCHAIN_VENV"
     fi
-    local stamp="$TOOLCHAIN_VENV/.toolchain-requirements"
-    local wanted
-    wanted="$(printf '%s\n' "${requirements[@]}")"
-    if [[ ! -f "$stamp" || "$(cat -- "$stamp")" != "$wanted" ]]; then
+    # Ask the venv itself: a record of what was once installed there misses a
+    # tool upgraded or removed since.
+    if ! toolchain_complete "$TOOLCHAIN_VENV/bin/python"; then
         if ! "$TOOLCHAIN_VENV/bin/python" -m pip install --disable-pip-version-check \
             --quiet "${requirements[@]}"; then
             printf '[ERROR] cannot install the pinned quality tools; this step needs\n' >&2
             printf '        network access once, or a pre-populated %s\n' "$TOOLCHAIN_VENV" >&2
             return 1
         fi
-        printf '%s\n' "$wanted" > "$stamp"
     fi
 
     PATH="$TOOLCHAIN_VENV/bin:$PATH"

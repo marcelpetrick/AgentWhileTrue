@@ -309,7 +309,7 @@ every key.
 
 | Mode | Command | Sends input? |
 | --- | --- | --- |
-| Observe | `run --observe` | Never. Runs the complete detection path and reports what it would do. |
+| Observe | `run --standalone --observe` | Never. Runs the complete detection path and reports what it would do. |
 | Ask | `run --ask` | Only after you confirm each action. |
 | Auto | `run --auto` | Yes, for policy-approved exact prompts, after fresh revalidation. |
 

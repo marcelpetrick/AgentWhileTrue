@@ -79,7 +79,7 @@ The pipeline calls these; each also runs on its own from the repository root.
   floor for a faster inner loop. `AGENT_WHILE_TRUE_DIFF_BASE=<commit>` also
   checks the whitespace of the commits since it; a commit absent from the clone
   is reported and skipped. Reads the worktree; writes only tool caches
-  and coverage data. Exit status is the first failing check's.
+  and coverage data. Runs every check and exits 1 if any failed.
 - `python3 scripts/quality_metrics.py coverage coverage.json --line-min 100
   --branch-min 100 --out artifacts/quality-metrics.json` gates line and branch
   coverage separately on the exact ratio from pytest-cov's JSON report;

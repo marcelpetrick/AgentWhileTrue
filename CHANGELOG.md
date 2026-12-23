@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.44] - 2026-12-23
+
+### Fixed
+
+- A tool changed inside the managed `.venv` is reinstalled instead of failing
+  every pipeline run.
+- The bridge installer keeps a symlinked Claude settings file linked.
+- The status-line bridge ignores a relative `XDG_STATE_HOME`; rerun the
+  installer to update the installed copy.
+- A later push no longer cancels the quality run of an earlier one.
+- The guides now match current retry, configuration, dashboard and danger-rule
+  behaviour.
+
 ## [0.83.43] - 2026-12-23
 
 ### Fixed
