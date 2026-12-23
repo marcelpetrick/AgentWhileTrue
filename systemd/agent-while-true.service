@@ -3,6 +3,9 @@ Description=Agent While True budget watch and babysitter (observe only)
 Documentation=https://github.com/marcelpetrick/AgentWhileTrue
 After=graphical-session.target
 PartOf=graphical-session.target
+# A config that cannot be used fails every start; stop retrying after five.
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -20,4 +23,5 @@ Environment=PYTHONUNBUFFERED=1
 Environment=LC_ALL=C.UTF-8
 
 [Install]
-WantedBy=default.target
+# PartOf= stops the service at logout but never starts it: the next login must.
+WantedBy=default.target graphical-session.target

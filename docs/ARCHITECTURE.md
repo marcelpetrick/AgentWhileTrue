@@ -273,9 +273,12 @@ Waiting gates actions, not observations. Each normal scan updates displayed
 state; action/verification deadlines can wake the loop sooner. Codex reset
 anchors are bound to the selected process and reset hint; a later reset creates
 a separate episode. All open same-profile rollouts are considered for quota,
-using newest valid windowed evidence rather than file-descriptor order. A date
+using the newest valid report of each limit across all of them rather than
+file-descriptor order, so a spent limit in one rollout is not hidden by a newer
+report for another limit elsewhere. A date
 printed without a year that lies more than 180 days ahead is read as last
-year's.
+year's, and a date outside the calendar is unknown. For a timed retry the Codex
+reset is read only from the rows of the limit banner.
 Discovery reads child lists from the main thread and up to 255 worker threads
 per process, with a 64-process traversal cap. Linux assigns children to their
 spawning thread; inspecting only the leader misses Codex's rollout writers.
@@ -321,7 +324,13 @@ continuation backslash, and with quoted separators blanked. Codex boxes are
 judged before recap, usage-notice and background-terminal rows are dropped, and
 a second approval title anywhere above makes the box manual. An exact Codex box
 is always `APPROVAL_PENDING` without a reset time; other matched patterns still
-make the gate refuse it as `conflicting-permission-context`.
+make the gate refuse it as `conflicting-permission-context`. A box that is not
+exact but still shows its title and footer is also `APPROVAL_PENDING` without a
+reset time, and is left to the operator; an edit overlay without a destination
+is not exact.
+
+A solid row counts as the top of a Claude file box only with two dashed rules
+between it and the question; otherwise it is preview content.
 
 ### Exact frames
 
@@ -364,8 +373,8 @@ The dashboard's `w` key is the one input path an operator starts by hand. It
 is deliberately outside the resume lifecycle: a crack is never planned or
 persisted, so a restart cannot repeat it. It reaches every Claude/Codex tab:
 selected sessions plus unwatched agent tabs bound to the identity discovered at
-the crack. A tab refused only for being busy (draft, prompt, exhausted quota,
-action in flight) keeps one in-memory `QueuedWhip` for up to 15 minutes;
+the crack. A tab refused only for being busy (draft, prompt, unreadable screen,
+exhausted quota, action in flight) keeps one in-memory `QueuedWhip` for up to 15 minutes;
 `Supervisor.deliver_queued_whips` reruns the full gate after each scan and
 types it once the tab is free. Provider-managed background subagents have no
 composer; Claude's visible agent panel only adds a pass-it-on sentence. A successful
@@ -396,9 +405,11 @@ The dashboard's `p` key (`Supervisor.hibernate`) types the fixed
 keypress like the whip's unwatched tabs. It skips the whip's busy checks
 (draft, quota, action in flight, pause) by design, but keeps the
 process gate: input control, not observe mode, same identity, automatable
-classification, the final foreground re-read, and no permission box or
-numbered menu cursor row (`MENU_CURSOR`) on screen. Nothing is queued,
-persisted or retried.
+classification, the final foreground re-read, a readable screen, and no
+permission box or numbered menu cursor row on it. The check for
+a cursor row (`MENU_CURSOR`) reads the whole window, whatever `VISIBLE_LINES`
+is set to, so an older cursor row higher in the window also skips the tab.
+Nothing is queued, persisted or retried.
 
 "Composer visibly empty" is provider-specific: Codex's composer row holds
 nothing but its placeholder and only exact footer chrome follows, including
@@ -446,7 +457,9 @@ Konsole offers no atomic compare-screen-and-send operation, so a residual
 asynchronous boundary remains and must not be described as atomic.
 
 Codex recovery completes only after two working observations at least three
-seconds apart, including an exact one-time tool-permission request. Completed
+seconds apart, including an exact one-time tool-permission request. An exact
+permission box counts as working evidence even when the danger veto leaves it to
+the operator. Completed
 episodes remain usable as reset anchors; an identical
 returning limit reopens the same episode with its spent attempts intact. A
 matching fresh absolute provider reset distinguishes a genuinely later date.
@@ -464,6 +477,11 @@ An attempt is settled on the episode that reserved it. An episode governs only
 the exact limit composer; an armed wait or an answered Enter prompt does not
 complete it. After a restart, a `FAILED` or `VERIFIED` attempt still named as
 pending is released with its attempt spent, while `PLANNED` stays blocked.
+
+A verified Enter blocks an identical Claude reset prompt until another limit is
+observed. Identical prompts then share one `MAX_RESUME_ATTEMPTS` budget and are
+refused as `already-actioned` afterwards. Planned and unsettled actions and
+armed waits always stay blocked.
 
 Malformed action history refuses every continuation, not only timed trials;
 pending `PLANNED` attempts are not replayed after restart. A pending `SENT` can be verified without another send.

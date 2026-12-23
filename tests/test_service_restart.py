@@ -19,5 +19,6 @@ def test_downgrade_restarts_the_running_service(tmp_path: Path) -> None:
         assert calls.read_text().splitlines() == [
             "--user daemon-reload",
             "--user enable agent-while-true.service",
+            "--user reset-failed agent-while-true.service",
             "--user restart agent-while-true.service",
         ]

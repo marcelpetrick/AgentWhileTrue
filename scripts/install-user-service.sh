@@ -94,6 +94,8 @@ fi
 
 systemctl --user daemon-reload
 systemctl --user enable agent-while-true.service
+# A reached start limit would refuse the restart even after its cause was fixed.
+systemctl --user reset-failed agent-while-true.service 2> /dev/null || true
 # `enable --now` leaves a running unit alone, so an --auto process would keep
 # typing after a downgrade; restart replaces it, and starts a stopped unit.
 systemctl --user restart agent-while-true.service

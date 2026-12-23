@@ -63,10 +63,12 @@ screens, company-account permission prompts, new footers and wrapped menus.
 Each supported fix gets regression coverage and passes the full release gate
 before publication. See [Keeping your agents unblocked](#keeping-your-agents-unblocked).
 
-It is built to refuse rather than guess: only sessions you selected, only exact
-tested prompts, only after fresh provider evidence, and never a paid, upgrade,
-reset-credit or model-changing choice. Start in observe mode, read why a
-session is waiting, and switch automation on when you trust it.
+It is built to refuse rather than guess: only sessions you selected, only
+exact tested prompts, only after fresh provider evidence (except the timed
+`continue` after a printed reset: Claude's by default, Codex's only when opted
+in), and never a paid, upgrade, reset-credit or model-changing choice. Start
+in observe mode, read why a session is waiting, and switch automation on when
+you trust it.
 
 ![Agent While True watching six sessions through a limit and a resume](media/agentWhileTrue_demo_v0.48.1.gif)
 
@@ -92,8 +94,10 @@ is reproducible with `scripts/record_demo.py --still`.*
   accounts, usage meters, prompt and quota reset times, and public provider
   service health.
 - **Resume with guardrails** — observe without typing, confirm each action, or
-  let it continue exact tested prompts automatically; Codex composer input and
-  Claude's own "wait, then continue" menu are separate, explicit opt-ins.
+  let it continue exact tested prompts automatically. In full-auto, Claude's own
+  "wait, then continue" menu and a timed `continue` after its printed limit reset
+  are on by default (`ALLOW_CLAUDE_AUTO_WAIT`, `ALLOW_CLAUDE_TIMED_RESUME`);
+  continuing Codex after a usage limit is an explicit opt-in.
 - **Keeps company accounts moving** — on a Claude Code account that
   cannot switch permission prompts off (managed settings, no bypass mode),
   every "Do you want to proceed?", "... overwrite this file?" or "... create
@@ -116,8 +120,8 @@ is reproducible with `scripts/record_demo.py --still`.*
   verified budget restarts and armed provider waits. A retry is not another
   restart; an armed wait is not resumed work. Counts reset with each watcher.
 - **The whip, for a friendly nudge** — press `w` and an ASCII bullwhip cracks
-  across the dashboard, then each eligible selected session gets a reminder that
-  results beat burned tokens. [More below](#the-whip).
+  across the dashboard, then every eligible Claude and Codex tab, watched or not,
+  gets a reminder that results beat burned tokens. [More below](#the-whip).
 - **A record of what happened** — persisted `PLANNED → SENT → VERIFIED|FAILED`
   history in plain language (`logs --raw` for diagnostics), and day/week summaries
   that also count every auto-yes answer and
@@ -319,7 +323,7 @@ watcher, its keys acting on the service, `q` closing only the view
 `run --standalone --observe` read-only while an `--auto` service runs), see
 [docs/USAGE.md §9](docs/USAGE.md#opening-the-dashboard-while-the-service-runs).
 The background user service, the Claude quota bridge, configuration
-keys, Codex timed retries and the full dashboard reference are all in
+keys, timed retries and the full dashboard reference are all in
 [docs/USAGE.md](docs/USAGE.md).
 
 ## Testing and local pipeline
@@ -354,8 +358,9 @@ pipeline artifacts and workflow triggers are documented in
 Immediately before any input, Agent While True re-reads and verifies the
 selected Konsole session; the PID, process start time, TTY and provider
 classification; a current known prompt and its permitted action; fresh provider
-quota (or the narrowly opted-in Codex timed-trial gate); and the persisted
-prompt fingerprint and retry budget. SSH, containers, tmux/screen, unknown
+quota (or the bounded timed-trial gate after a printed reset: Claude's by
+default, Codex's only when opted in); and the persisted prompt fingerprint and
+retry budget. SSH, containers, tmux/screen, unknown
 prompts, contradictory quota, process replacement and every paid or
 quality-changing choice fail closed. A provider permission prompt is never
 a resume prompt: only the operator's `y` switch answers it, in full-auto, on the

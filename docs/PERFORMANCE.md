@@ -20,6 +20,10 @@ watched agents, seven warm rounds.
 | H4: steady service CPU comes from these launches | 60 s of `/proc` CPU, service plus children | 12.9% of one core before; the launches were most of it |
 | H5: Python-side work (recognition, `/proc`, quota) matters | cProfile | About 0.4 s per 30 s, mostly Codex rollout discovery; kept, because it is quota freshness |
 
+Since that measurement each Codex quota read walks the process tree twice, once
+to choose the newest rollout and once to collect every limit. The added cost has
+not been measured.
+
 | Workload | v0.76.8 (qdbus) | New (session bus) | Change |
 | --- | ---: | ---: | ---: |
 | Warm scan, five agents (median) | 77.5 ms | 17.4 ms | −78% |

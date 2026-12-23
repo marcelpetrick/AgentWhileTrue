@@ -13,6 +13,19 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.50] - 2026-12-23
+
+### Fixed
+
+- The background service starts again at the next graphical login after a
+  logout; existing installs need one run of the installer.
+- A service that fails five starts within a minute is no longer restarted every
+  five seconds; the installer clears that state before it starts the service.
+- The documents now say that full-auto types Claude's timed `continue` by
+  default, and that the whip reaches every Claude and Codex tab.
+- The documents cover more of the danger veto, repeated reset prompts, the
+  hibernate key's skips and the quota bridge for a second Claude profile.
+
 ## [0.83.49] - 2026-12-23
 
 ### Fixed

@@ -95,11 +95,13 @@ when recognizer behavior changes.
   never types in observe mode or without input control, only into a
   revalidated identity-bound automatable agent process (re-read directly before
   `sendText`), and never into a permission box or any screen with a numbered
-  menu cursor row, where Enter would pick an item. The whip never types in observe mode, while paused or without input control; only
-  into a revalidated Claude/Codex tab (selected, or an unwatched agent tab
-  bound to its identity at the crack) with a plain working screen, a visibly
-  empty provider composer and quota that is not exhausted. A tab that is only
-  busy (draft, prompt, exhausted quota, action in flight) keeps one in-memory
+  menu cursor row, where Enter would pick an item, or a screen that cannot be
+  read. The whip never types in observe mode, while paused or without input
+  control; only into a revalidated Claude/Codex tab (selected, or an unwatched
+  agent tab bound to its identity at the crack) with a plain working screen, a
+  visibly empty provider composer and quota that is not exhausted. A tab that is
+  only busy (draft, prompt, unreadable screen, exhausted quota, action in
+  flight) keeps one in-memory
   reminder for at most 15 minutes and receives it once the same gate passes;
   it is never typed into a draft or a prompt, never persisted, dropped on
   identity change, observe mode or loss of input control, and a newer crack
@@ -327,9 +329,13 @@ Before every commit and push, run the canonical pipeline:
 It must include licensing, linting, formatting, shell checks, dedicated static
 type checking, unit/integration/pseudo-terminal end-to-end tests, at least 95%
 combined coverage (this repository enforces 100%), all safety simulations,
-source and wheel builds, isolated installation smoke tests, SBOM validation and,
-once Docker support exists, a container build and smoke test. GitHub Actions
-must call the same pipeline instead of maintaining a weaker duplicate.
+source and wheel builds, isolated installation smoke tests, SBOM validation
+and a container build and smoke test. GitHub Actions must call the same
+pipeline instead of maintaining a weaker duplicate.
+
+The pipeline also fails on a stale project-history chart. The chart counts every
+commit up to `HEAD`, so commit first, run `python3 scripts/history_chart.py`,
+and amend your own commit with the two files under `docs/project-history/`.
 
 The fast constituent checks remain useful while developing:
 
@@ -368,8 +374,9 @@ Confirm that installed `agent-while-true --version`, `doctor`, `quota`, and
   provider credentials or terminal sockets merely to make automation appear
   functional.
 - Run the image as a non-root user. Its smoke test must prove at least
-  `--version`, `--help` and `simulate --all`; `doctor` must truthfully report
-  that host terminal automation is unavailable.
+  `--version`, `--help` and `simulate --all`; `doctor` and every other
+  host-facing command must be refused, stating that host terminal automation is
+  unavailable.
 - Publish verified images to GHCR only through the documented GitHub workflow,
   with immutable version tags.
 

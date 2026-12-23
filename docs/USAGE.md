@@ -90,13 +90,17 @@ opaque binding remains in memory and is not logged. A Codex session whose
 refresh, uses only its own quota if the watcher first sees it after that write.
 When one of several Codex limits was spent and its reset has passed, quota reads
 `UNKNOWN` with the note `reset-not-confirmed` until that limit reports again.
+This also applies when the limits were reported in different open rollouts of
+the same process.
 The same-model capacity retry is refused meanwhile; the bounded timed retry is
 not.
 
 Codex is launched through a Node.js shim on current installations, so Konsole
 may label its tab or foreground command `node`. Agent While True walks the child
 process tree, classifies the native Codex process, reads quota from that
-process, and presents the session as `Codex`.
+process, and presents the session as `Codex`. A Codex child process only
+confirms a process that itself looks like a Codex launcher, so Claude Code
+running Codex as a tool server stays a Claude session.
 Quota discovery also follows children spawned by native runtime worker threads;
 both the default and `codex-dmo` profile retain their own quota/account binding.
 When the selected process has no rollout file (the detached Codex app-server
@@ -174,7 +178,8 @@ and the headless service stands by until the dashboard exits - so stopping and
 restarting the unit by hand is no longer necessary. A handover is refused while
 an action is waiting for verification: press the key again once it has settled.
 The channel is a socket in the runtime directory, restricted to the owning user,
-and carries the mode, process id and version only.
+and carries only the mode, the process id, the version and whether Codex
+auto-resume is enabled.
 
 ## 4. The dashboard
 
@@ -376,12 +381,13 @@ revalidated per session immediately before `sendText`:
 - Every Konsole tab running Claude or Codex is considered; shells and other
   programs never are.
 - A tab that is only busy - your draft in its input box, a limit or other
-  prompt on screen, exhausted quota, or a resume still being verified - keeps
-  its reminder in memory, never on disk, for up to 15 minutes. After each scan
-  the whole gate below runs again and the reminder is typed as soon as the
-  input box is empty on a plain working screen; it is never typed into the
-  draft or the prompt. A newer crack replaces it; another process in the tab,
-  observe mode or losing input control drops it.
+  prompt on screen, a screen that cannot be read, exhausted quota, or a resume
+  still being verified - keeps its reminder in memory, never on disk, for up
+  to 15 minutes. After each scan the whole gate below runs again and the
+  reminder is typed as soon as the input box is empty on a plain working
+  screen; it is never typed into the draft or the prompt. A newer crack
+  replaces it; another process in the tab, observe mode or losing input
+  control drops it.
 - The foreground must still be the bound, automatable agent process - no
   shell, SSH, multiplexer or container - re-read last, right before sending.
 - The screen must be a plain working screen: any recognised limit, menu, paid
@@ -398,6 +404,12 @@ revalidated per session immediately before `sendText`:
   background-agent panel listed under the status lines while subagents run
   does not hide the composer; a row that panel does not draw still skips the
   session.
+
+The dashboard's last-event line names how many sessions received a terminal
+write, how many wait for a free input box and why the others were skipped, and
+later reports reminders delivered once a tab became free; a write does not
+prove that an agent or subagent read the reminder. The log records the phrase
+number, never its text.
 
 ### The hibernate key
 
@@ -417,16 +429,14 @@ tab. It is still an input action:
   directly before sending; shells, SSH, multiplexers and containers never are.
 - A permission box or any screen with a numbered menu cursor row (`❯ 1.`,
   `› 1.`) is skipped as `menu-on-screen`: Enter would pick a menu item there,
-  and such an agent is already waiting for you.
+  and such an agent is already waiting for you. The whole window is checked,
+  whatever `VISIBLE_LINES` is set to, so an older cursor row higher up also
+  skips the tab.
+- A tab whose screen cannot be read is skipped as `screen-unreadable`.
 
 Each press sends once; nothing is queued, retried or saved, and the log
 records only `hibernate_sent`/`hibernate_skipped` with the tab and reason,
 never the text. The supervisor does not hibernate the laptop itself.
-
-The dashboard's last-event line names how many sessions received a terminal
-write, how many wait for a free input box and why the others were skipped,
-and later reports reminders delivered once a tab became free; a write does not prove that an agent
-or subagent read the reminder. The log records the phrase number, never its text.
 
 ### Saved preferences
 
@@ -478,7 +488,7 @@ The first four go before the command, as in
 | `STATUS_POLL_INTERVAL` | `1s` | Accepted configuration field; currently has no runtime effect |
 | `SERVICE_STATUS_INTERVAL` | `5m` | Real requests to the public status APIs (1s–24h) |
 | `RESET_GRACE` | `60s` | Extra wait after a nominal reset (0s to 24h) |
-| `MAX_RESUME_ATTEMPTS` | `3` | Attempt budget per prompt outside Codex and Claude timed retries: timed trials do not count towards `MAX_RESUME_ATTEMPTS`, and two working observations at least three seconds apart reset that counter (the capacity-retry budget is kept) |
+| `MAX_RESUME_ATTEMPTS` | `3` | Attempt budget per prompt outside Codex and Claude timed retries: timed trials do not count towards `MAX_RESUME_ATTEMPTS`, and two working observations at least three seconds apart reset that counter (the capacity-retry budget is kept). Identical-looking Claude reset prompts of one process share this budget |
 | `RETRY_DELAYS` | `5s 30s 60s` | Back-off between those attempts |
 | `RETRY_SCHEDULE` | `60,120,300,600,900,1800,1800,3600,3600,3600,3600` | Timed-retry backoff for exact Codex/Claude limit composers (11 attempts) |
 | `VISIBLE_LINES` | `40` | Screen lines read per observation (1 to 1000) |
@@ -810,23 +820,30 @@ summaries count scheduled attempts and exhausted episodes.
 
 ## 8. Claude specifics
 
-Claude continuation is a bare Enter, and only when Claude explicitly asks for
-it on a whole line of its own ("usage limit has reset … press enter to
-continue", or Claude Code 2.1.341's "∷ Usage limit has reset · enter to
-continue") on a session that is demonstrably at a limit: either the
-supervisor itself saw it held at one since its last verified resume, or
-Claude's own limit banner stands in the same turn as the affordance, which
-covers a watcher restarted while Claude waits. The affordance answers that
-limit; on its own it authorises nothing, however available the quota looks,
-so an affordance with no limit in its turn on a session never seen blocked,
-or an agent merely quoting the line, is refused with
-`ready-without-preceding-limit` and left for a human. Claude's exact
-three-choice limit menu may also be armed so Claude itself continues at reset:
-auto mode moves from the visibly selected first item to the exact "wait here,
-then continue automatically" item and confirms it, and only while that menu is
-the last thing on the screen; a quotation of it is never armed. It never selects "upgrade
-your plan", and any different menu or cursor position fails closed. Set
-`ALLOW_CLAUDE_AUTO_WAIT=false` to disable arming.
+Claude is continued after a limit by a bare Enter or by a typed `continue`. A
+bare Enter is for Claude's reset affordance only, sent when Claude explicitly
+asks for it on a whole line of its own ("usage limit has reset … press enter
+to continue", or Claude Code 2.1.341's "∷ Usage limit has reset · enter to
+continue") on a session that is demonstrably at a limit: either the supervisor
+itself saw it held at one since its last verified resume, or Claude's own
+limit banner stands in the same turn as the affordance, which covers a watcher
+restarted while Claude waits. The affordance answers that limit; on its own it
+authorises nothing, however available the quota looks, so an affordance with
+no limit in its turn on a session never seen blocked, or an agent merely
+quoting the line, is refused with `ready-without-preceding-limit` and left for
+a human. Claude's exact three-choice limit menu may also be armed so Claude
+itself continues at reset: auto mode moves from the visibly selected first
+item to the exact "wait here, then continue automatically" item and confirms
+it, and only while that menu is the last thing on the screen; a quotation of
+it is never armed. It never selects "upgrade your plan", and any different
+menu or cursor position fails closed. Set `ALLOW_CLAUDE_AUTO_WAIT=false` to
+disable arming.
+
+The typed `continue` is the other way: by default full-auto also types `continue` plus Enter
+into Claude's empty composer under a window-limit banner, after the printed
+reset, even while quota is stale or unknown. Set
+`ALLOW_CLAUDE_TIMED_RESUME=false` to disable it; the exact gates are in
+[Timed retries](#timed-retries).
 
 Arming needs evidence that the session is out of usage, which is either a fresh
 quota sample reporting the window exhausted or Claude's own limit banner above
@@ -855,10 +872,11 @@ input, including arming Claude's own wait.
 
 An armed wait makes the supervisor stand down in the tested wordings:
 "Continuing automatically when it resets", "... at 6:50pm", "... at 7pm" (zero
-minutes are dropped), "... at Oct 3, 7pm" (a reset more than a day out) and
-"... shortly". These lines are templates Claude can change remotely; a
-wording the patterns do not know leaves the wait unrecognised,
-which `doctor`'s version check and a live read are there to catch.
+minutes are dropped), "... at Oct 3, 7pm" (a reset more than a day out), "...
+at Jan 2, 2027, 7pm" (a reset in another year) and "... shortly". These lines
+are templates Claude can change remotely; a wording the patterns do not know
+leaves the wait unrecognised, which `doctor`'s version check and a live read
+are there to catch.
 
 The exact trailing background-agent panel (`main`, then agent rows) cannot hide
 this footer. An automatic-wait selection verifies as `armed-provider-wait`,
@@ -946,7 +964,8 @@ on item 1 (`Yes, proceed`, `Yes, just this once`, or the one-turn permission
 grant). The command, diff, path, input or permission preview is bounded and
 fingerprinted. The exact cross-thread `o to open thread` footer is supported;
 an overlay that clips its title, shows no command row, contains a second title
-or hides command rows behind `view all` stays manual, because the complete
+or hides command rows behind `view all` stays manual, as does an edit overlay
+without its `Destination:` row, because the complete
 request cannot be told or fingerprinted. Persistent/session
 choices may be visible but are never selected. MCP elicitation, user
 verification, model/account questions and
@@ -1002,16 +1021,16 @@ changes into a dangerous one in between gets no Enter.
 | Rule | Catches, for example |
 | --- | --- |
 | `privilege` | `sudo`, `doas`, `pkexec`, `su -`, also called by path (`/usr/bin/sudo`) |
-| `delete-outside` | `rm`, `unlink` or `rmdir` of `/…`, `~`, `$HOME` or `..` (not below `/tmp/` or relative paths), `find / … -delete`, `shred`. Limit: the project folder is unknown to this check, so deleting without `-r` by an absolute path below `/home/` stays answerable, even outside the project. Also `find / …` (or another start outside) piped into `xargs rm`, `rm -rf ..`, and `cd` or `pushd` to a folder outside followed by `rm`: `cd ~/project && rm …` is held back while `cd /home/user/project && rm …` stays answerable |
-| `git-force-push` / `git-remote-delete` | `push --force`, `-f` (also bundled, `-uf`), `--mirror`, `+branch`, `push --delete`, `-d`, `push origin :branch` |
-| `git-history-rewrite` / `git-discard-work` | `git rebase` (not `--abort`), `git pull --rebase`, `commit --amend`, `filter-repo`, `filter-branch`, `reset --hard`, `clean -f`, `stash drop`, `branch -D` |
-| `download-to-shell` | `curl … \| sh`, also through `tee`, `env` or `/bin/sh`; `bash <(curl …)`, `eval "$(curl …)"`, `source <(curl …)`, `wget … \| python3` |
+| `delete-outside` | `rm`, `unlink` or `rmdir` of `/…`, `~`, `$HOME` or `..` (not below `/tmp/` or relative paths), `find / … -delete`, `shred`. Limit: the project folder is unknown to this check, so deleting without `-r` by an absolute path below `/home/` stays answerable, even outside the project. Also `find / …` (or another start outside) piped into `xargs rm`, `rm -rf ..`, and `cd` or `pushd` to a folder outside followed by `rm`: `cd ~/project && rm …` is held back while `cd /home/user/project && rm …` stays answerable. Also a delete inside a `for` loop over files outside, `find ~/x \| while read f; do rm ...; done` and `find ~/x -exec sh -c 'rm ...'`; an `rm` after the loop's `done` is not matched by the loop rule |
+| `git-force-push` / `git-remote-delete` | `push --force`, `-f` (also bundled, `-uf`), `--mirror`, `+branch`, `push --delete`, `-d`, `push origin :branch`; quoted refspecs (`'+main'`, `':old'`) |
+| `git-history-rewrite` / `git-discard-work` | `git rebase` (not `--abort`), `git pull --rebase`, `commit --amend`, `filter-repo`, `filter-branch`, `reset --hard`, `clean -f`, `stash drop`, `branch -D`, `clean --force`, `branch --delete --force` |
+| `download-to-shell` | `curl … \| sh`, also through `tee`, `env` or `/bin/sh`; `bash <(curl …)`, `eval "$(curl …)"`, `source <(curl …)`, `wget … \| python3`; a download saved to a file that the same command then runs (`curl -o i.sh URL && bash i.sh`, `wget URL/i.sh; chmod +x i.sh; ./i.sh`) |
 | `disk` / `system-power` / `kill-all` / `fork-bomb` | `mkfs`, `dd of=/dev/…`, `reboot`, `systemctl poweroff`, `kill -9 -1`, `killall`, `pkill` |
 | `system-path` | a file edit under `/etc`, `/boot`, `/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/var`, `/opt` or `/root` |
-| `system-permissions` / `system-files` | `chmod -R` or `chown` outside the project, `chmod 777`, writes to `/etc`, `/usr`, `/boot` … by redirect, `tee`, `cp`, `mv`, `install`, `ln`, `rsync` or `sed -i` |
-| `credentials` | `~/.ssh`, `id_ed25519`, `.env` (not `.env.example`), also as `@.env`, `<.env` or `.env*`, `.aws`, `.netrc`, `.npmrc`, `secrets.json`, Codex's login `.codex*/auth.json` |
-| `agent-settings` | Claude's or Codex's own settings: `.claude*/settings*`, `.codex*/config`, `.claude.json`, `$CODEX_HOME/config.toml`, `$CLAUDE_CONFIG_DIR/settings.json`, `.codex*/rules` |
-| `publish` / `shared-service` / `http-delete` | `npm publish`, `uv publish`, `twine upload`, `docker push`, `gh pr merge`, `glab mr merge` or `accept`, an API call to `…/pulls/1/merge`, `gh release create`, `-X DELETE`, `--method=DELETE`, `pnpm -r publish`, `docker build --push`, `gh pr -R owner/repo merge`: options before the subcommand do not bypass these rules |
+| `system-permissions` / `system-files` | `chmod -R` or `chown` outside the project, `chmod 777`, writes to `/etc`, `/usr`, `/boot` … by redirect, `tee`, `cp`, `mv`, `install`, `ln`, `rsync` or `sed -i`; also `/opt` and `/root`, and relative paths such as `../../etc/hosts`, so a write to `../lib/` or `../bin/` also needs a manual Enter |
+| `credentials` | `~/.ssh`, `id_ed25519`, `.env` (not `.env.example`), also as `@.env`, `<.env` or `.env*`, `.aws`, `.netrc`, `.npmrc`, `secrets.json`, Codex's login `.codex*/auth.json`, `.env.production.local` (`.env.production.example` stays answerable) |
+| `agent-settings` | Claude's or Codex's own settings: `.claude*/settings*`, `.codex*/config`, `.claude.json`, `$CODEX_HOME/config.toml`, `$CLAUDE_CONFIG_DIR/settings.json`, `.codex*/rules`, `cd ~/.codex && ... config.toml`, `"$HOME/.claude"/settings.json` |
+| `publish` / `shared-service` / `http-delete` | `npm publish`, `uv publish`, `twine upload`, `docker push`, `gh pr merge`, `glab mr merge` or `accept`, an API call to `…/pulls/1/merge`, `gh release create`, `-X DELETE`, `--method=DELETE`, `pnpm -r publish`, `docker build --push`, `gh pr -R owner/repo merge`: options before the subcommand do not bypass these rules; `docker image push`, `cargo +nightly publish`, `npm unpublish` |
 | `database-drop` | `DROP TABLE`, `DROP DATABASE`, `TRUNCATE TABLE`, `dropdb` |
 | `command-cut-off` | a command box whose top is out of view (no top rule on screen, or Claude's "↑ N more lines" hint) |
 | `path-cut-off` | a file box whose header with the folder is out of view, unless the visible file name is an ordinary source or document name (`notes.md`, `main.py`) |
@@ -1056,6 +1075,14 @@ a 60-second refresh so quota stays current while Claude is idle. Run it again
 after upgrading Agent While True: the installed proxy is a copy, and only the
 installer replaces it. A chained command it cannot read back whole (for example
 a hand-quoted one) is refused and left unchanged.
+
+The installer changes one profile's settings. For another one, such as
+`claude-dmo`, name its file, and pass the same variable to `doctor` to check it:
+
+```bash
+CLAUDE_SETTINGS_FILE=~/.claude-dmo/settings.json scripts/install-claude-bridge.sh
+CLAUDE_SETTINGS_FILE=~/.claude-dmo/settings.json agent-while-true doctor
+```
 
 To do it by hand, install the one supplied file and point Claude's `statusLine`
 at it, passing the previous command (if any) through
@@ -1112,7 +1139,7 @@ scripts/install-user-service.sh --auto
 scripts/install-user-service.sh --auto --allow-codex-auto-resume
 ```
 
-Both forms enable `agent-while-true.service` for future desktop logins and start
+Both forms enable `agent-while-true.service` for future logins and start
 it immediately. An `--auto` service starts with auto-yes on (see
 [Permission prompts](#permission-prompts)), and `agent-while-true run` in any
 terminal attaches to it (see
@@ -1120,6 +1147,18 @@ terminal attaches to it (see
 managed observe-only configuration. Every install run restarts a running
 service, so a changed mode or Codex opt-in takes effect at once and runtime
 `A`/`y` choices are reset. `--uninstall` removes the service and its drop-in.
+
+A logout stops the service and the next graphical login starts it again. An
+install made by an earlier release gets that only after the installer is run
+once more. A service that fails five starts within a minute, for example on a
+configuration that cannot be used, is no longer retried;
+`journalctl --user -u agent-while-true.service` shows the cause. Fix it, then
+run the installer again, or:
+
+```bash
+systemctl --user reset-failed agent-while-true.service
+systemctl --user restart agent-while-true.service
+```
 
 The service runs `~/.local/bin/agent-while-true` and keeps the code and
 interpreter it started with. Recreate the pipx environment explicitly so an
