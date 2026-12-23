@@ -13,6 +13,16 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.58] - 2026-12-23
+
+### Fixed
+
+- The Claude status-line proxy runs your own command with default shell options
+  and your umask, as without the proxy.
+- The bridge installer quotes the proxy path, so a data directory with spaces
+  works.
+- `scripts/quality.sh --help` works from any directory.
+
 ## [0.83.57] - 2026-12-23
 
 ### Fixed

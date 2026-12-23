@@ -35,6 +35,13 @@ if ! jq -e '(.statusLine // {}) | type == "object"' "$SETTINGS" > /dev/null; the
     printf 'Claude statusLine settings are not a JSON object: %s\n' "$SETTINGS" >&2
     exit 1
 fi
+# The status-line command is shell text, so the path goes into it as one word.
+# The UTF-8 locale keeps %q from spelling non-ASCII names in bash-only $'...'.
+LC_ALL=C.UTF-8 printf -v quoted_target '%q' "$TARGET"
+if [[ "$quoted_target" == "\$'"* ]]; then
+    printf 'Bridge path cannot be quoted for the status-line command: %s\n' "$quoted_target" >&2
+    exit 1
+fi
 
 install -d -m 700 -- "$TARGET_DIR"
 install -m 755 -- "$SOURCE" "$TARGET"
@@ -42,7 +49,7 @@ install -m 755 -- "$SOURCE" "$TARGET"
 current="$(jq -r '.statusLine.command // empty' "$SETTINGS")"
 refresh="$(jq -r '.statusLine.refreshInterval // empty' "$SETTINGS")"
 pid_marker="AGENT_WHILE_TRUE_CLAUDE_PID=\$PPID"
-if [[ "$current" == *"$TARGET"* ]] \
+if [[ "$current" == *"$quoted_target"* ]] \
     && [[ "$current" == *"$pid_marker"* ]] \
     && [[ "$refresh" =~ ^[0-9]+$ ]] \
     && [ "$refresh" -ge 1 ] \
@@ -55,21 +62,21 @@ if [[ "$current" == *claude-statusline-proxy.sh* ]]; then
     # One whole shell word, backslash escapes included (how %q writes a chain),
     # followed by nothing but the proxy path. Quoted forms do not fit and are
     # refused instead of being cut at their first space.
-    chain_assignment='(^|[[:space:]])[[:alnum:]_]+_STATUSLINE_CHAIN=((\\.|[^[:space:]\\])+)[[:space:]]+[^[:space:]]*claude-statusline-proxy\.sh[[:space:]]*$'
+    chain_assignment='(^|[[:space:]])[[:alnum:]_]+_STATUSLINE_CHAIN=((\\.|[^[:space:]\\])+)[[:space:]]+(\\.|[^[:space:]\\])*claude-statusline-proxy\.sh[[:space:]]*$'
     if [[ "$current" =~ $chain_assignment ]]; then
-        replacement="$pid_marker AGENT_WHILE_TRUE_STATUSLINE_CHAIN=${BASH_REMATCH[2]} $TARGET"
+        replacement="$pid_marker AGENT_WHILE_TRUE_STATUSLINE_CHAIN=${BASH_REMATCH[2]} $quoted_target"
     elif [[ "$current" == *_STATUSLINE_CHAIN=* ]]; then
         printf '%s\n' 'Existing status-line chain is too complex to migrate safely.' >&2
         printf '%s\n' 'Restore its original command, then run this installer again.' >&2
         exit 1
     else
-        replacement="$pid_marker $TARGET"
+        replacement="$pid_marker $quoted_target"
     fi
 elif [ -n "$current" ]; then
     printf -v quoted_current '%q' "$current"
-    replacement="AGENT_WHILE_TRUE_CLAUDE_PID=\$PPID AGENT_WHILE_TRUE_STATUSLINE_CHAIN=$quoted_current $TARGET"
+    replacement="AGENT_WHILE_TRUE_CLAUDE_PID=\$PPID AGENT_WHILE_TRUE_STATUSLINE_CHAIN=$quoted_current $quoted_target"
 else
-    replacement="AGENT_WHILE_TRUE_CLAUDE_PID=\$PPID $TARGET"
+    replacement="AGENT_WHILE_TRUE_CLAUDE_PID=\$PPID $quoted_target"
 fi
 
 backup="$SETTINGS.agent-while-true-backup.$(date +%Y%m%d-%H%M%S).$$"

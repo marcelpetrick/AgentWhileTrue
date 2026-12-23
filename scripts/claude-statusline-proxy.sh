@@ -32,6 +32,7 @@
 # failure here is swallowed and the original command still runs.
 
 set -uo pipefail
+original_umask=$(umask)
 umask 077
 
 # The watcher ignores a relative XDG_STATE_HOME, so the bridge must as well.
@@ -140,6 +141,10 @@ except Exception:
 capture
 
 if [ -n "$CHAIN" ]; then
-    # Hand the original document, unmodified, to the user's own status line.
+    # Hand the original document, unmodified, to the user's own status line,
+    # under the shell options and umask it would have without this proxy. Set
+    # here, not inside the pipeline, so pipefail leaves its status alone too.
+    set +u +o pipefail
+    umask "$original_umask"
     printf '%s' "$payload" | eval "$CHAIN"
 fi

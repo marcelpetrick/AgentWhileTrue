@@ -30,7 +30,7 @@ for argument in "$@"; do
         --fix) FIX=1 ;;
         --no-cov) COVERAGE=0 ;;
         -h | --help)
-            sed -n '7,17p' "$0"
+            sed -n '7,17p' "$SCRIPT_DIR/quality.sh"
             exit 0
             ;;
         *)

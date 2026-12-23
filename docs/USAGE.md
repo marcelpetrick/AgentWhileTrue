@@ -1089,6 +1089,11 @@ after upgrading Agent While True: the installed proxy is a copy, and only the
 installer replaces it. A chained command it cannot read back whole (for example
 a hand-quoted one) is refused and left unchanged.
 
+The chained command runs with default shell options and your own umask, so it
+behaves as it did without the proxy. The installer writes the proxy path
+shell-quoted, so a data directory with spaces works; a path that only bash
+could quote, such as one containing a line break, is refused.
+
 The installer changes one profile's settings. For another one, such as
 `claude-dmo`, name its file, and pass the same variable to `doctor` to check it:
 
