@@ -805,6 +805,9 @@ restarts. A banner that prints a different reset is another limit and is dated
 from its own first sighting, also when the agent worked in between while the
 dashboard was paused. On a late first sighting, a matching absolute quota-window
 timestamp can corroborate the date even when its availability sample is stale.
+When the banner replaces another limit, that window must be of the kind the
+banner names, at most 18 hours past, and both it and its sample must be later
+than the replaced reset; otherwise the clock counts from the new sighting.
 Without a reliable date the watcher does not guess a past reset. A pre-limit
 available sample never permits input before the printed reset; fresh exhausted later
 windows, an unknown exhausted-window reset, or a new post-reset exhaustion

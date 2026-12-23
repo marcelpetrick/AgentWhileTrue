@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A new limit gets its own date, a stuck dialog its report, a "no" its respect."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from agent_while_true.config import Config, Mode
+from agent_while_true.quota import Availability, QuotaWindow
 from agent_while_true.states import SessionState
 from tests import screens
 from tests.harness import build
@@ -69,6 +70,128 @@ def test_a_different_claude_limit_the_next_day_is_dated_from_its_own_sighting(
 
     assert kit.sent == []
     assert session.reset_at == START.replace(day=11, hour=22, minute=30, second=0)
+
+
+def _limit(name: str, clock: str) -> list[str]:
+    banner = "session limit · resets 8:10pm"
+    assert any(banner in line for line in screens.CLAUDE_LIMIT_COMPOSER)
+    return [
+        line.replace(banner, f"{name} limit · resets {clock}")
+        for line in screens.CLAUDE_LIMIT_COMPOSER
+    ]
+
+
+def _anchored_claude(tmp_path: Path):
+    """A session limit read at 12:30 that resets at 14:00."""
+    seen = START.replace(hour=12, minute=30, second=0)
+    kit = build(tmp_path, now=seen, config=Config(mode=Mode.AUTO))
+    info = kit.inspector.add_claude(4242)
+    screen = _limit("session", "2pm")
+    ref = kit.terminal.add(TAB, shell_pid=100, foreground_pid=info.pid, screen=screen)
+    kit.supervisor.select(ref, info.identity, "claude", "synthetic")
+    session = kit.supervisor.sessions[ref.key()]
+    kit.supervisor.tick()
+    assert session.reset_at == seen.replace(hour=14, minute=0)
+    return kit, session
+
+
+def _sample(kit, provider: str, at: datetime, *windows: QuotaWindow) -> None:
+    source = kit.quota[provider]
+    source.availability = Availability.AVAILABLE
+    source.observed_at = at
+    source.windows = windows
+
+
+def _tick_at(kit, moment: datetime, screen: list[str]) -> None:
+    kit.clock.advance((moment - kit.clock.wall).total_seconds())
+    kit.terminal.set_screen(TAB, screen)
+    kit.supervisor.tick()
+
+
+def test_a_new_claude_limit_read_after_its_reset_is_dated_by_its_window(tmp_path: Path) -> None:
+    kit, session = _anchored_claude(tmp_path)
+    reset = START.replace(hour=16, minute=0, second=0)
+    # The provider's second is not printed; the clock on screen has only minutes.
+    window = QuotaWindow("weekly", 99, reset.replace(second=20))
+    _sample(kit, "claude", reset - timedelta(minutes=30), window)
+    _tick_at(kit, reset + timedelta(hours=1), _limit("weekly", "4pm"))
+
+    assert session.reset_at == reset
+    assert kit.sent == [(TAB, CONTINUE)]
+    kit.clock.advance(1)
+    kit.supervisor.tick()
+    assert session.reset_at == reset
+    assert len(kit.sent) == 1
+
+
+def test_a_new_codex_limit_read_after_midnight_is_dated_by_its_window(tmp_path: Path) -> None:
+    kit, session = setup_codex(tmp_path)
+    kit.supervisor.tick()
+    reset = START.replace(hour=23, minute=50, second=0)
+    _sample(kit, "codex", reset - timedelta(minutes=30), QuotaWindow("session", 99, reset))
+    screen = [line.replace("10:30", "11:50") for line in TOMORROWS_LIMIT]
+    _tick_at(kit, reset + timedelta(minutes=20), screen)
+
+    assert session.reset_at == reset
+    assert kit.sent == [(TAB, CONTINUE)]
+
+
+@pytest.mark.parametrize(
+    ("sampled", "window", "seen"),
+    [
+        pytest.param((10, 21, 0), (10, 22, 30), (11, 14, 0), id="sampled-before-the-old-reset"),
+        pytest.param((10, 21, 52), (10, 22, 30), (11, 14, 0), id="sampled-at-the-old-reset"),
+        pytest.param((10, 23, 0), (10, 21, 30), (11, 14, 0), id="window-before-the-old-reset"),
+        pytest.param((10, 22, 10), (10, 22, 30), (11, 21, 0), id="window-almost-a-day-old"),
+    ],
+)
+def test_a_window_of_the_previous_limit_never_dates_a_new_banner_early(
+    tmp_path: Path,
+    sampled: tuple[int, int, int],
+    window: tuple[int, int, int],
+    seen: tuple[int, int, int],
+) -> None:
+    """The old window shows the new banner's clock, one day too early."""
+
+    def moment(parts: tuple[int, int, int]) -> datetime:
+        day, hour, minute = parts
+        return START.replace(day=day, hour=hour, minute=minute, second=0)
+
+    kit, session = setup_codex(tmp_path)
+    kit.supervisor.tick()
+    old = moment(window)
+    _sample(kit, "codex", moment(sampled), QuotaWindow("session", 99, old))
+    clock = f"{old:%I:%M}".lstrip("0")
+    _tick_at(kit, moment(seen), [line.replace("10:30", clock) for line in TOMORROWS_LIMIT])
+
+    reset = old + timedelta(days=1)
+    assert session.reset_at == reset
+    assert kit.sent == []
+    kit.clock.advance((reset - kit.clock.wall).total_seconds() - 1)
+    kit.supervisor.tick()
+    assert kit.sent == []
+
+
+def test_a_session_window_never_dates_a_weekly_banner(tmp_path: Path) -> None:
+    """Weekly usage that returns tomorrow at the hour the session window did today."""
+    kit, session = _anchored_claude(tmp_path)
+    old = START.replace(hour=19, minute=0, second=0)
+    _sample(kit, "claude", old - timedelta(hours=1), QuotaWindow("session", 99, old))
+    _tick_at(kit, old + timedelta(hours=1), _limit("weekly", "7pm"))
+
+    assert session.reset_at == old + timedelta(days=1)
+    assert kit.sent == []
+
+
+def test_a_quota_sample_without_a_time_never_dates_a_new_banner(tmp_path: Path) -> None:
+    kit, session = _anchored_claude(tmp_path)
+    old = START.replace(hour=16, minute=0, second=0)
+    _sample(kit, "claude", old, QuotaWindow("weekly", 99, old))
+    kit.quota["claude"].observed_at = None
+    _tick_at(kit, old + timedelta(hours=1), _limit("weekly", "4pm"))
+
+    assert session.reset_at == old + timedelta(days=1)
+    assert kit.sent == []
 
 
 def test_another_hint_for_the_same_reset_keeps_its_date(tmp_path: Path) -> None:

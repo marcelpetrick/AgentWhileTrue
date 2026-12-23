@@ -281,10 +281,11 @@ state; action/verification deadlines can wake the loop sooner. Codex reset
 anchors are bound to the selected process and reset hint; a later reset creates
 a separate episode. A reworded hint that still names the anchored reset keeps
 its first sighting; any other new hint is dated from the observation that shows
-it. All open same-profile rollouts are considered for quota, using the newest
-valid report of each limit across all of them rather than
-file-descriptor order, so a spent limit in one rollout is not hidden by a newer
-report for another limit elsewhere. A date
+it, or by a matching quota window that is newer than the replaced reset, as is
+its sample, and at most 18 hours past. All open same-profile rollouts are
+considered for quota, using the newest valid report of each limit across all of
+them rather than file-descriptor order, so a spent limit in one rollout is not
+hidden by a newer report for another limit elsewhere. A date
 printed without a year that lies more than 180 days ahead is read as last
 year's, and a date outside the calendar is unknown. For a timed retry the Codex
 reset is read only from the rows of the limit banner.

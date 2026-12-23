@@ -13,6 +13,14 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.59] - 2026-12-23
+
+### Fixed
+
+- A new limit banner first read after its own reset is dated by the matching
+  quota window instead of a day late, so its timed retry is due at once. A
+  window left over from the previous limit cannot date it early.
+
 ## [0.83.58] - 2026-12-23
 
 ### Fixed

@@ -61,7 +61,7 @@ from agent_while_true.providers.base import (
     ResumeAction,
 )
 from agent_while_true.providers.timeparse import parse_reset
-from agent_while_true.quota import Availability, QuotaSnapshot, QuotaSource, unknown
+from agent_while_true.quota import Availability, QuotaSnapshot, QuotaSource, QuotaWindow, unknown
 from agent_while_true.state_store import RetryEpisode, StateStore
 from agent_while_true.states import ActionState, SessionState
 from agent_while_true.terminal.base import SessionRef, TerminalAdapter, TerminalError
@@ -86,6 +86,10 @@ APPROVAL_RECHECK_SECONDS: Final = 3.0
 CLAUDE_APPROVAL_CAPTURE_ROWS: Final = 80
 #: More rows than any window shows, where a row left unread could change the answer.
 WHOLE_WINDOW_ROWS: Final = 1000
+
+#: A passed quota window older than this cannot date a new banner: a day less
+#: the five-hour window with an hour of margin.
+_WINDOW_DATE_MAX_AGE = timedelta(hours=18)
 
 #: States in which a provider is holding the session on a usage limit. Seeing
 #: one is what lets a later "usage limit has reset" affordance authorise input.
@@ -827,6 +831,16 @@ class Supervisor:
                 # may have worked unobserved since, so the old sighting says
                 # nothing about the day this clock means.
                 reference = max(reference, observation.at)
+                own = [
+                    window.resets_at.replace(second=0, microsecond=0)
+                    for window in observation.quota.windows
+                    if window.resets_at is not None
+                    and window.resets_at in dated
+                    and _dates_new_limit(window, observation, session.reset_anchor)
+                ]
+                if own:
+                    # First read after its reset: only the window knows the day.
+                    reference = max(own) - timedelta(seconds=1)
                 printed = dated_from(reference)
             if printed is None:
                 return observation
@@ -2159,6 +2173,27 @@ KEEP_MODEL_KEYSTROKES: Final = ResumeAction(kind=ActionKind.ARROW_DOWN_THEN_ENTE
 _RESET_HINT_IDS = frozenset().union(
     *(adapter.reset_hint_ids for adapter in provider_registry.all_adapters())
 )
+
+
+def _dates_new_limit(window: QuotaWindow, observation: Observation, old_reset: datetime) -> bool:
+    """Whether a window matching a new banner's clock may also supply its day.
+
+    A leftover window can show the same clock a day too early, which would type
+    before the printed reset. So the sample and the window must both be later
+    than the replaced limit's reset, and the window must be the kind the banner
+    names (Codex names none). When the clock's next pass is within reach of a
+    five-hour window, the banner may mean that one, so the old window is no proof.
+    """
+    sampled, resets_at = observation.quota.observed_at, window.resets_at
+    return (
+        observation.recognition is not None
+        and observation.recognition.blocked_scopes <= {window.scope, "usage"}
+        and sampled is not None
+        and sampled > old_reset
+        and resets_at is not None
+        and resets_at.replace(second=0, microsecond=0) > old_reset
+        and observation.at - resets_at <= _WINDOW_DATE_MAX_AGE
+    )
 
 
 def _recovery_progress(recognition: Recognition) -> bool:
