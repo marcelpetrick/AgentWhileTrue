@@ -13,6 +13,12 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 While the major version is `0`, the minor version is bumped for every feature
 increment and the patch version for fixes.
 
+## [0.83.60] - 2026-12-24
+
+### Changed
+
+- The README installs this release.
+
 ## [0.83.59] - 2026-12-23
 
 ### Fixed
